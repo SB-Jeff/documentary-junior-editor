@@ -625,8 +625,42 @@ W2/C6 item that bit CLC (4 cards), Keystone (4) and Valley Outreach (6). Needs a
 pipeline's transcript TCs are 4-part with frames. Patched 2026-09-28 on the SSD copy
 (frames / 23.976); backup at `quotes_viewer_template.jsx.bak-tc`. Needs commit to the repo.
 
+## Open items — valley-community-response session (filed 2026-10-26)
+
+### "What changed since export" list
+**Filed by:** Edit Agent at Jeff's direction, 2026-10-26. After the first export Jeff trims in
+Final Cut, so the viewer and FCP drift. A one-click list of Timeline changes since the last
+export (cuts, trims, card text, order), in timeline order, lets him carry viewer changes into
+FCP by hand. The agent produced this list manually on 2026-10-22 by diffing the export step
+against `current.json`.
+
+### Read a Final Cut XML back in as a step
+So a later viewer export doesn't undo Jeff's FCP trims: import an FCP-exported XML, map clips
+back to entries and `_editCuts`, land it as a `jeff` step. `extract_fcpxml.py` is the starting
+point. Largest item in this batch.
+
+### Warn at trim time when a cut won't export cleanly
+An interior (mid-segment) cut plays wider in the FCPXML; today that only surfaces in the
+converter's fidelity report at export. Flag it on the card when the trim is saved.
+
+### Runtime target optional
+`target_runtime_seconds` was still 120 after Jeff dropped the target ("as tight as possible
+without losing important details"). Allow "no target"; the header tally should then show
+runtime without a goal.
+
+### Split reachable without trim mode
+Opening a card enters trim mode, so Split always shows disabled on first look (filed by Jeff
+2026-10-20: "it doesn't look like the split function for quotes is working"). Make Split
+reachable directly (card-level mode toggle, or auto-cancel an untouched trim draft).
+
+### Start the save server automatically
+The server dies with every Claude session, so each session starts with a manual restart.
+Have the session start it (or ship a one-line launcher).
+
+---
+
 ---
 
 *Maintained as part of the `documentary-junior-editor` skill set. Coach writes here;
 the Claude Code viewer project reads here.*
-*Current as of: 2026-09-28*
+*Current as of: 2026-10-26*

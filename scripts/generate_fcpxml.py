@@ -236,7 +236,8 @@ def _is_on_frame_boundary(value: "FractionTime") -> bool:
 def _narrow_caption_search_window(captions: List[Caption],
                                   start_tc: Optional[str],
                                   end_tc: Optional[str],
-                                  buffer_secs: float = 15.0
+                                  buffer_secs: float = 15.0,
+                                  tc_shift_secs: float = 0.0,
                                   ) -> Tuple[int, int]:
     """
     Compute (search_start_idx, search_end_idx) over `captions` based on a
@@ -272,6 +273,11 @@ def _narrow_caption_search_window(captions: List[Caption],
         tc_start = tc_end
     if tc_end is None:
         tc_end = tc_start
+
+    # Per-speaker clock offset (v5.17): transcript TC + shift = caption time.
+    # Estimated once per speaker by estimate_tc_offset(); 0.0 when unknown.
+    tc_start += tc_shift_secs
+    tc_end += tc_shift_secs
 
     lo_secs = tc_start - buffer_secs
     hi_secs = tc_end + buffer_secs
@@ -311,6 +317,53 @@ def _narrow_caption_search_window(captions: List[Caption],
     if end_idx <= start_idx:
         return full
     return start_idx, end_idx
+
+
+def estimate_tc_offset(samples: List[Tuple[str, Optional[str]]],
+                       captions: List[Caption],
+                       max_samples: int = 8,
+                       min_words: int = 6,
+                       min_score: float = 0.9,
+                       agree_secs: float = 20.0) -> Tuple[Optional[float], int, int]:
+    """
+    Estimate one speaker's clock offset: caption time minus transcript TC.
+
+    Valley Community Response (2026-10-21): two speakers' transcript TCs sat a
+    constant +156 s / +941 s from their caption offsets. The clocks shared an
+    origin closely enough that the v5.13 two-clocks guard never fired, so
+    narrowing searched the wrong window and 14 segments dropped. Camera-clock
+    (time-of-day) captions show up here too, as a shift of hours.
+
+    samples: (quote_text, start_tc) pairs for this speaker, longest first.
+    For each, the first sentence of `min_words`+ words is matched full-range;
+    a match scoring >= min_score gives one delta (caption offset - TC).
+    Returns (median_delta, n_agreeing, n_samples). median_delta is None when
+    fewer than 3 samples matched or fewer than 60% agree within agree_secs —
+    callers then fall back to the unshifted behavior.
+    """
+    import statistics
+    deltas = []
+    for text, start_tc in samples:
+        tc = _tc_string_to_seconds(start_tc) if start_tc else None
+        if tc is None or not text:
+            continue
+        sents = [x for x in split_into_sentences(text) if len(x.split()) >= min_words]
+        if not sents:
+            continue
+        si, _ei, score = find_captions_for_sentence(sents[0], captions)
+        if si is None or score < min_score:
+            continue
+        off = captions[si].offset
+        deltas.append(off.numerator / off.denominator - tc)
+        if len(deltas) >= max_samples:
+            break
+    if len(deltas) < 3:
+        return None, 0, len(deltas)
+    med = statistics.median(deltas)
+    agree = sum(1 for d in deltas if abs(d - med) <= agree_secs)
+    if agree < 0.6 * len(deltas):
+        return None, agree, len(deltas)
+    return med, agree, len(deltas)
 
 
 def find_captions_for_sentence(sentence_text: str, captions: List[Caption],
@@ -392,6 +445,7 @@ def find_captions_for_quote(quote_text: str, captions: List[Caption],
                             end_tc: Optional[str] = None,
                             unmatched_out: Optional[List[str]] = None,
                             fallback_out: Optional[List[str]] = None,
+                            tc_shift_secs: float = 0.0,
                             ) -> List[Tuple[int, int, float]]:
     """
     Match a (possibly trimmed) quote to caption ranges, splitting at gaps.
@@ -430,7 +484,7 @@ def find_captions_for_quote(quote_text: str, captions: List[Caption],
     # sentence in the quote. Sentences are by definition contiguous in the
     # source, so the same buffered window covers all of them.
     search_start_idx, search_end_idx = _narrow_caption_search_window(
-        captions, start_tc, end_tc
+        captions, start_tc, end_tc, tc_shift_secs=tc_shift_secs
     )
 
     # Match each sentence to captions
@@ -999,6 +1053,28 @@ def build_spine(paper_cuts: List[Dict], source_fcpxmls: Dict[str, Dict],
                 return k
         return name
 
+    # Per-speaker clock offsets (v5.17) — estimated once, before matching.
+    tc_shifts: Dict[str, float] = {}
+    build_report['tc_offsets'] = {}
+    _samples: Dict[str, List[Tuple[str, Optional[str]]]] = {}
+    for _q in paper_cuts:
+        if _q.get('card'):
+            continue
+        _spk = _canonical_speaker(_q['speaker'], source_fcpxmls.keys())
+        if _spk in source_fcpxmls:
+            _samples.setdefault(_spk, []).append((_q.get('quote') or '', _q.get('start_tc')))
+    for _spk, _list in _samples.items():
+        _list.sort(key=lambda x: -len(x[0]))
+        shift, agree, n = estimate_tc_offset(_list, source_fcpxmls[_spk]['captions'])
+        build_report['tc_offsets'][_spk] = {'shift_secs': shift, 'agree': agree, 'samples': n}
+        if shift is not None and abs(shift) > 5.0:
+            tc_shifts[_spk] = shift
+            print(f"  TC offset for {_spk}: {shift:+.1f}s ({agree}/{n} samples agree) "
+                  f"— caption search shifted to match")
+        elif shift is None:
+            print(f"  TC offset for {_spk}: not determined ({agree}/{n} samples) "
+                  f"— using transcript TCs as-is")
+
     for paper_cut_index, quote_info in enumerate(paper_cuts):
         speaker = _canonical_speaker(quote_info['speaker'], source_fcpxmls.keys())
         quote_text = quote_info['quote']
@@ -1071,6 +1147,7 @@ def build_spine(paper_cuts: List[Dict], source_fcpxmls: Dict[str, Dict],
             end_tc=quote_info.get('end_tc') or None,
             unmatched_out=unmatched_sentences,
             fallback_out=fallback_sentences,
+            tc_shift_secs=tc_shifts.get(speaker, 0.0),
         )
         for sent in fallback_sentences:
             preview = sent if len(sent) <= 60 else sent[:60] + "..."

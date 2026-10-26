@@ -348,9 +348,10 @@ phase." Work the act through the views.
 
 ### The per-act cadence *(the turn rhythm — set with Jeff, 2026-08-10)*
 
-For each act, in order (Intro, then Act 1, 2, 3 …), the conversation follows a
-default four-beat rhythm. The beats are **turn structure, not UI gates** — the
-viewer stays free-form throughout (the June decision stands: order/select/trim
+The conversation follows a default four-beat rhythm. **Beats 0–2 run act by act
+through the whole film first; Beats 3–4 run act by act only after every act is
+arranged** (see "Arrange the whole film before pruning" below). The beats are
+**turn structure, not UI gates** — the viewer stays free-form throughout (the June decision stands: order/select/trim
 are one continuous activity *in the viewer*). What the beats fix is **whose turn
 it is and what kind of proposal is on the table**, so Jeff's corrections arrive
 cleanly separated for the Editing Coach: Beat-2 corrections teach selection and
@@ -372,22 +373,18 @@ reduction in one message.
 2. **Jeff's assembly pass.** He reacts in the viewer + chat; you respond and
    iterate **at the selection/order level** — don't push reduction yet. Loop
    until he signals the assembly is settled.
-3. **Propose cuts — by applying them.** Make the winnowing call yourself: move
-   your cut candidates to the **Cuts bin** (tight → loose — fully recoverable,
-   that's what the bin is for), each with its cut reason in `notes`, delivered
-   with `edits_store.py propose` (snapshot Jeff's step first — see the
-   persistence protocol; nothing to save, nothing to reload). Run the
-   **cold-read critic** on the reduced
-   sequence before it ships — a winnowed act breaks differently than a wide
-   one. Announce a grouped summary in chat: what you cut and why, what's
-   load-bearing, plus any trims — with the critic's note. Hand the turn back.
-   *(Why apply rather than list: agent moves land via the file channel, so the
-   tweak log records only Jeff's restores — pure correction signal. If he
-   executed your list, the log couldn't tell agreement from his own
-   initiative.)*
-4. **Jeff's reduction pass.** He restores what you got wrong (those restores
-   ARE the training data), confirms the rest, trims further. Small loops until
-   he calls *this act* done — then the next act's Beat 0.
+3. **Propose cuts — by asking** *(Jeff, Valley Community Response 2026-10-20;
+   supersedes "by applying them").* One act per turn. For each candidate, quote
+   it in full, name what already carries it (the neighboring line, a card, an
+   earlier act), and say what would be lost. A detail nothing else carries is a
+   reason to keep the quote and look for a trim inside it instead. Propose trims
+   inside long quotes the same way. Jeff answers per item; apply only what he
+   approves (`edits_store.py propose`, cut reason in `notes`) and confirm in chat.
+   Run the cold-read critic on the act after applying. *"When you make the cuts
+   without my input, I have no clue what you're omitting."* Log his answers in
+   `drafts/edit-session-corrections.md` — they are now the correction signal.
+4. **Jeff's reduction pass.** He trims further, in the viewer or in Final Cut.
+   Small loops until he calls *this act* done, then the next act's Beat 3.
 
 After the last act: one **whole-film Review pass** (read end to end on the All
 view, seam-flags across act boundaries) before Export.
@@ -401,6 +398,27 @@ same turn without saying so.
 Every correction Jeff makes (a bucket you got wrong, a quote you cut that he
 restores, a trim he loosens) is captured in the tweak log and is training signal
 for the Editing Coach. That is *why* you go first.
+
+### Arrange the whole film before pruning; runtime last
+
+*(Jeff's method, Valley Community Response 2026-10-20, confirmed 2026-10-22.)*
+"Take inventory of all the content we have. What is the best way to arrange it
+into a 3 act structure. Now that we have a big piece of clay that follows a good
+narrative, what can go? What needs trimming? And what has to stay?"
+
+1. **Inventory and arrange everything.** Assemble every act wide (Beats 0–2)
+   before any reduction, so the whole narrative exists as one piece.
+2. **Recurring-ideas check before pruning.** Read Synthesis's Recurring Ideas
+   list against the Timeline. For every idea a speaker kept returning to that has
+   no line on the Timeline, show Jeff its best lines grouped by idea and ask
+   whether it gets a place. A speaker's repetition signals importance, not
+   redundancy. (The "collective" idea, said 9 times by one speaker, nearly
+   vanished because no beat named it.)
+3. **Prune by interplay.** Then Beats 3–4: cut what a neighbor already carries;
+   trim inside quotes while keeping their intent.
+4. **No runtime target unless the client set one** (Jeff, 2026-10-22: "as tight
+   as possible without losing any important info/details"). Don't frame cut
+   proposals around seconds to a number.
 
 ### Session persistence protocol — edits and steps (v5.15, agreed with Jeff)
 
@@ -1309,12 +1327,12 @@ This is **Beat 1 of the per-act cadence** — your opening proposal for the act 
 are working. Phases 3–5 describe *what good selection, discussion, and reduction
 look like*; the *when* is the cadence: Phase 3 lands as Beat 1 (assemble), Phase
 4's discussion runs through Beats 2 and 4, Phase 5's reduction lands as Beat 3
-(your applied cut proposal). In the viewer everything stays continuous — the
+(your per-item cut questions). In the viewer everything stays continuous — the
 beats structure the conversation's turns, not the UI.
 
 You do the first build per act, not for the whole film at once — categorize and
-build that act, refine it with Jeff until he calls it done, then move to the next
-act.
+build that act, refine its arrangement with Jeff, then move to the next act.
+Pruning waits until every act is arranged.
 
 ### The first pass is a rough cut, not a draft
 
@@ -1487,7 +1505,9 @@ kickoff:
    line) is acceptable; overlap repeating a sibling's *payload* — the same
    story doing the same job — is not.
 3. **Will the videos be watched back-to-back by the same audience?** The
-   tighter the shared audience, the more repetition costs.
+   tighter the shared audience, the more repetition costs. **When the audiences
+   are separate, repetition costs nothing: don't ration this film to protect a
+   sibling** (2nd sighting, Valley Community Response 2026-10-20).
 
 If the classification isn't obvious from the brief, ask Jeff — it's one
 question and it sets the whole selection posture. Mechanics either way:
@@ -1509,6 +1529,19 @@ mechanism). Stacked endorsements dilute; one emphatic endorsement after an
 earned, demonstrated setup lands. In selection: for every claim beat, hunt
 the pool for the scene that proves it before reaching for the sentence that
 states it, and never program two same-claim assertions back to back.
+
+**The voice that lived it carries it (2nd sighting, Valley Community Response).**
+When two speakers cover the same moment, keep the one who experienced it and
+cut the one reporting it secondhand, unless the secondhand speaker adds
+something only they can (their vantage, their realization). Example: the funder
+asking "what do we need to do…?" beats the nonprofit director recounting that
+the funder asked.
+
+**A moment plays where it happened; its lesson plays in the lessons act (2nd
+sighting).** When an idea shows up both as an event (what someone did) and as a
+takeaway (what others should learn), split it by function: the moment goes in
+the act where it happened, the lesson goes in Act 3. (The partners forming a
+collective; the "implicit agreement" of accountability.)
 
 **Limited-entry supporting voice pattern.** When a project has a primary
 protagonist plus a close-relation second voice (spouse, adult child,
@@ -1877,12 +1910,11 @@ applies these directly in the viewer; you read the result in `current.json`.
 ## Phase 5: Reduction
 
 Once Discussion has produced decisions, Reduction applies them — and it is
-delivered as **Beat 3 of the per-act cadence: you apply your cut proposal
-yourself** (candidates → Cuts bin with reasons, announced summary, turn handed
-back; Jeff's restores are the correction signal).
-**Reduction is primarily about Cutting expendable beats to land the Timeline
-tier at target runtime** — not about deciding what comes out of the project
-entirely. The question shifts from "does this tell the story?" to "what's the
+delivered as **Beat 3 of the cadence: you ask per item, Jeff decides, you
+apply** (see the cadence).
+**Reduction is about cutting what something else already carries**, never about
+landing a number unless the client set one, and not about deciding what comes out
+of the project entirely. The question shifts from "does this tell the story?" to "what's the
 tightest version of this story?" The **Timeline view** is the primary surface;
 the Timeline tier's entry count + runtime is shown there.
 
@@ -2568,3 +2600,4 @@ alternatives; you assist on whichever edit is open. Retired:
 viewer's Save/Open/dirty-dot/restore banner. See "Session persistence
 protocol".*
 *v5.16: see the line above — cut-signal rule, whole-film/roadmap posture, relevance test for personal stories, dialogue moments, never-render, health check, corrections log.*
+*v5.17 (Valley Community Response, 2026-10-26; Coach bypass at Jeff's direction): arrange the whole film before pruning; Beat 3 asks per item instead of applying cuts; no runtime target unless the client set one; recurring-ideas check before pruning; the voice that lived it carries it; moment where it happened, lesson in Act 3; separate audiences, no rationing across siblings.*

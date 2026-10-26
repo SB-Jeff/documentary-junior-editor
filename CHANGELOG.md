@@ -1,5 +1,43 @@
 # Documentary Junior Editor — Changelog
 
+## v5.17 — Valley Community Response: Jeff's editing method, recurring ideas, TC offset — 2026-10-26
+
+Film 1 of two ("What Would It Take") edited with Jeff over 2026-10-19 to 10-22, exported, and
+sent to the client. Every change below was approved item by item
+(`handoffs/valley-community-response/drafts/skill-update-proposals-2026-10-26.md`, project SSD).
+
+**Skill text (approved):**
+- SKILL-edit (**Coach bypass at Jeff's explicit direction**): **arrange the whole film before
+  pruning** — Beats 0–2 run through every act first, Beats 3–4 after; **Beat 3 asks per item
+  instead of applying cuts** ("When you make the cuts without my input, I have no clue what
+  you're omitting"); **no runtime target unless the client set one**; **recurring-ideas check
+  before pruning**; two rules promoted on their 2nd sighting: **the voice that lived it carries
+  it** and **a moment plays where it happened, its lesson in Act 3**; Series overlap item 3
+  extended: separate audiences, don't ration a film to protect a sibling.
+- SKILL-creative-context: ask about **recurring ideas that didn't become beats**.
+- SKILL-synthesis: **Recurring Ideas** section in the narrative assessment.
+- SKILL-fcpxml: documents the per-speaker clock offset.
+
+**Build (approved):** `generate_fcpxml.py` estimates each speaker's offset between transcript
+TCs and caption time before matching (median of up to 8 full-range sentence matches) and
+shifts that speaker's search window. On this project's footage with no hand fixes: 14 → 1 lost
+segments (Diamond +159.6 s, Kim +939.9 s found automatically; Kris and Tracy on camera clock
+now narrow instead of falling back to full-range search). New `scripts/test_tc_offset.py`
+(5 checks).
+
+**Next FCPXML fixes (filed, not done):**
+- Mid-sentence (interior) cuts export as separate sub-clips instead of the widest span
+  (Diamond #259 played ~80 cut words; Kim's stumble fix couldn't export).
+- Word-accurate in/out points inside a caption (trims snap to caption edges; a two-word
+  fragment straddling a caption break fails to match).
+- Two consecutive segments inside one caption both emit that caption (Tracy #78's
+  "financials / audits" played twice) — merge them.
+- Promoted orphans carry estimated TCs — derive real ones from the transcript.
+- Verify report calls every text card an "act divider".
+
+**Considered and dropped:** documenting companion-deck cross-referencing as workflow (Jeff:
+extremely rare); `extract_fcpxml.py` moving packages (by design — originals are filed).
+
 ## v5.16 — Valley Outreach 2026 close: editorial posture, viewer fixes, build fixes — 2026-09-28
 
 First project run end-to-end in ONE Claude Code session (Steps 0–4 + FCPXML), on the

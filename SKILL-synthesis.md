@@ -375,6 +375,16 @@ similar things. For each redundancy cluster:
 This helps the Edit Agent choose the strongest version without losing
 important nuance.
 
+#### Recurring Ideas
+
+Ideas a speaker returns to repeatedly across the interview (three or more
+times), whether or not they map to a beat. For each: the idea in a few words,
+the speaker(s), the count, the tagged and orphan quote numbers that carry it,
+and whether an act-structure beat covers it. Flag uncovered ideas for Jeff:
+repetition is a signal of importance, and an idea with no beat has no home
+downstream unless someone looks for it. Group orphans by idea here, so an orphan
+that belongs to a recurring idea is visible.
+
 #### Gap Report
 
 Identify parts of the approved act structure that no speaker covers well. For
@@ -538,3 +548,4 @@ agents read from `tagged-quotes-v[N].json`.
 *v5.13: orphans are now ALSO embedded in tagged-quotes-v[N].json as is_orphan entries (Phase 3.1) — the viewer consumes them structured.*
 *v5.15: no changes for this agent — release covers the viewer's edit/step versioning model (see CHANGELOG).*
 *v5.16: no changes for this agent — release covers the Valley Outreach 2026 close (editorial posture in SKILL-edit, Intro opt-in, HH:MM:SS:FF canonical, viewer + build fixes; see CHANGELOG).*
+*v5.17: new Recurring Ideas section in the narrative assessment (ideas repeated 3+ times, with counts, quote numbers, and beat coverage; orphans grouped by idea).*

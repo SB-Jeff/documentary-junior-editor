@@ -675,3 +675,4 @@ outputs.
 *v5.13: no changes for this agent — release covers checkpoint versioning + viewer/FCPXML tooling hardening (see CHANGELOG).*
 *v5.16: timecode format is HH:MM:SS:FF for every stage; `num` is an integer (splits live in rationale); read the subject's diarization label from the transcription summary.*
 *v5.15: no changes for this agent — release covers the viewer's edit/step versioning model (see CHANGELOG).*
+*v5.17: no changes for this agent — release covers Jeff's editing method, the recurring-ideas check and the per-speaker TC offset (see CHANGELOG).*

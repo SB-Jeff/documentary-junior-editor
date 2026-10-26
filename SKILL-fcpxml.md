@@ -540,6 +540,14 @@ than hand-narrowing.
 > full-range search automatically — slower (~1 min/interview) but correct.
 > If you see that warning, it is working as designed: do NOT hand-edit TCs
 > or blank them; just expect the slower build and note it in your report.
+>
+> **Per-speaker clock offset (v5.17 — Valley Community Response).** A constant
+> offset can also hide inside a shared origin (Diamond +156 s, Kim +941 s): the
+> guard above never fires, the window lands in the wrong place, and segments drop
+> (14 here). The build now estimates each speaker's offset before matching and
+> prints "TC offset for <speaker>: +Ns (k/n samples agree)". Report those lines.
+> Do not hand-shift TCs in a scratch pool; if a speaker shows "not determined" and
+> segments drop, flag it to Jeff.
 
 ### 2.4 — Call the script
 
@@ -763,3 +771,4 @@ format; (3) Q9 — duplicate-media-ref-ID rule under review (see
 *v5.13: two-clocks guard — TC narrowing auto-disables with a warning when transcript TCs and caption offsets share no origin (§2.3).*
 *v5.15: no changes for this agent — release covers the viewer's edit/step versioning model (see CHANGELOG).*
 *v5.16: no changes for this agent — release covers the Valley Outreach 2026 close (editorial posture in SKILL-edit, Intro opt-in, HH:MM:SS:FF canonical, viewer + build fixes; see CHANGELOG).*
+*v5.17: the build estimates a per-speaker clock offset before caption matching (constant offsets and camera clocks); report the 'TC offset for …' lines, never hand-shift TCs.*

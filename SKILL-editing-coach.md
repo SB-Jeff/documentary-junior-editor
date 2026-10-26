@@ -514,3 +514,4 @@ specific adjustments to apply. Read that before your standard inputs.
 *v5.13: no changes for this agent — release covers checkpoint versioning + viewer/FCPXML tooling hardening (see CHANGELOG).*
 *v5.15: the tweak log moved to `handoffs/[slug]/edits/<edit>/tweak-log.json` (one per edit, schema 4) with the viewer's edit/step versioning model (see CHANGELOG).*
 *v5.16: no changes for this agent — release covers the Valley Outreach 2026 close (editorial posture in SKILL-edit, Intro opt-in, HH:MM:SS:FF canonical, viewer + build fixes; see CHANGELOG).*
+*v5.17: no changes for this agent — release covers Jeff's editing method, the recurring-ideas check and the per-speaker TC offset (see CHANGELOG).*

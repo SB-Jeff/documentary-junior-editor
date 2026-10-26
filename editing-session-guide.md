@@ -575,3 +575,4 @@ git pull
 *v5.15 (2026-09-17): viewer versioning redesign — one main edit + agent-written step History + Save-as alternatives (`edits/`, `scripts/edits_store.py`); replaces viewer-state.json / editing-versions / checkpoints. Session flow unchanged; the agent's proposals now land live without a rebuild.*
 
 *v5.16: one-session default with health check; Chrome as the single viewer instance; export as the natural break (Valley Outreach 2026).*
+*v5.17: no changes — the edit cadence change lives in SKILL-edit (see CHANGELOG).*

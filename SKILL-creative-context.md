@@ -442,6 +442,11 @@ Present the proposed structure clearly:
 - Explain your reasoning — why does this structure serve this material?
 - Flag any concerns — gaps in the story, acts that feel thin, moments where the material
   might not fully support the structure
+- **Recurring ideas that didn't become beats.** From the Deep Read, list ideas a
+  speaker returns to three or more times that no act or beat names, with a
+  count and one example line each, and ask Jeff whether each one deserves a
+  beat. (Valley Community Response: "collective" came up 9 times from one
+  speaker and had no beat.)
 
 ### Iteration
 
@@ -659,3 +664,4 @@ the Edit Agent's quote-sequencing target (Jeff feedback, Mounds View Rising). Su
 the v5.9 one-line-summary-plus-points format.*
 *v5.13: no changes for this agent — release covers checkpoint versioning + viewer/FCPXML tooling hardening (see CHANGELOG).*
 *v5.15: no changes for this agent — release covers the viewer's edit/step versioning model (see CHANGELOG).*
+*v5.17: ask Jeff about recurring ideas that didn't become beats when proposing the structure.*

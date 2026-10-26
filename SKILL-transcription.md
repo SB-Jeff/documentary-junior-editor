@@ -544,3 +544,4 @@ v5.1 — the script reads `ASSEMBLYAI_API_KEY` from `documentary-junior-editor/.
 *v5.13: no changes for this agent — release covers checkpoint versioning + viewer/FCPXML tooling hardening (see CHANGELOG).*
 *v5.16: record the subject's diarization label per file; `names.json` maps audio stems to confirmed speaker names.*
 *v5.15: no changes for this agent — release covers the viewer's edit/step versioning model (see CHANGELOG).*
+*v5.17: no changes for this agent — release covers Jeff's editing method, the recurring-ideas check and the per-speaker TC offset (see CHANGELOG).*
