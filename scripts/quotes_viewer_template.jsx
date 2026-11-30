@@ -1136,6 +1136,15 @@ export default function QuotesView() {
   }
   const noteOf = (q) => leftOutNotes[String(q.num)] || q.agent_note || "";
 
+  // A short message at the bottom of the window for things that did not
+  // happen and why ("Can't rejoin…"). Clears itself.
+  const [notice, setNotice] = useState(null);   // { text, cls }
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(null), 5000);
+    return () => clearTimeout(t);
+  }, [notice]);
+
   // ====== Lessons in force + current rubric (V5) ======
   // The agent keeps handoffs/<slug>/edit-guidance.json: the lessons it has
   // drawn from Jeff's corrections and the rules it is cutting by. The viewer
@@ -1305,6 +1314,7 @@ export default function QuotesView() {
     } catch (_) { return; /* server down — the baked list stands */ }
     if (!data || !data.ok || !Array.isArray(data.edits)) return;
     setCuts((prev) => mergeEdits(prev, data.edits));
+    editsPolled.current = true;
     // An AGENT write to the open edit's current.json → adopt it (never while
     // viewing history, never when we wrote after the agent did).
     const idx = roundIndexRef.current;
@@ -1386,6 +1396,36 @@ export default function QuotesView() {
       setAgentUpdate({ label, at: Date.now() });
     }
   }
+
+  // ====== Reopen the edit Jeff was in (V11) ======
+  // A reload used to land on the Main edit whatever he had open. The open
+  // edit is remembered per project in this browser, and written to
+  // handoffs/<slug>/open-edit.json so the agent can tell which edit is open.
+  const openEditKey = "odv-open-edit-" + PROJECT_META.slug;
+  const editsPolled = useRef(false);
+  const openEditRestored = useRef(false);
+  useEffect(() => {
+    if (openEditRestored.current || !editsPolled.current) return;
+    let want = null;
+    try { want = localStorage.getItem(openEditKey); } catch (_) {}
+    const idx = want ? cuts.findIndex((c) => c.slug === want) : -1;
+    openEditRestored.current = true;
+    if (idx >= 0 && idx !== roundIndex) {
+      openCut(idx);
+      setNotice({ text: `Reopened “${cuts[idx].name}”, the edit you were last working in.`, cls: "" });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cuts]);
+  useEffect(() => {
+    if (!openEditRestored.current) return;
+    const c = cuts[roundIndex];
+    if (!c) return;
+    try { localStorage.setItem(openEditKey, c.slug); } catch (_) {}
+    persistFile(`handoffs/${PROJECT_META.slug}/open-edit.json`,
+      JSON.stringify({ schema_version: 1, edit: c.slug, edit_name: c.name, at: new Date().toISOString() }, null, 2),
+      { allowDownload: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roundIndex, cuts.length]);
 
   // On mount: the on-disk current.json of the open edit is the truth (it may
   // have moved on in another tab or under the agent since this page was
@@ -1880,18 +1920,25 @@ export default function QuotesView() {
     if (!viewingStep) return;
     const cut = cuts[roundIndex];
     const entries = getTimeline();  // = the viewed step's entries
-    const seq = (cut.steps || []).reduce((m, s) => Math.max(m, s.seq || 0), 0) + 1;
     const label = `restored step ${viewingStep.seq} (${viewingStep.label})`;
-    const step = {
-      schema_version: 1, kind: "edit-step", project_slug: PROJECT_META.slug, edit: cut.slug, seq, who: "jeff",
-      label, note: null, created_at: nowIso(), target_runtime_seconds: PROJECT_META.target_seconds,
-      entry_count: entries.length, entries,
-    };
-    const stepPath = `${editPathOf(cut)}/steps/${String(seq).padStart(3, "0")}-jeff-${slugifyName(label).slice(0, 60)}.json`;
-    const w = await persistFile(stepPath, JSON.stringify(step, null, 2), { allowDownload: false });
-    if (!w.ok) { setSaveStatus({ text: `Couldn't write the restore step: ${w.detail}`, cls: "err" }); return; }
+    // The app server numbers the step (under the store's lock), so it can
+    // never share a number with a step the agent writes at the same moment.
+    let w = null;
+    try {
+      const res = await fetch(SAVE_HELPER_URL + "/step", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slug: PROJECT_META.slug, edit: cut.slug, who: "jeff", label, entries,
+          target_runtime_seconds: PROJECT_META.target_seconds }),
+      });
+      w = await res.json();
+    } catch (_) { w = null; }
+    if (!w || !w.ok) {
+      setSaveStatus({ text: `Couldn't write the restore step: ${(w && w.error) || "is the app server running?"}`, cls: "err" });
+      setNotice({ text: "Couldn't restore that step — the app server did not answer. Nothing was changed.", cls: "warn" });
+      return;
+    }
     setCuts((prev) => prev.map((c, i) => i === roundIndex
-      ? { ...c, steps: [...(c.steps || []), { seq, who: "jeff", label, created_at: step.created_at, entry_count: entries.length, path: stepPath }] }
+      ? { ...c, steps: [...(c.steps || []), { seq: w.seq, stem: w.stem, who: "jeff", label, created_at: w.created_at, entry_count: entries.length, path: w.path }] }
       : c));
     stashRef.current = null;
     setViewingStep(null);  // autosave resumes → current.json = the restored entries
@@ -1904,6 +1951,9 @@ export default function QuotesView() {
     let j = null;
     try { j = await readJson(step.path); } catch (_) { /* handled below */ }
     if (!j) { setSaveStatus({ text: "Couldn't load the step to rename it.", cls: "err" }); return; }
+    // Only the label changes; the first label is kept, so a rename never
+    // loses what the step was originally called.
+    if (!j.original_label) j.original_label = j.label || step.label;
     j.label = label.trim();
     const w = await persistFile(step.path, JSON.stringify(j, null, 2), { allowDownload: false });
     if (w.ok) {
@@ -2368,8 +2418,7 @@ export default function QuotesView() {
       (e) => e.entry_id === restoredId && !(e.source_quote_id === srcId && e._subLabel)
     );
     if (collision) {
-      setSendStatus({ text: `Can't rejoin — #${srcId} is already taken`, cls: "warn" });
-      setTimeout(() => setSendStatus({ text: "", cls: "" }), 3500);
+      setNotice({ text: `Can't rejoin — another card is already using #${srcId}.`, cls: "warn" });
       return;
     }
 
@@ -2378,7 +2427,11 @@ export default function QuotesView() {
       entry_id: restoredId,
       _subLabel: null,
       _editCuts: mergedCuts,
-      notes: (ordered[0].notes || "").replace(/\s*\(split [a-z] of \d+\)/gi, "").trim(),
+      // The rejoined quote plays if ANY part was playing (part "a" sitting in
+      // Cuts used to drag the whole quote there).
+      membership: ordered.some((part) => membershipOf(part) === "tight") ? "tight" : "loose",
+      // Split writes "(split a)"; older data has "(split a of 2)". Drop both.
+      notes: (ordered[0].notes || "").replace(/\s*\(split [a-z0-9]+(?: of \d+)?\)/gi, "").trim(),
     };
     const partIds = ordered.map((p) => p.entry_id);
     applyLocalEdit("rejoin",
@@ -3403,6 +3456,8 @@ export default function QuotesView() {
           <div className="topbar-actions tb-export-wrap" data-topbar="1">
             <button
               className={`tb-btn tb-export${topMenu === "export" ? " active" : ""}`}
+              disabled={!!viewingStep}
+              title={viewingStep ? "You are looking at an old step. Go back to now (or restore the step) before exporting." : undefined}
               onClick={() => toggleTopMenu("export")}
             >Export to Final Cut</button>
             {topMenu === "export" && (
@@ -5233,6 +5288,10 @@ export default function QuotesView() {
     .seam-flag-x:hover { color: var(--text); }
     .reason-missing { font-style:italic; color: var(--text-subtle); }
     .cut-card .cut-because { margin-top:8px; }
+    .viewer-notice { position:fixed; left:50%; transform:translateX(-50%); bottom:74px; z-index:85;
+      max-width:min(620px, calc(100vw - 32px)); padding:9px 14px; font-size:13px; line-height:1.45; font-weight:600;
+      background:#1c1917; color:#fafaf9; border-radius:9px; box-shadow:0 10px 30px rgba(0,0,0,.22); }
+    .viewer-notice.warn { background:#fef3c7; color:#92400e; border:1px solid #b45309; }
     .chg-b-kept { font-size:12.5px; font-weight:600; color:#15803d; }
     .chg-held { position:fixed; left:50%; transform:translateX(-50%); bottom:18px; z-index:80; max-width:min(720px, calc(100vw - 32px));
       display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; padding:10px 14px; font-size:13px; line-height:1.45;
@@ -5269,6 +5328,9 @@ export default function QuotesView() {
           <button className="chg-btn" onClick={showHeldProposalNow}
             title="Loads the proposal now and drops what is unsaved in the open panel">Show it now (drops the unsaved {splittingEntryId ? "split" : "trim"})</button>
         </div>
+      )}
+      {notice && (
+        <div className={`viewer-notice ${notice.cls || ""}`} role="status">{notice.text}</div>
       )}
       {renderReviewBanner()}
       {agentUpdate && !viewingStep && !review && (
