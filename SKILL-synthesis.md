@@ -355,7 +355,6 @@ Place this subsection first under `# Narrative Assessment`, and fill it in after
 the others are written. It is the one place Jeff looks before the edit starts, so
 everything this run flags for him lands here — one line each, naming the
 subsection that holds the detail:
-- every recurring idea flagged as uncovered (Recurring Ideas)
 - every gap (Gap Report)
 - any Creative Context version mismatch Jeff chose to proceed with, and any act
   label mapping he approved
@@ -390,13 +389,23 @@ important nuance.
 
 #### Recurring Ideas
 
-Ideas a speaker returns to repeatedly across the interview (three or more
-times), whether or not they map to a beat. For each: the idea in a few words,
-the speaker(s), the count, the tagged and orphan quote numbers that carry it,
-and whether an act-structure beat covers it. Flag uncovered ideas for Jeff:
-repetition is a signal of importance, and an idea with no beat has no home
-downstream unless someone looks for it. Group orphans by idea here, so an orphan
-that belongs to a recurring idea is visible.
+Start from the `## Recurring ideas` list in `creative-brief-summary-v[N].md` —
+the Creative Context Agent counted those from the full transcripts, which you
+do not have. Use its ideas and its counts; do not recount from the quote pool.
+Add an idea of your own only when the pool plainly shows one the list lacks,
+marked "seen in the tagged quotes; not counted in the transcripts".
+
+Your job here is to map each idea onto the material. For each: the idea in a
+few words, the speaker(s), the brief's count, the tagged and orphan quote
+numbers that carry it, and whether an act-structure beat covers it. Mark an
+idea with no beat as "no beat". Group orphans by idea here, so an orphan that
+belongs to a recurring idea is visible.
+
+Do not ask Jeff about these and do not list them under "For Jeff's Review": the
+Edit Agent reads this section against the Timeline before pruning and raises
+each idea with him then, when he can see the lines in the cut. If the brief has
+no recurring-ideas list (it predates the section), say so in one line here and
+list what the pool shows.
 
 #### Gap Report
 

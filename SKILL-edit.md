@@ -534,10 +534,12 @@ narrative, what can go? What needs trimming? And what has to stay?"
 
 1. **Inventory and arrange everything.** Assemble every act wide (Beats 0–2)
    before any reduction, so the whole narrative exists as one piece.
-2. **Recurring-ideas check before pruning.** Read Synthesis's Recurring Ideas
-   list against the Timeline. For every idea a speaker kept returning to that has
-   no line on the Timeline, show Jeff its best lines grouped by idea and ask
-   whether it gets a place. A speaker's repetition signals importance, not
+2. **Recurring-ideas check before pruning.** Read the Recurring Ideas section
+   of `transcript-summary-v[N].md` against the Timeline. For every idea a
+   speaker kept returning to that has no line on the Timeline, show Jeff its
+   best lines and ask whether it gets a place — one idea per turn. This is the
+   one point in the pipeline where he is asked; the earlier agents only count
+   and map. A speaker's repetition signals importance, not
    redundancy. (The "collective" idea, said 9 times by one speaker, nearly
    vanished because no beat named it.)
 3. **Prune by interplay.** Then Beats 3–4: cut what a neighbor already carries;
@@ -737,8 +739,8 @@ highest-numbered version of each, e.g. `tagged-quotes-v2.json` if v2 exists):
   Synthesis Agent, **with each source quote decomposed into segments** (see
   Data Model below)
 - `handoffs/transcript-summary-v[N].md` — combined content summaries with
-  narrative assessment (speaker coverage map, redundancy report, gap report,
-  recommended speaker weight, cross-references)
+  narrative assessment (speaker coverage map, recurring ideas, redundancy report,
+  gap report, recommended speaker weight, cross-references)
 - `handoffs/orphan-quotes-v[N].md` — quotes that did not fit any act
 
 **For loop-back rounds (returning after a previous Edit↔FCPXML round):**

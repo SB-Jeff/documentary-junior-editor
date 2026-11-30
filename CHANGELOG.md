@@ -165,7 +165,14 @@ still open; C1–C11 were noticed while fixing and are not fixed). No new editor
   when unsure. The Edit Agent lists it among its hard constraints, tells Jeff at once when
   the material cannot satisfy one, and names the requirement before acting on an in-session
   request that breaks it. Everything else in the brief stays advisory and softly worded.
-- Deliberately untouched, pending B-decisions: Recurring Ideas, lesson-to-rule
+- **B4 decided — recurring ideas: counted once, mapped once, asked once.** Creative Context
+  (the only agent with the transcripts) lists them with counts in a `## Recurring ideas`
+  section of the brief and, when drafting beats, gives each one a beat on its own judgment,
+  naming those beats in its roadmap proposal; it no longer asks Jeff a batch of "does this
+  deserve a beat?" questions before beats exist. Synthesis starts from that list, maps each
+  idea to quote numbers and beat coverage, and neither recounts nor raises them with Jeff.
+  The Edit Agent's check before pruning is the one place he is asked, one idea per turn.
+- Deliberately untouched, pending B-decisions: lesson-to-rule
   thresholds, version-footer bumps and the linter rule, the Coach's role, the multicam import
   text, the Cowork premise of the Transcription file, and the guide's session model.
 

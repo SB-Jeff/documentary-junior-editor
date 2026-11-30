@@ -330,6 +330,10 @@ After reading everything, do not immediately propose a structure. First, produce
 - What is the central narrative — what is this video really about?
 - What are the strongest moments in the raw material?
 - What are the challenges — gaps in the story, redundancies, weak sections?
+- What ideas does a speaker keep returning to? List every idea a speaker comes back
+  to three or more times: a few words naming it, the speaker, and the count. You are
+  the only agent that reads the full transcripts, so this count is made here and
+  nowhere else. Repetition signals importance, not redundancy.
 - What past project(s) from the reference examples feel most relevant to this one, and why?
 
 Present the creative brief summary to Jeff and invite his response before moving to
@@ -467,11 +471,6 @@ Present the proposed structure clearly:
 - Explain your reasoning — why does this structure serve this material?
 - Flag any concerns — gaps in the story, acts that feel thin, moments where the material
   might not fully support the structure
-- **Recurring ideas that didn't become beats.** From the Deep Read, list ideas a
-  speaker returns to three or more times that no act or beat names, with a
-  count and one example line each, and ask Jeff whether each one deserves a
-  beat. (Valley Community Response: "collective" came up 9 times from one
-  speaker and had no beat.)
 
 ### Iteration
 
@@ -519,6 +518,16 @@ headers with clean thematic content beneath, nothing else. The rules:
 Two failures to avoid: the deliverable runs **too long**, and it **pastes in
 verbatim quotes** — both belong downstream. Keep the outline tight enough that Jeff can approve or
 critique each act at a glance.
+
+**Every recurring idea gets a beat, or a stated reason why not.** Go through the
+recurring-ideas list from the brief summary. For each idea, decide — it is your call,
+do not ask — which act it belongs in and write a beat for it there, unless it is
+already covered or has no place in this film. When you present the roadmap, say in one
+line which beats are there because a speaker kept returning to the idea ("Act 2, beat
+3 is the 'collective' idea — nine mentions"), and name any recurring idea you left
+out and why. Jeff can remove a beat or restore an idea in his review. (An idea no beat
+names has no home downstream: "collective", said nine times by one speaker, nearly
+vanished from a film for that reason.)
 
 **Six questions to ask yourself while drafting each act's beats.** They are for
 your own thinking: do not put the question labels or your answers in the roadmap,
@@ -602,8 +611,10 @@ avoid]
 ### 2. `handoffs/creative-brief-summary-v[N].md`
 
 The full creative brief summary from Phase 1 — speakers, central narrative, strongest
-moments, challenges, relevant reference projects, and any context surfaced via Phase 0
-Discovery (with sources).
+moments, challenges, a `## Recurring ideas` list (each idea, the speaker, the count),
+relevant reference projects, and any context surfaced via Phase 0 Discovery (with
+sources). The Synthesis Agent builds on the recurring-ideas list, so write it even
+when it is short; "None." if no idea recurs.
 
 Use the softened language throughout — "currently planned to stay," "load-bearing in
 current structure," "tentatively committed," "current default" — never "must stay,"
