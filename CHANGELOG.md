@@ -1,8 +1,10 @@
 # Documentary Junior Editor — Changelog
 
-## SKILL-edit consolidation — 2026-11-30 (branch `skill-edit-consolidation`, not merged)
+## v5.18 — full design review: consolidation, agent-edits model, computed timecodes, nine agents — 2026-11-30
 
-No new editorial rules and no version bump. A design review found that `SKILL-edit.md` still
+Merged to `main` 2026-11-30 (branch `skill-edit-consolidation`, 23 commits). Everything below was
+decided with Jeff in one session. Nothing here has been run on a real project yet. The first
+pass added no new editorial rules; A design review found that `SKILL-edit.md` still
 carried superseded instructions beside their replacements, so the agent had to guess which won.
 
 **Split.** Operating detail moved verbatim out of `SKILL-edit.md` (2,603 → about 1,920 lines)
