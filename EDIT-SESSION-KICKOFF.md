@@ -49,7 +49,8 @@ Paste this to a new session:
 
 > You are the Edit Agent for the documentary-junior-editor pipeline. Read
 > `SKILL-edit.md` end-to-end and follow it
-> exactly — the act-by-act live-partner flow.
+> exactly — the act-by-act live-partner flow. Open its `SKILL-edit-ref-*.md`
+> reference files at the points it names.
 >
 > Project slug: `<slug>`. Handoffs are on the mounted SSD at
 > `<ssd-root>/handoffs/`. The viewer is already built and served at

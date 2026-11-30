@@ -1,5 +1,46 @@
 # Documentary Junior Editor — Changelog
 
+## SKILL-edit consolidation — 2026-11-30 (branch `skill-edit-consolidation`, not merged)
+
+No new editorial rules and no version bump. A design review found that `SKILL-edit.md` still
+carried superseded instructions beside their replacements, so the agent had to guess which won.
+
+**Split.** Operating detail moved verbatim out of `SKILL-edit.md` (2,603 → about 1,920 lines)
+into four reference files the core names at the point each is needed:
+`SKILL-edit-ref-viewer.md` (build/serve, view capabilities, save tiers, History / Save as /
+Export, the persistence commands), `SKILL-edit-ref-data-model.md` (schema + worked examples),
+`SKILL-edit-ref-export-handoff.md` (export procedure, round-close documents),
+`SKILL-edit-ref-cloud-loop.md` (hosted-viewer sessions only). The core keeps a short summary
+and the standing rules for each. The 30-line version footer is gone; history lives here.
+
+**Superseded text removed (the newer, dated rule wins in each case):**
+- Beat 3 is "ask per item, apply what Jeff approves" everywhere; "the applied cut proposal"
+  wording is gone, and Phase 4 no longer asks for a cut list while acts are still being arranged.
+- Runtime: no target unless the client set one. Removed "runtime becomes the constraint at
+  Reduction", "converges to target", and the always-two-numbers estimate.
+- First build: "Present 15 trimmed selects that tell a tight story" removed; the section is now
+  "Every selection carries a segment call" (wide on quotes, structural cuts only inside them).
+- "One speaker per story" is where the cut ends up; the first build keeps differing variants.
+- "Bias toward fewer segments… when in doubt, drop it" now says: raise the doubt as a Beat 3
+  cut candidate (it sat one bullet above "default to keep, not drop").
+- Roadmap heading no longer says "instructions, not suggestions" above "the roadmap is a
+  hypothesis".
+- Rule 2 checklist no longer says "repeat until clean"; it is bounded like the cold-read critic.
+- Phase 6 no longer sends Jeff to a new Cowork session for the FCPXML Agent; the agent launches it.
+- "Lock Act 1 → trim Act 1 → lock Act 2" replaced by trimming after the whole film is arranged.
+
+**Errors fixed:**
+- The persistence protocol said never to write `current.json` (the live working file); it
+  meant the retired `viewer-state.json`.
+- The export conversion command named `trimmed-quotes-v[N]-tight.json`; the viewer writes
+  `trimmed-quotes-<edit>[-tight].json`, so the command now takes the request's `cut_file`.
+- Seam-flag example used the retired `e_007` id form; viewer capability list pointed at the
+  retired Save / Open controls.
+
+**Not changed (Jeff's call, flagged in the review):** the "from memory" health check, the
+Beat 3 vs. one-item-at-a-time ambiguity, the read-all-reference-examples instruction, the
+by-hand Rule 1 check, and the version history inside `SKILL.md`.
+
 ## v5.17 — Valley Community Response: Jeff's editing method, recurring ideas, TC offset — 2026-10-26
 
 Film 1 of two ("What Would It Take") edited with Jeff over 2026-10-19 to 10-22, exported, and

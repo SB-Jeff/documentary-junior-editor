@@ -246,6 +246,10 @@ documentary-junior-editor/
 ├── SKILL-fcpxml-params.md          ← FCPXML Params Agent instructions
 ├── SKILL-synthesis.md              ← Synthesis Agent instructions
 ├── SKILL-edit.md                   ← Edit Agent instructions (selection + trimming + splitting)
+├── SKILL-edit-ref-viewer.md        ← Edit Agent reference: viewer operation + persistence commands
+├── SKILL-edit-ref-data-model.md    ← Edit Agent reference: source-pool/timeline schema + worked examples
+├── SKILL-edit-ref-export-handoff.md ← Edit Agent reference: export procedure + round-close documents
+├── SKILL-edit-ref-cloud-loop.md    ← Edit Agent reference: hosted-viewer sessions only
 ├── SKILL-fcpxml.md                 ← FCPXML Agent instructions
 ├── SKILL-editing-coach.md          ← Editing Coach Agent instructions (v5.4; optional as of v5.7)
 ├── SKILL-review.md                 ← Skill Review Agent instructions

@@ -1,0 +1,238 @@
+# Edit Agent reference — viewer operation and persistence
+
+*Reference for the Edit Agent. `SKILL-edit.md` says when to open this file; the
+Cardinal Rules and all editorial judgment live there.*
+
+How the viewer is built, served and saved, what each view offers, and the exact
+commands of the session persistence protocol. Read it at session setup.
+
+---
+
+## Session persistence protocol — edits and steps
+
+Versioning follows the Final Cut model: **one main edit that is always saved,
+an annotated step history, and named alternatives.** Jeff never presses a save
+button for persistence — the viewer autosaves; **you write the history.**
+
+- **The layout.** `handoffs/[project-slug]/edits/<edit>/` holds
+  `current.json` (the always-saved working state — what you read and what you
+  propose into), `edit.json` (name, `forked_from`) and
+  `steps/NNN-<who>-<label>.json` (read-only snapshots, `who` = jeff | claude |
+  pipeline). `main` is the Main edit; the viewer's **Save as** forks
+  alternatives (`tighter-cut`, …), each with its own steps. **Work on the
+  OPEN edit only** — the viewer's edit chip / `current.json`'s `edit` field
+  says which. Never write `editing-versions/`, `checkpoints/`, or
+  `viewer-state.json` (retired in v5.15; the build migrates a legacy layout
+  once). `scripts/edits_store.py list --root <ssd-root> --slug <slug>` prints
+  every edit with its steps.
+- **Top of every turn, before anything else:** confirm the app server is up
+  (`curl -s http://127.0.0.1:8765/ping`); restart it if dead — background
+  servers die with their host session, and a dead server means you are blind
+  and the viewer can't save.
+- **Never open the served viewer in your own browser (v5.16 — hard rule).**
+  Every open tab is a full viewer instance that autosaves. On valley-outreach-
+  2026 the agent's preview tab adopted its own proposal within a second and
+  autosaved it back as `written_by: "viewer"` before Jeff's Chrome tab's
+  4-second poll could see the agent write; the two tabs then alternated
+  overwriting `current.json` and the proposal was invisible to Jeff. Jeff's
+  Chrome tab is the ONE instance. Verify a proposal by reading the step file
+  and `current.json`, never by rendering. (v5.16 adds step-sequence adoption
+  and an "another viewer is open" warning as defence in depth — the rule
+  still stands.)
+- **Session health check (v5.16).** One session can run Steps 0–4 (see the
+  guide). Three signals guard against a long session degrading: (a) if the
+  harness summarizes older context, say so in chat and re-read the live
+  file, the steps and the corrections log before proposing anything; (b) at
+  every act hand-off, restate the standing corrections from
+  `drafts/edit-session-corrections.md` in two or three lines from memory —
+  if you have to read the file to do it, say so: that is the degradation
+  signal; (c) Jeff can say "health check" at any time to trigger (a)+(b).
+  After a summarization, recommend a fresh session at the next natural
+  break (the export).
+- **Log Jeff's corrections as they happen** in
+  `handoffs/[project-slug]/drafts/edit-session-corrections.md` (timestamped,
+  verbatim where possible, with a sighting count). It is the Coach's and the
+  Skill Review's raw input and the first thing a fresh session reads.
+- **Close Jeff's step when he hands off.** When Jeff says "let's move to Act
+  2", "done with this act", or otherwise hands the act back — and always
+  before you land a proposal on top of his work — snapshot his state FIRST:
+  `python3 scripts/edits_store.py snapshot --root <ssd-root> --slug <slug>
+  --edit <open edit> --who jeff --label "Act 1 revision"` (label = a few words
+  in the shape "Act 1 assembly pass" / "Act 2 reduction"; the command skips
+  itself when nothing changed since the latest step). No button for Jeff; you
+  infer the step from the conversation.
+- **Land every proposal as a step.** Beat 1 (opening assembly), Beat 3 (the
+  cuts Jeff approved) and any larger restructure go through
+  `python3 scripts/edits_store.py propose --root <ssd-root> --slug <slug>
+  --edit <open edit> --entries <proposal.json> --label "Act 2 proposal"
+  --note "<one line>"`. The entries file is a JSON list (or `{"entries":
+  [...]}`) in `current.json.entries` shape — character-range `_editCuts`,
+  `membership`, `notes`, `why`. That writes `steps/NNN-claude-<label>.json`
+  AND replaces `current.json` (`written_by: "agent"`); the viewer polls every
+  4 s, adopts it and shows Jeff a banner naming the step. **No rebuild, no
+  reload, no "please Open it."** Start from the current entries (read
+  `current.json`) so Jeff's trims, splits and title cards survive your pass.
+- **Steps are append-only** — never rewrite or delete one. The viewer's
+  History lists them newest-first; Jeff can View any step read-only and
+  Restore it forward as a new step. Rename is his (hover ✎), not yours.
+- **Rebuild only for the notes sidecar.** `edit-agent-notes-v[N].json`
+  (`agent_note`s + seam-flags) is still baked at build time, so rebuild after
+  writing it. A rebuild never loses work: the page prefers the on-disk
+  `current.json` over its baked entries.
+
+---
+
+## Building and serving the viewer
+
+**The viewer exists from session start, not session end.** It is the live
+workspace from the moment you open the session — a persistent local app, not a
+chat artifact.
+
+### All quotes must be loaded
+
+Every quote from `tagged-quotes-v[N].json` must be loaded into the viewer with
+its full `segments[]`. Tier membership (Timeline / Cuts / not-used Library) is a
+*placement*, never a data filter. Jeff must be able to see every catalogued
+quote at any time, in the Quote Library. Nothing gets left out.
+
+This includes orphan quotes — they load under an "Orphan" grouping so Jeff can
+review and potentially reconsider them.
+
+### Building the viewer
+
+The viewer is built from a canonical React template
+(`scripts/quotes_viewer_template.jsx`) wrapped into a self-contained HTML file by
+`scripts/build_quotes_viewer.py`. **Do not hand-wrap the template at session
+time.** Run the build script:
+
+```
+python3 scripts/build_quotes_viewer.py \
+  --slug <project-slug> \
+  --ssd-root <project-ssd-root> \
+  --output <handoffs/[slug]/[slug]_quotes_view.html>
+```
+
+The script auto-discovers `tagged-quotes-v*.json`, `pipeline-state.json`, and
+the project's edits (`handoffs/[slug]/edits/<edit>/current.json` — a legacy
+`editing-versions/` + `viewer-state.json` layout is migrated into `edits/` once,
+old files left in place; a project with nothing yet gets an empty Main edit);
+reads the act titles, per-act narrative roadmaps, and premise from
+`act-structure-v*.md` / `creative-brief-summary-v*.md` (for the act-scoped
+Creative-context dropdown); migrates segment-based trims to the viewer's
+character-range trim format; migrates legacy recommendation tiers (if present)
+to the canonical `membership` model (must-keep / tight-candidate → tight,
+everything else → loose; non-spoken structural entries always tight); drops the
+retired `runtime_recommendation` legacy field; and produces the HTML.
+
+### Serving it as a persistent app
+
+Do not `create_artifact`. Serve the built file with the app server, which also
+persists everything the viewer writes (edits, steps, the tweak log, and the
+live `current.json` you read each turn):
+
+```
+python3 scripts/viewer_save_server.py \
+  --serve <handoffs/[slug]/[slug]_quotes_view.html> \
+  --root <project-ssd-root>
+```
+
+Jeff opens `http://127.0.0.1:8765/` in Chrome. This is the persistent shell:
+same-origin saves (no CORS caveats), survives task-switching, and writes
+`edits/<edit>/current.json` to disk for you. The HTML build is fully offline and
+self-contained — vendored React 18 + ReactDOM inlined, JSX compiled to plain JS
+at build time (Node + vendored `@babel/standalone` in `scripts/vendor/`); no CDN
+fetches, no runtime Babel.
+
+### Viewer capabilities
+
+Top view tabs, in workflow order: **Quote Library → Timeline → Cuts** (the three
+tiers; see "The Act-by-Act Loop"). The header carries the **edit chip** (names
+the open edit; lists every edit), **History · Save as · Export to Final Cut**;
+a left-aligned act-nav row (`All / Intro / Act 1 / …`) with a speaker filter;
+and a sub-header showing the active act title inline with the act-scoped
+**Creative context** dropdown. The strip's persistence indicator ("● Synced" /
+"Offline") is the one save state — there is no dirty dot and no Save button.
+
+- **Quote Library card** — compact clickable **act pill** (recategorize; Library
+  only), speaker, quote text, the `agent_note` if the quote is not used, a status
+  badge (In timeline / In cuts / Not used), and an **Add to Timeline** action.
+- **Timeline · Edit mode** — each entry is a card with a **drag handle**
+  (reorder *within* an act only; cross-act = retag in the Library), speaker (no
+  visible quote number), a header **Cut** (→ Cuts) and **Edit**. Opening a card
+  is trim mode: select text + **Delete** to trim (strikethrough; typing is
+  blocked so quotes stay verbatim), **Reset trims** (only when trimmed), **Split
+  here** (at the cursor → `#5a`/`#5b` as independent cards), and **Rejoin** on
+  split parts (they carry a "Split of #N" tag + shared left-edge; Rejoin stitches
+  the verbatim words back into one). Secondary **Open all / Collapse all**.
+- **Timeline · Review mode** — a clean serif read of the cut (trimmed text
+  hidden, no controls), grouped by titled act; your **seam-flags** appear inline.
+- **Cuts card** — **Restore** (→ Timeline) / **Discard** (→ not-used Library).
+- **All view** — the whole cut grouped by titled act headers; read it end-to-end
+  in Review to catch act-seam flow.
+- **History / Save as / Export** — see "Edits, History and Export" below.
+
+### The shared-state channel — `edits/<edit>/current.json`
+
+The viewer autosaves the open edit's full working state (debounced) to
+`handoffs/[slug]/edits/<edit>/current.json` on every edit (`kind:
+"edit-current"`, `edit`, `written_by: "viewer"`). This is your window into the
+cut: **read it at the top of every turn.** It contains the open edit, the full
+Timeline (all tiers, with trims and splits), the pending tweaks since your last
+read, his Library recategorizations, the act/view/mode he is on, and any message
+or "Point at this" reference he is composing. You do not push changes into the
+viewer turn-by-turn (no `update_artifact`) — Jeff drives the viewer; you read it,
+and you write only at your announced proposal beats (below).
+
+When you seed a cut yourself — the over-inclusive opening assembly (cadence
+Beat 1), the cuts Jeff approved at cadence Beat 3 (the same mechanics, with
+the approved cuts moved to `loose` and their reasons in `notes`), or a larger
+restructure — first `edits_store.py snapshot` Jeff's step, then
+`edits_store.py propose` yours (both in "Session persistence protocol"). The
+proposal becomes a step and the viewer adopts it within one poll; nothing for
+Jeff to save, open, or reload.
+
+### Viewer persistence — persistFile()'s tiers
+
+All viewer disk writes (edits, steps, exports, the tweak log, the live
+`current.json` autosave) go through `persistFile()`, which tries writers
+most-robust-first and reports which one wrote:
+
+1. **Cowork** — `window.cowork.callMcpTool` bash, when the viewer happens to run
+   inside a Cowork artifact (legacy path; not the primary model anymore).
+2. **App server** — the local server (`scripts/viewer_save_server.py`) on
+   `127.0.0.1:8765`, which serves the viewer AND writes files to the correct
+   project-relative path. This is the primary tier; when it serves the viewer,
+   writes are same-origin.
+3. **Browser download** — the never-lose-data fallback when neither writer is
+   reachable. Best-effort writes (the tweak log, the live-state autosave) skip
+   this tier rather than spam downloads — so if the app server is down, the
+   `current.json` channel simply goes quiet (indicator shows "Offline").
+
+### Edits, History and Export
+
+- **Edit chip** — names the edit Jeff is in and lists every edit of the project
+  (Main edit + alternatives). Opening one never changes another; each autosaves
+  its own `current.json`.
+- **History** — the open edit's steps, newest first, each labelled "Who: what"
+  ("Claude: Act 2 proposal", "Jeff: Act 1 revision"). **View** shows a step
+  read-only (banner; autosave paused); **Restore as new step** copies it
+  forward; hover ✎ renames. You write the steps (persistence protocol above).
+- **Save as** — forks the current state into a new named edit (a long cut plus
+  social shorts drawn from the same pool). The edit branched from is untouched;
+  the agent assists on whichever edit is open.
+- **Export to Final Cut** writes the cut JSON per edit
+  (`trimmed-quotes-<edit>-tight.json` for the Timeline window;
+  `trimmed-quotes-<edit>.json` for the full timeline — separate filenames so the
+  two never overwrite each other; the `round` field carries the edit's step
+  count) and **queues an
+  export request on disk** — `handoffs/[slug]/export-request.json` — for YOU to
+  fulfil. No copy-paste, no new Cowork session (that old flow is gone). The
+  viewer does **not** generate XML itself; you launch the FCPXML Agent. See
+  "Fulfilling an export request" below.
+
+The `[project-slug]_quotes_view.html` build itself is the offline-accessible
+record of the latest round; Jeff can open it in any browser at any time.
+
+---
+
+*Edit Agent reference — documentary-junior-editor v5.17. Opened from `SKILL-edit.md`.*

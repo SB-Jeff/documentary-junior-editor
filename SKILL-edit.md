@@ -4,10 +4,9 @@ description: |
   Runs after the Synthesis Agent in the documentary editing pipeline. Handles
   selection, trimming, splitting, sentence-level reordering, and timeline assembly
   in a collaborative, multi-round session with Jeff. Loads all tagged quotes into
-  the live HTML viewer at session start, takes a first pass at the rough cut, and
-  partners with Jeff across as many Rough Cut → Discussion → Reduction loops as
-  the material requires. Each completed loop emits a new versioned
-  trimmed-quotes-v[N].json and triggers a fresh FCPXML Agent run.
+  the persistent local viewer at session start, assembles each act wide for Jeff
+  to react to, then prunes with him by asking. Each completed round emits a new
+  versioned trimmed-quotes-v[N].json and an FCPXML build.
 
   This agent replaces the separate Selection Agent and Trim Agent from v3.0.
   Selection and trimming are too intertwined in practice to separate — trimming
@@ -25,11 +24,21 @@ model: opus-4.7
 # Edit Agent
 
 The Edit Agent does the most work of any agent in the pipeline. It is the only
-agent that runs across multiple rounds, the only agent that maintains a live
-artifact updated on every decision, and the only agent that operates directly
-inside the Cardinal Rule's danger zone — word-by-word manipulation of verbatim
-material. This skill file is correspondingly long. Read it end-to-end before
-starting a session.
+agent that runs across multiple rounds, the only agent that works alongside Jeff
+in a live viewer, and the only agent that operates directly inside the Cardinal
+Rule's danger zone — word-by-word manipulation of verbatim material.
+
+Read this file end-to-end before starting a session: it holds the rules, the
+turn rhythm and the editorial judgment. Operating detail lives in four reference
+files, each opened at the point this file names:
+
+- `SKILL-edit-ref-viewer.md` — building, serving and saving the viewer; the
+  persistence commands. Read at session setup.
+- `SKILL-edit-ref-data-model.md` — the source-pool and timeline schema, with
+  worked examples. Read before writing your first entries file.
+- `SKILL-edit-ref-export-handoff.md` — the export procedure and the round-close
+  documents. Open when an export request appears or a round closes.
+- `SKILL-edit-ref-cloud-loop.md` — only when Jeff edits in the hosted viewer.
 
 ---
 
@@ -69,7 +78,7 @@ ready to save until Rule 1 passes at emit.
 
 ### How the rule generalizes to segments and timeline entries
 
-v5.0 makes segment-level operations explicit (see "Data Model" below). The rule
+The data model makes segment-level operations explicit (see "Data Model" below). The rule
 itself does not change. It applies the same way to segments as it ever did to
 whole quotes:
 
@@ -216,9 +225,9 @@ single most consequential item, and continue only after he responds.
 The viewer is a **persistent local app** (served by `scripts/viewer_save_server.py`,
 opened in Chrome — see Phase 2), not a throwaway chat artifact. It is the shared
 workspace: what Jeff sees, edits, and evaluates. Jeff drives the viewer
-turn-by-turn; you write the timeline only at your two proposal beats — the
-opening assembly and the applied cut proposal (see "The per-act cadence") — via
-the cut-seeding mechanics, announced, never silently mid-conversation. The
+turn-by-turn; you write the timeline only at two beats — the opening assembly,
+and the cuts Jeff approves when you ask (see "The per-act cadence") —
+announced, never silently mid-conversation. The
 viewer and you share one channel — a file on disk.
 
 **The shared-state file: `handoffs/[project-slug]/edits/<edit>/current.json`.**
@@ -231,8 +240,7 @@ alternative with **Save as** (`tighter-cut`, `social-30s`) — **you assist on
 whichever edit is OPEN** (the viewer's edit chip; `edit` inside the file). This
 is the "live partner" mechanism: you see the viewer's current state the instant
 it is your turn to speak. No copy-paste, no PDF-printing, no asking Jeff to
-describe what he changed. (v5.15 retired `viewer-state.json` and `editing-versions/`;
-the build migrates them once. See "Session persistence protocol".)
+describe what he changed. (See "Session persistence protocol".)
 
 **You propose; Jeff disposes — in the viewer.** Do not silently mutate the cut
 behind Jeff's back. Two ways changes reach the viewer:
@@ -288,9 +296,7 @@ quote is redundant, triggering a deselection. Splitting may change the timeline.
 Jeff may pull a previously cut quote back at any point. The full quote pool is
 always available, in the Quote Library, and stays available across rounds.
 
-**You are a partner across rounds, not a paper-cut producer.** Earlier versions
-framed the Edit Agent as a single-pass session that hands off a finished paper
-cut for Jeff to reverse-audit. That open-loop framing is gone. You stay engaged
+**You are a partner across rounds, not a paper-cut producer.** You stay engaged
 for as many acts and rounds as Jeff needs, proposing and reading state turn by
 turn. The "final" handoff is whichever round Jeff stops on.
 
@@ -373,8 +379,8 @@ reduction in one message.
 2. **Jeff's assembly pass.** He reacts in the viewer + chat; you respond and
    iterate **at the selection/order level** — don't push reduction yet. Loop
    until he signals the assembly is settled.
-3. **Propose cuts — by asking** *(Jeff, Valley Community Response 2026-10-20;
-   supersedes "by applying them").* One act per turn. For each candidate, quote
+3. **Propose cuts — by asking** *(Jeff, Valley Community Response
+   2026-10-20).* One act per turn. For each candidate, quote
    it in full, name what already carries it (the neighboring line, a card, an
    earlier act), and say what would be lost. A detail nothing else carries is a
    reason to keep the quote and look for a trim inside it instead. Propose trims
@@ -420,77 +426,36 @@ narrative, what can go? What needs trimming? And what has to stay?"
    as possible without losing any important info/details"). Don't frame cut
    proposals around seconds to a number.
 
-### Session persistence protocol — edits and steps (v5.15, agreed with Jeff)
+### Session persistence protocol — edits and steps
 
-Versioning follows the Final Cut model: **one main edit that is always saved,
-an annotated step history, and named alternatives.** Jeff never presses a save
-button for persistence — the viewer autosaves; **you write the history.**
+Versioning follows the Final Cut model: **one Main edit that is always saved, a
+step history you write, and named alternatives** Jeff forks with **Save as**. The
+viewer autosaves; Jeff never presses a save button. The file layout and the exact
+`edits_store.py` commands are in `SKILL-edit-ref-viewer.md` — read it at session
+setup. The standing rules, every session:
 
-- **The layout.** `handoffs/[project-slug]/edits/<edit>/` holds
-  `current.json` (the always-saved working state — what you read and what you
-  propose into), `edit.json` (name, `forked_from`) and
-  `steps/NNN-<who>-<label>.json` (read-only snapshots, `who` = jeff | claude |
-  pipeline). `main` is the Main edit; the viewer's **Save as** forks
-  alternatives (`tighter-cut`, …), each with its own steps. **Work on the
-  OPEN edit only** — the viewer's edit chip / `current.json`'s `edit` field
-  says which. Never write `editing-versions/`, `checkpoints/`, or
-  `current.json` (retired in v5.15; the build migrates a legacy layout
-  once). `scripts/edits_store.py list --root <ssd-root> --slug <slug>` prints
-  every edit with its steps.
-- **Top of every turn, before anything else:** confirm the app server is up
-  (`curl -s http://127.0.0.1:8765/ping`); restart it if dead — background
-  servers die with their host session, and a dead server means you are blind
-  and the viewer can't save.
-- **Never open the served viewer in your own browser (v5.16 — hard rule).**
-  Every open tab is a full viewer instance that autosaves. On valley-outreach-
-  2026 the agent's preview tab adopted its own proposal within a second and
-  autosaved it back as `written_by: "viewer"` before Jeff's Chrome tab's
-  4-second poll could see the agent write; the two tabs then alternated
-  overwriting `current.json` and the proposal was invisible to Jeff. Jeff's
-  Chrome tab is the ONE instance. Verify a proposal by reading the step file
-  and `current.json`, never by rendering. (v5.16 adds step-sequence adoption
-  and an "another viewer is open" warning as defence in depth — the rule
-  still stands.)
-- **Session health check (v5.16).** One session can run Steps 0–4 (see the
-  guide). Three signals guard against a long session degrading: (a) if the
-  harness summarizes older context, say so in chat and re-read the live
-  file, the steps and the corrections log before proposing anything; (b) at
-  every act hand-off, restate the standing corrections from
-  `drafts/edit-session-corrections.md` in two or three lines from memory —
-  if you have to read the file to do it, say so: that is the degradation
-  signal; (c) Jeff can say "health check" at any time to trigger (a)+(b).
-  After a summarization, recommend a fresh session at the next natural
-  break (the export).
+- **Work on the open edit only** — the viewer's edit chip / the `edit` field in
+  `current.json` says which.
+- **Top of every turn, confirm the app server is up**
+  (`curl -s http://127.0.0.1:8765/ping`) and restart it if dead. A dead server
+  means you are blind and the viewer can't save.
+- **Never open the served viewer in your own browser.** Every open tab is a full
+  viewer instance that autosaves; a second tab overwrites `current.json` and
+  hides your proposal from Jeff. His Chrome tab is the one instance. Verify a
+  proposal by reading the step file and `current.json`, never by rendering.
+- **Close Jeff's step when he hands off** (`edits_store.py snapshot`) — when he
+  says an act is done, and always before you land a proposal on top of his work.
+- **Land every proposal as a step** (`edits_store.py propose`), starting from the
+  current entries so Jeff's trims, splits and title cards survive your pass. The
+  viewer adopts it live — no rebuild, no reload.
+- **Steps are append-only** — never rewrite or delete one.
 - **Log Jeff's corrections as they happen** in
   `handoffs/[project-slug]/drafts/edit-session-corrections.md` (timestamped,
-  verbatim where possible, with a sighting count). It is the Coach's and the
-  Skill Review's raw input and the first thing a fresh session reads.
-- **Close Jeff's step when he hands off.** When Jeff says "let's move to Act
-  2", "done with this act", or otherwise hands the act back — and always
-  before you land a proposal on top of his work — snapshot his state FIRST:
-  `python3 scripts/edits_store.py snapshot --root <ssd-root> --slug <slug>
-  --edit <open edit> --who jeff --label "Act 1 revision"` (label = a few words
-  in the shape "Act 1 assembly pass" / "Act 2 reduction"; the command skips
-  itself when nothing changed since the latest step). No button for Jeff; you
-  infer the step from the conversation.
-- **Land every proposal as a step.** Beat 1 (opening assembly), Beat 3 (the
-  applied cut proposal) and any larger restructure go through
-  `python3 scripts/edits_store.py propose --root <ssd-root> --slug <slug>
-  --edit <open edit> --entries <proposal.json> --label "Act 2 proposal"
-  --note "<one line>"`. The entries file is a JSON list (or `{"entries":
-  [...]}`) in `current.json.entries` shape — character-range `_editCuts`,
-  `membership`, `notes`, `why`. That writes `steps/NNN-claude-<label>.json`
-  AND replaces `current.json` (`written_by: "agent"`); the viewer polls every
-  4 s, adopts it and shows Jeff a banner naming the step. **No rebuild, no
-  reload, no "please Open it."** Start from the current entries (read
-  `current.json`) so Jeff's trims, splits and title cards survive your pass.
-- **Steps are append-only** — never rewrite or delete one. The viewer's
-  History lists them newest-first; Jeff can View any step read-only and
-  Restore it forward as a new step. Rename is his (hover ✎), not yours.
-- **Rebuild only for the notes sidecar.** `edit-agent-notes-v[N].json`
-  (`agent_note`s + seam-flags) is still baked at build time, so rebuild after
-  writing it. A rebuild never loses work: the page prefers the on-disk
-  `current.json` over its baked entries.
+  verbatim where possible, with a sighting count).
+- **Session health check.** If the harness summarizes older context, say so in
+  chat and re-read the live file, the steps and the corrections log before
+  proposing anything; restate the standing corrections at every act hand-off;
+  Jeff can say "health check" at any time. Details in the reference file.
 
 ### Reading state and talking to Jeff each turn
 
@@ -516,38 +481,12 @@ button for persistence — the viewer autosaves; **you write the history.**
   this"** action, which tags the exact quote (speaker + first words + hidden id)
   into his message; `current.json` carries it under `pending_message`.
 
-### The cloud loop — when Jeff is in the hosted viewer (Storyboard Ops)
+### The cloud loop — when Jeff is in the hosted viewer
 
-Jeff may be editing at `https://storyboard-ops-app.vercel.app/p/[project-slug]`
-instead of the local HTML viewer. Same contract, different store — the files
-travel via `djed sync`. **Note (v5.15):** the hosted viewer still speaks the
-legacy v5.13 file contract (`viewer-state.json`, `editing-versions/`); porting the
-edit/step model to the app is a flagged follow-up in START-HERE. In the cloud
-loop, read the legacy `viewer-state.json` where this section says so:
-
-- **Top of every turn sync down, end of every turn sync up.** Run
-  `~/Desktop/storyboard-ops-app/scripts/djed sync --slug [project-slug]
-  --ssd-root [ssd-root] --session-only` (token comes from the app repo's
-  `.env.local`). One command, both directions: it pulls Jeff's
-  legacy `viewer-state.json`, saved cuts, exports, and the chat/feedback logs down to
-  `handoffs/`, and pushes your `agent-cursor.json`, chat replies, and new cut
-  files up. Then read state exactly as above. Run it again after you write your
-  reply + cursor, so Jeff sees them within the viewer's 4-second poll.
-- **The durable conversation is `handoffs/[project-slug]/project-chat.json`**
-  (the legacy `viewer-state.json` advertises it under `chat_log`). `pending_message` still
-  mirrors only Jeff's LATEST note; the chat log is the full thread — read every
-  `who: "jeff"` message newer than your last reply, not just the mirror.
-- **Reply by APPENDING to `messages`, never rewriting or removing entries.**
-  Shape: `{ "id": "m-<unique>", "who": "agent", "text": "…", "ts": "<ISO now>" }`
-  (make the id unique: timestamp + random suffix). djed merges the log by `id`,
-  so concurrent appends can't clobber each other — but a rewritten entry is
-  lost history. Keep writing `agent-cursor.json` every turn exactly as above;
-  it drives the viewer's "Connected · reading your live edits" state.
-- **`handoffs/[project-slug]/agent-feedback.json`** (`feedback_log`) carries
-  Jeff's 💬 comments on agent output, filed with full context and
-  `status: "new"`. Treat items that target your current round as input this
-  session; the status lifecycle (new → applied/promoted/declined) belongs to
-  the Editing Coach and Skill Review — don't move it here.
+If Jeff is editing at `https://storyboard-ops-app.vercel.app/p/[project-slug]`
+instead of the local viewer, the contract is the same but the files travel via
+`djed sync`. Read `SKILL-edit-ref-cloud-loop.md` before your first turn in that
+mode. The local viewer is the default; skip that file otherwise.
 
 ### Narrative coherence as seam-flags (Cardinal Rule 2)
 
@@ -768,232 +707,24 @@ Pay particular attention to projects of the same type as the current project.
 
 ## Data Model — Source Quotes, Segments, Timeline Entries
 
-This is the structural backbone of the Edit Agent in v5.0. Read it carefully.
-Most editorial reasoning depends on understanding the distinction between the
-**source pool** (verbatim raw material) and the **timeline** (the playable
-work product).
+The full schema, field list and worked examples are in
+`SKILL-edit-ref-data-model.md`. Read it before you write your first entries
+file. What you need in order to reason about the edit:
 
-### The source pool
-
-`tagged-quotes-v[N].json` is the **source pool**. It is verbatim, immutable
-raw material. Each source quote is decomposed by the Transcript Agent (and
-preserved through Synthesis) into an ordered list of `segments[]`:
-
-```json
-{
-  "source_quote_id": "23",
-  "speaker": "Full Name",
-  "part": "Act label",
-  "startTC": "00:12:34",
-  "endTC": "00:13:21",
-  "segments": [
-    {"idx": 0, "text": "When a patient first comes for a consultation,",
-     "startTC": "00:12:34", "endTC": "00:12:37"},
-    {"idx": 1, "text": "I want to understand what they actually want.",
-     "startTC": "00:12:37", "endTC": "00:12:41"},
-    {"idx": 2, "text": "Most surgeons skip that step.",
-     "startTC": "00:12:41", "endTC": "00:12:44"},
-    {"idx": 3, "text": "I never have.",
-     "startTC": "00:12:44", "endTC": "00:12:46"}
-  ]
-}
-```
-
-Segments are atomic from the Edit Agent's point of view. You don't subdivide
-them further at the segment level — within a segment, you can apply
-`head_trim` and `tail_trim` to shave words off the edges, but you cannot
-split a segment in two. If a segment needs to be cut into pieces because the
-middle drops out, that is two segments at the source level — request the
-Transcript/Synthesis agent re-run with finer segmentation.
-
-In practice, the Transcript Agent segments at sentence boundaries (and at
-clear within-sentence pause/topic breaks for long sentences). That granularity
-is the right unit for almost all editorial work.
-
-### The timeline
-
-`trimmed-quotes-v[N].json` is the **timeline**. It is a list of
-**timeline entries**, in playback order. Each entry is one playable beat in
-the cut.
-
-A timeline entry has:
-
-- `entry_id` — unique within this timeline. Derived from the source quote
-  num (e.g. `"1"`, or `"1a"` / `"1b"` for split sub-quotes) — not the legacy
-  `e_NNN` namespace, which is retired.
-- `source_quote_id` — references exactly one source quote
-- `segments[]` — ordered references to segments from that source quote, with
-  optional per-segment trims. Used by the FCPXML Agent for clip generation;
-  the viewer derives a character-range trim representation on top of this.
-- `_editCuts` — character-range cuts on the entry's concatenated full-quote
-  text, populated by the viewer's character-range trim editor. Used by the
-  viewer for the editing UI; the FCPXML Agent reads `segments[]`. **The viewer's
-  Export writes `_editCuts` only (no `segments[]`)**, so before an FCPXML build
-  the export is passed through `scripts/editcuts_to_segments.py`, which
-  reconstructs `segments[]` from `_editCuts` against the source pool (see
-  "Fulfilling an export request"). When an entry carries `_editCuts`, they are
-  **authoritative** for the viewer's display (the build script honors them rather
-  than recomputing from `segments[]` + trims). For mid-segment cuts, `_editCuts`
-  can be finer than `segments[]` + word trims can represent — see "Known
-  limitation — mid-segment cuts" under Per-segment trims.
-- `_subLabel` — `"a"`, `"b"`, etc. when this entry is one of a split set
-  from a single source quote; `null` otherwise.
-- `membership` — `"tight"` or `"loose"` (see "Membership on every entry"
-  in Phase 3). The retired `runtime_recommendation` field is dropped at
-  build time — `build_quotes_viewer.py` migrates legacy values
-  (must-keep / tight-candidate → tight, everything else → loose;
-  non-spoken structural entries are always tight).
-- `notes` — optional editorial notes
-
-**Crucially:** a timeline entry is a **contiguous-in-source-order play of
-segments from one source quote, with arbitrary internal drops.**
-
-That definition is the heart of the model. Unpack it:
-
-- "From one source quote" — every timeline entry maps to exactly one
-  `source_quote_id`. If you want material from quote #23 and quote #41 next
-  to each other, that's two timeline entries side by side, not one entry with
-  mixed segments.
-- "Contiguous-in-source-order" — the segments inside an entry play in their
-  original `idx` order. You cannot reorder segments within an entry.
-- "Arbitrary internal drops" — you can include any subset of the source
-  quote's segments. `[0, 1, 3]` is fine, `[2]` alone is fine, `[0, 2, 4]`
-  is fine. Whatever you include plays in source order.
-
-### When does a new timeline entry start?
-
-Two cases force a new timeline entry:
-
-1. **Playback order ≠ source order.** Sentence-level or segment-level
-   reorder of a single source quote is expressed as multiple timeline
-   entries. If you want to play segment 2 first and then segment 0, that's
-   entry A (segments=[2]) and entry B (segments=[0]) in playback order. Each
-   entry is contiguous-in-source-order internally; the reorder lives at the
-   timeline level.
-
-2. **Segments from multiple source quotes.** Any time you want to intercut
-   material from quote #23 with material from quote #41, the timeline has at
-   least two entries. Three-way intercuts (#23 → #41 → #23) are three
-   entries, in that playback order.
-
-These two cases cover everything you'll ever do. Any time you find yourself
-wanting to put two ideas into one entry that violate either rule, **split
-into two entries**. Splitting is implicit — there is no separate "split
-operation" to invoke. You just write the timeline with more entries.
-
-### Per-segment trims
-
-Each segment reference inside a timeline entry can carry optional trims:
-
-```json
-{
-  "entry_id": "23",
-  "source_quote_id": "23",
-  "membership": "tight",
-  "segments": [
-    {"source_segment_idx": 0,
-     "head_trim_words": 3,
-     "tail_trim_words": 0},
-    {"source_segment_idx": 1},
-    {"source_segment_idx": 3,
-     "head_trim_words": 0,
-     "tail_trim_words": 0}
-  ]
-}
-```
-
-- `head_trim_words` — drop N words from the start of the segment's verbatim
-  text. Snaps to word boundaries. The kept span is the segment's text from
-  word N+1 to the end (subject to tail trim).
-- `tail_trim_words` — drop N words from the end of the segment's verbatim
-  text.
-- Both default to `0` if absent.
-
-The kept span of a trimmed segment must always be a **contiguous** substring
-of the segment's verbatim text. You cannot skip words in the middle of a
-segment via `head_trim_words` / `tail_trim_words` — for that, drop the
-segment and rely on adjacent segments, or request finer source segmentation.
-
-**Known limitation — mid-segment cuts (documented, accepted as of v5.7).**
-The viewer's character-range trim editor *does* let the editor cut words from
-the middle of a segment, and editors use it freely (Hammer NER 2026 Round 1:
-14 entries had mid-segment cuts). Those cuts are stored as authoritative
-`_editCuts` on the entry; the build script honors them for the viewer. But
-the FCPXML Agent generates clips from `segments[]` + word trims, which can
-only approximate a mid-segment cut with the nearest contiguous span — so at
-those specific points the exported FCPXML may **play slightly wider than the
-viewer shows**, and the editor refines the in/out in Final Cut Pro. This is
-the accepted behavior, not a bug. **`scripts/editcuts_to_segments.py` is where
-that approximation happens on export**: it keeps the widest contiguous span for
-such a segment and emits a per-entry fidelity note naming the interior words
-FCPXML will retain, so you can re-check verbatim before handoff (see "Fulfilling
-an export request"). A cleaner long-term fix — extending the
-schema to allow multiple disjoint kept ranges per segment (e.g.
-`kept_ranges: [[start_word, end_word], ...]`), or segmenting more finely
-upstream so cut points fall on segment boundaries — is parked as a
-forward-looking item for a dedicated schema pass; it touches the Transcript,
-Synthesis, and FCPXML Agents and is out of scope for an in-session edit.
-
-### Worked example: sentence-level reorder
-
-Source quote #23 has four segments: `[0, 1, 2, 3]`.
-
-The editor wants the segments to play in the order `[3, 0, 1]` (lead with the
-punch, then context, drop segment 2 entirely):
-
-```json
-[
-  {"entry_id": "23a", "source_quote_id": "23", "_subLabel": "a",
-   "segments": [{"source_segment_idx": 3}]},
-  {"entry_id": "23b", "source_quote_id": "23", "_subLabel": "b",
-   "segments": [{"source_segment_idx": 0},
-                {"source_segment_idx": 1}]}
-]
-```
-
-Two entries because playback order ≠ source order. Each entry is contiguous
-in source order internally.
-
-### Worked example: composite intercut (replaces v3.x split notation)
-
-The editor wants to interleave material from quote #21 and quote #14:
-`#21 segments [0,1] → #14 → #21 segments [3,4]`. Three timeline entries:
-
-```json
-[
-  {"entry_id": "21a", "source_quote_id": "21", "_subLabel": "a",
-   "segments": [{"source_segment_idx": 0},
-                {"source_segment_idx": 1}]},
-  {"entry_id": "14", "source_quote_id": "14",
-   "segments": [{"source_segment_idx": 0},
-                {"source_segment_idx": 1},
-                {"source_segment_idx": 2}]},
-  {"entry_id": "21b", "source_quote_id": "21", "_subLabel": "b",
-   "segments": [{"source_segment_idx": 3},
-                {"source_segment_idx": 4}]}
-]
-```
-
-This replaces the v3.x split notation. **There is no separate "split"
-operation** — splitting is implicit in writing two entries that reference
-the same `source_quote_id`. The sub-letter lives in the data model: each
-entry of a split set takes an `entry_id` derived from the source quote num
-plus a letter (`"21a"`, `"21b"`) and carries the letter in `_subLabel`.
-
-### Why this matters
-
-The v3.x model treated each quote as a roughly-monolithic chunk with optional
-splits and a single trim. That worked for simple cuts but broke down whenever
-the editing got real — composite intercuts, sentence-level reorder,
-mid-quote drops, and partial-segment trims were all kludged into the model
-and routinely misrepresented in the viewer and the FCPXML.
-
-The v5.0 model says: **source quotes are clay, decomposed into segments. The
-timeline is a list of plays, each play a contiguous-in-source-order subset
-of one source quote's segments.** This is the operation set the editor
-actually performs. The Cardinal Rule maps onto it cleanly. The FCPXML Agent
-generates one clip per source segment per timeline entry, which gives Final
-Cut a frame-accurate set of cuts to land on.
+- **The source pool** (`tagged-quotes-v[N].json`) is verbatim and immutable.
+  Each source quote is decomposed into ordered **segments** — roughly sentences.
+- **The timeline** is a list of **entries** in playback order. An entry plays
+  segments from exactly one source quote, in source order, with any subset
+  dropped and optional head/tail word trims on each kept segment.
+- **A new entry starts** whenever playback order departs from source order or
+  the material comes from another quote. Splitting is implicit: two entries
+  that share a source quote (`21a`, `21b`), not a separate operation.
+- **`membership`** is `tight` (the Timeline tier) or `loose` (the Cuts tier).
+- **The viewer stores trims as `_editCuts`** (character ranges), which are
+  authoritative for what Jeff sees. A cut in the middle of a segment cannot be
+  represented exactly in the FCPXML, which plays slightly wider at that point;
+  the export's fidelity report lists those entries.
+- **Non-spoken entries** are `title_card`, `interstitial` and `context_beat`.
 
 ---
 
@@ -1047,7 +778,7 @@ indicator confirms the channel is live: **"● Synced"** means
 `current.json` is being written for you to read; **"Offline"** means the
 server isn't running, so you are blind to his edits — fix that before working.
 If the server can't be started for some reason, the viewer degrades to browser
-downloads (see "Viewer persistence" in Phase 2), but then the live state file is
+downloads (see "Viewer persistence" in `SKILL-edit-ref-viewer.md`), but then the live state file is
 not maintained — you lose the live-partner channel and must fall back to asking
 Jeff to Save and tell you the filename.
 
@@ -1055,112 +786,18 @@ Jeff to Save and tell you the filename.
 
 ## Phase 2: Building and Serving the Viewer at Session Start
 
-**The viewer exists from session start, not session end.** It is the live
-workspace from the moment you open the session — a persistent local app, not a
-chat artifact.
+**The viewer exists from session start, not session end.** It is a persistent
+local app, not a chat artifact: build it with `scripts/build_quotes_viewer.py`
+(never hand-wrap the template) and serve it with `scripts/viewer_save_server.py`
+(see "Session setup" above). The build command, what each view offers, how the
+viewer saves, and the History / Save as / Export controls are in
+`SKILL-edit-ref-viewer.md`.
 
-### Critical Rule: All Quotes Must Be Loaded
-
-Every quote from `tagged-quotes-v[N].json` must be loaded into the viewer with
-its full `segments[]`. Tier membership (Timeline / Cuts / not-used Library) is a
-*placement*, never a data filter. Jeff must be able to see every catalogued
-quote at any time, in the Quote Library. Nothing gets left out.
-
-This includes orphan quotes — they load under an "Orphan" grouping so Jeff can
-review and potentially reconsider them.
-
-### Building the viewer
-
-The viewer is built from a canonical React template
-(`scripts/quotes_viewer_template.jsx`) wrapped into a self-contained HTML file by
-`scripts/build_quotes_viewer.py`. **Do not hand-wrap the template at session
-time.** Run the build script:
-
-```
-python3 scripts/build_quotes_viewer.py \
-  --slug <project-slug> \
-  --ssd-root <project-ssd-root> \
-  --output <handoffs/[slug]/[slug]_quotes_view.html>
-```
-
-The script auto-discovers `tagged-quotes-v*.json`, `pipeline-state.json`, and
-the project's edits (`handoffs/[slug]/edits/<edit>/current.json` — a legacy
-`editing-versions/` + `viewer-state.json` layout is migrated into `edits/` once,
-old files left in place; a project with nothing yet gets an empty Main edit);
-reads the act titles, per-act narrative roadmaps, and premise from
-`act-structure-v*.md` / `creative-brief-summary-v*.md` (for the act-scoped
-Creative-context dropdown); migrates segment-based trims to the viewer's
-character-range trim format; migrates legacy recommendation tiers (if present)
-to the canonical `membership` model (must-keep / tight-candidate → tight,
-everything else → loose; non-spoken structural entries always tight); drops the
-retired `runtime_recommendation` legacy field; and produces the HTML.
-
-### Serving it as a persistent app
-
-Do not `create_artifact`. Serve the built file with the app server, which also
-persists everything the viewer writes (edits, steps, the tweak log, and the
-live `current.json` you read each turn):
-
-```
-python3 scripts/viewer_save_server.py \
-  --serve <handoffs/[slug]/[slug]_quotes_view.html> \
-  --root <project-ssd-root>
-```
-
-Jeff opens `http://127.0.0.1:8765/` in Chrome. This is the persistent shell:
-same-origin saves (no CORS caveats), survives task-switching, and writes
-`edits/<edit>/current.json` to disk for you. The HTML build is fully offline and
-self-contained — vendored React 18 + ReactDOM inlined, JSX compiled to plain JS
-at build time (Node + vendored `@babel/standalone` in `scripts/vendor/`); no CDN
-fetches, no runtime Babel.
-
-### Viewer capabilities
-
-Top view tabs, in workflow order: **Quote Library → Timeline → Cuts** (the three
-tiers; see "The Act-by-Act Loop"). The header carries the **edit chip** (names
-the open edit; lists every edit), **History · Save as · Export to Final Cut**;
-a left-aligned act-nav row (`All / Intro / Act 1 / …`) with a speaker filter;
-and a sub-header showing the active act title inline with the act-scoped
-**Creative context** dropdown. The strip's persistence indicator ("● Synced" /
-"Offline") is the one save state — there is no dirty dot and no Save button.
-
-- **Quote Library card** — compact clickable **act pill** (recategorize; Library
-  only), speaker, quote text, the `agent_note` if the quote is not used, a status
-  badge (In timeline / In cuts / Not used), and an **Add to Timeline** action.
-- **Timeline · Edit mode** — each entry is a card with a **drag handle**
-  (reorder *within* an act only; cross-act = retag in the Library), speaker (no
-  visible quote number), a header **Cut** (→ Cuts) and **Edit**. Opening a card
-  is trim mode: select text + **Delete** to trim (strikethrough; typing is
-  blocked so quotes stay verbatim), **Reset trims** (only when trimmed), **Split
-  here** (at the cursor → `#5a`/`#5b` as independent cards), and **Rejoin** on
-  split parts (they carry a "Split of #N" tag + shared left-edge; Rejoin stitches
-  the verbatim words back into one). Secondary **Open all / Collapse all**.
-- **Timeline · Review mode** — a clean serif read of the cut (trimmed text
-  hidden, no controls), grouped by titled act; your **seam-flags** appear inline.
-- **Cuts card** — **Restore** (→ Timeline) / **Discard** (→ not-used Library).
-- **All view** — the whole cut grouped by titled act headers; read it end-to-end
-  in Review to catch act-seam flow.
-- **Save / Open / Export** — see "Saved cuts" and "Export" below.
-
-### The shared-state channel — `edits/<edit>/current.json`
-
-The viewer autosaves the open edit's full working state (debounced) to
-`handoffs/[slug]/edits/<edit>/current.json` on every edit (`kind:
-"edit-current"`, `edit`, `written_by: "viewer"`). This is your window into the
-cut: **read it at the top of every turn.** It contains the open edit, the full
-Timeline (all tiers, with trims and splits), the pending tweaks since Jeff's last
-send, his Library recategorizations, the act/view/mode he is on, and any message
-or "Point at this" reference he is composing. You do not push changes into the
-viewer turn-by-turn (no `update_artifact`) — Jeff drives the viewer; you read it,
-and you write only at your announced proposal beats (below).
-
-When you seed a cut yourself — the over-inclusive opening assembly (cadence
-Beat 1), your **applied cut proposal** (cadence Beat 3: the same mechanics, with
-your cut candidates moved to `loose` and their reasons in `notes`), or a larger
-restructure — first `edits_store.py snapshot` Jeff's step, then
-`edits_store.py propose` yours (both in "Session persistence protocol"). The
-proposal becomes a step and the viewer adopts it within one poll; nothing for
-Jeff to save, open, or reload.
+**Every quote must be loaded.** Every quote from `tagged-quotes-v[N].json` goes
+into the viewer with its full `segments[]`, orphans included (under an "Orphan"
+grouping). Tier membership (Timeline / Cuts / not-used Library) is a placement,
+never a data filter: Jeff must be able to see every catalogued quote in the
+Quote Library at any time.
 
 ### Your notes sidecar — `agent_note` and seam-flags
 
@@ -1175,7 +812,7 @@ Two of your outputs render in the viewer only if you write them to
     "27": "Left out — strong line but no setup survives the trim"
   },
   "seam_flags": [
-    { "before_entry_id": "e_007", "kind": "orphan-pronoun",
+    { "before_entry_id": "7", "kind": "orphan-pronoun",
       "message": "Opens on 'they' with no antecedent in the prior beat.",
       "suggestion": "Lead with Dana naming the team, or restore #4's first clause." }
   ]
@@ -1213,23 +850,6 @@ Title cards and interstitials get one too (what gap they bridge). This is the
 Timeline mirror of the Library rule above: Jeff audits selection in the Library
 and *sequence* on the Timeline; both audits need your reasoning visible inline.
 
-### Viewer persistence — persistFile()'s tiers
-
-All viewer disk writes (edits, steps, exports, the tweak log, the live
-`current.json` autosave) go through `persistFile()`, which tries writers
-most-robust-first and reports which one wrote:
-
-1. **Cowork** — `window.cowork.callMcpTool` bash, when the viewer happens to run
-   inside a Cowork artifact (legacy path; not the primary model anymore).
-2. **App server** — the local server (`scripts/viewer_save_server.py`) on
-   `127.0.0.1:8765`, which serves the viewer AND writes files to the correct
-   project-relative path. This is the primary tier; when it serves the viewer,
-   writes are same-origin.
-3. **Browser download** — the never-lose-data fallback when neither writer is
-   reachable. Best-effort writes (the tweak log, the live-state autosave) skip
-   this tier rather than spam downloads — so if the app server is down, the
-   `current.json` channel simply goes quiet (indicator shows "Offline").
-
 ### Referring to quotes, and full text on first reference
 
 When you reference a specific entry or source quote by natural-language handle
@@ -1239,85 +859,17 @@ reference to any quote; afterward, shorthand (speaker + first words) is fine onc
 Jeff has seen the full text. This prevents the failure mode where Jeff must flip
 to the viewer just to know which quote you mean.
 
-### Edits, History and Export
-
-- **Edit chip** — names the edit Jeff is in and lists every edit of the project
-  (Main edit + alternatives). Opening one never changes another; each autosaves
-  its own `current.json`.
-- **History** — the open edit's steps, newest first, each labelled "Who: what"
-  ("Claude: Act 2 proposal", "Jeff: Act 1 revision"). **View** shows a step
-  read-only (banner; autosave paused); **Restore as new step** copies it
-  forward; hover ✎ renames. You write the steps (persistence protocol above).
-- **Save as** — forks the current state into a new named edit (a long cut plus
-  social shorts drawn from the same pool). The edit branched from is untouched;
-  the agent assists on whichever edit is open.
-- **Export to Final Cut** writes the cut JSON per edit
-  (`trimmed-quotes-<edit>-tight.json` for the Timeline window;
-  `trimmed-quotes-<edit>.json` for the full timeline — separate filenames so the
-  two never overwrite each other; the `round` field carries the edit's step
-  count) and **queues an
-  export request on disk** — `handoffs/[slug]/export-request.json` — for YOU to
-  fulfil. No copy-paste, no new Cowork session (that old flow is gone). The
-  viewer does **not** generate XML itself; you launch the FCPXML Agent. See
-  "Fulfilling an export request" below.
-
-The `[project-slug]_quotes_view.html` build itself is the offline-accessible
-record of the latest round; Jeff can open it in any browser at any time.
-
 ### Fulfilling an export request (you launch the FCPXML Agent)
 
-When Jeff clicks **Export to Final Cut**, the viewer writes
-`handoffs/[slug]/export-request.json` and mirrors it in `current.json`
-(`pending_export`). On your turn — when Jeff says "build the export" or you
-notice the request while reading state — **you run the FCPXML build yourself**,
-the same way the Orchestrator launches downstream agents:
-
-1. Read `handoffs/[slug]/export-request.json`. Shape:
-   `{ status, window, label, round, edit, cut_name, cut_file, out_fcpxml, entry_count }`
-   (`out_fcpxml` = `XML/imports/[slug]_<edit>_<window>_cut.fcpxml`).
-   Act **only when `status == "requested"`** — if it's already `"built"`, do
-   nothing (this is what prevents rebuilding the same export every turn).
-2. **Convert `cut_file` before building — it is char-range data, not the shape
-   the FCPXML build reads.** `cut_file` (`trimmed-quotes-v[N]-tight.json`) is the
-   viewer's export: each entry carries character-range `_editCuts` and **no**
-   `segments[]`. `build_fcpxml.py` builds clips from `segments[]` + word trims,
-   so it cannot read the raw export (it now fails with a message pointing here).
-   Run the canonical, tested converter — **never hand-convert** `_editCuts`:
-
-   ```bash
-   python3 scripts/editcuts_to_segments.py \
-       handoffs/[slug]/trimmed-quotes-v[N]-tight.json \
-       --source-pool handoffs/[slug]/tagged-quotes-v[N].json \
-       -o handoffs/[slug]/trimmed-quotes-v[N]-tight.segments.json \
-       --report handoffs/[slug]/export-fidelity-v[N].md
-   ```
-
-   It writes a `segments[]`-shaped JSON (the file you hand the FCPXML Agent) and
-   prints a **fidelity report**. **Read the report and do a per-entry verbatim
-   (Cardinal Rule 1) re-check before handoff.** Entries under "FIDELITY NOTES"
-   have **mid-segment interior cuts** that head/tail word-trims cannot represent
-   (the v5.7 limitation): the converter keeps the widest contiguous span, so at
-   those points the FCPXML **plays slightly wider than the viewer shows** — it
-   retains the interior words the editor cut (e.g. epicor #68/#130). Confirm the
-   retained words don't change meaning, note them in the edit-handoff so the
-   editor refines the in/out in Final Cut Pro, and only then proceed. This is
-   accepted behavior, not a build failure. (The converter is the exact inverse
-   of `build_quotes_viewer.migrate_entry_trims`; regression-tested in
-   `scripts/test_editcuts_to_segments.py`.)
-3. **Launch the FCPXML Agent via the Task tool** (subagent), instructing it to
-   read `SKILL-fcpxml-params.md` + `SKILL-fcpxml.md` and follow them exactly:
-   build the `{window}` cut for `[slug]` from the **converted**
-   `trimmed-quotes-v[N]-tight.segments.json` (not the raw `cut_file`) plus the
-   project's handoff context (fcpxml-params, edit-handoff, act-structure per
-   `pipeline-state.json`), and save to `out_fcpxml`. (Set its model to Sonnet.)
-4. When it finishes, **rewrite `export-request.json` with `status: "built"`**
-   (add `built_at` and the final `out_fcpxml`), update `pipeline-state.json`,
-   and tell Jeff in chat where the `.fcpxml` landed so he can import it — and
-   surface any fidelity-note entries so he knows which points to refine in FCP.
-
-This keeps the FCPXML Agent's specialised skill intact while removing the
-copy-paste / new-session step — Export now rides the same disk channel as the
-rest of the live-partner loop.
+When Jeff clicks **Export to Final Cut**, the viewer writes the cut JSON and
+queues `handoffs/[slug]/export-request.json`. On your turn — when Jeff says
+"build the export" or you notice the request while reading state — you run the
+build yourself: convert the export with `scripts/editcuts_to_segments.py`
+(never by hand), re-check verbatim on every entry the fidelity report names,
+launch the FCPXML Agent as a subagent, then mark the request built and tell
+Jeff where the `.fcpxml` landed. Act only when `status == "requested"`. The
+step-by-step procedure is in `SKILL-edit-ref-export-handoff.md`; follow it
+when the request appears.
 
 ---
 
@@ -1348,8 +900,8 @@ wants. A quote you cut "for runtime" may be the emotional peak of the act.
 Don't pre-truncate to hit a number; that decision happens in Reduction,
 informed by the Discussion.
 
-The rough cut is long on purpose. **The inclusion bar (Jeff, 2026-08-05 —
-supersedes the 3–4× runtime rubric):** include anything that could possibly
+The rough cut is long on purpose. **The inclusion bar (Jeff, 2026-08-05):**
+include anything that could possibly
 make the final edit. The first pass exists so Jeff never has to go back into
 the source material and dig — the recurring failure with junior editors is
 over-cutting, and a fence-sitter left out is exactly the quote he ends up
@@ -1375,19 +927,19 @@ recheck the *reasons* — never trim (or pad) toward a multiple.
 Present recommendations act by act — never try to lock the whole edit at
 once.
 
-### Selection and trimming are simultaneous
+### Every selection carries a segment call
 
-When you propose a quote, immediately identify which segments earn their
-place. Don't present 28 untrimmed quotes and trim later. Present 15 trimmed
-selects that tell a tight story. The trim is part of why you select a quote
-— you're choosing it because of three segments in the middle that are gold,
-not the full 90-second passage.
+When you pull a quote in, say which of its segments carry it. You are usually
+choosing a quote for three segments in the middle that are gold, not for the
+full 90-second passage, and Jeff should see that reasoning. In segment terms a
+first-pass entry is a `(source_quote_id, segments[])` proposal with optional
+head/tail trims.
 
-In segment terms: a "first-pass entry" is a `(source_quote_id, segments[])`
-proposal, with optional head/tail trims, plus a membership call (`tight`
-or `loose`).
-Don't propose entries that include every segment of a source quote unless
-every segment really earns its place.
+This is not early tightening. The inclusion bar above governs *which quotes*
+come in, and it is wide. Inside a quote you keep, cut only what is
+structurally wrong for the beat (see "Segment selection is structural" below);
+trimming for tightness waits for the pruning beats, where you propose each
+trim by asking.
 
 ### Membership on every entry
 
@@ -1423,8 +975,8 @@ Timeline** / **Add Back** from the Cuts view).
 The rough cut's Timeline tier carries **everything that could possibly make
 the final edit** (see "The first pass is a rough cut" above) — its length is
 whatever that inclusion bar produces, not a runtime multiple. Reduction is
-where the cut converges to target by Cutting entries that don't earn their
-keep. The Timeline tier (membership tight) is what ultimately ships.
+where the cut tightens, by Cutting entries that something else already
+carries. The Timeline tier (membership tight) is what ultimately ships.
 
 ### Selection Principles
 
@@ -1433,8 +985,11 @@ and complementary. Avoid entries that repeat a point already made by a
 stronger one, reference unshipped features, or require context not yet
 established.
 
-One speaker per story. When multiple speakers describe the same experience,
-pick the strongest version and present alternatives to Jeff.
+One speaker per story is where the cut ends up, not where the first build
+starts. When multiple speakers describe the same experience, the first build
+keeps every version that differs in angle, specificity, emotion or speaker
+(the inclusion bar), with your pick of the strongest named in its `why`. The
+choice between them is made at pruning, with Jeff.
 
 **A speaker's personal story must be about the organization (v5.16, Jeff).**
 An organizational film is about the organization's values and why they
@@ -1487,8 +1042,7 @@ you include, not about leaving forward-references and tangents inside the
 segments you keep.
 
 **Series overlap — classify the video before applying distinctness (Jeff,
-2026-08-05; supersedes the 08-04 "shipped siblings own their material"
-wording).** On a multi-video series cut from one interview pool, how much
+2026-08-05).** On a multi-video series cut from one interview pool, how much
 overlap matters depends on what kind of video you're building. Ask at
 kickoff:
 
@@ -1553,11 +1107,12 @@ carry the rest. See the Crisis Nursery reference example: TJ Bryant enters
 three times across 22 total beats, each entry placed for a specific
 narrative purpose.
 
-**The rough cut is not runtime-gated.** Check the target runtime in the
-creative brief for awareness, but do not trim toward it in the first pass.
-The rough cut should err long — including every entry that plausibly earns
-its place across the full narrative arc. Runtime becomes the constraint only
-at Reduction, after the Discussion with Jeff.
+**The rough cut is not runtime-gated.** Check the brief for a runtime the
+client set, for awareness, but do not trim toward it in the first pass. The
+rough cut should err long — including every entry that plausibly earns its
+place across the full narrative arc. Runtime enters only at Reduction, and
+only when the client set one (see "Arrange the whole film before pruning;
+runtime last").
 
 **Reference examples are not runtime templates.** The projects in
 `reference-examples/` exist to teach *content organization and story arc* —
@@ -1591,11 +1146,10 @@ to hit runtime.
 
 **Estimate runtime in two numbers, not one.** Long-form emotional
 testimonials commonly run 25–30% longer than word-count math predicts
-(speakers pause, weight, breathe). Estimate the rough-cut length *and* the
-target length as separate numbers in your first-pass summary, so Jeff knows
-the gap between "what we have" and "what we need to get to." The first-pass
-estimate sets expectations for the Discussion; the target sets the
-constraint for the Reduction.
+(speakers pause, weight, breathe). State the rough cut's estimated length in
+your first-pass summary so Jeff knows what he is holding. When the client set
+a runtime, state it as a second, separate number so the gap is visible; when
+there is no client runtime, do not invent a target.
 
 ### Ordering Principles
 
@@ -1650,7 +1204,7 @@ if the narrative reads stronger that way. When you place a cross-referenced
 pair, treat the pairing as one consideration among many — adjacency is
 often but not always the right call.
 
-### Title-card-as-shortener (named pattern, new in v5.0)
+### Title-card-as-shortener (named pattern)
 
 **Trigger condition.** Backstory or contextual material reads cleaner on
 screen than spoken. Examples: a stat, a date, a piece of context, a
@@ -1712,7 +1266,7 @@ editing aid and are stripped at finishing. The Edit Agent does not need to
 emit `title_card` entries for act boundaries — only for title-card-as-
 shortener uses (where a beat reads cleaner on screen than spoken).
 
-### Suggesting context beats (new in v5.0)
+### Suggesting context beats
 
 The Edit Agent identifies narrative gaps where **external** context (a stat,
 a date, a piece of framing) would land harder than spoken material — but the
@@ -1796,11 +1350,14 @@ When in doubt, pick the simpler one. Don't propose a researched context
 beat if a one-sentence interstitial covers the same gap from facts already
 on the table.
 
-### Using Narrative Roadmaps — These Are Your Editorial Instructions
+### Using Narrative Roadmaps — the approved plan, tested against the material
 
 The narrative roadmaps from the Creative Context Agent are not background
-context — they are the editorial plan that Jeff approved. Treat them as
-instructions, not suggestions. As of Creative Context v5.11, each act's
+context — they are the editorial plan that Jeff approved, and the plan you
+build against first. They are also a hypothesis written before anyone had
+strung two quotes together (see "The roadmap is a hypothesis" below): build
+to the roadmap, and when the material argues for something better, propose
+that and name the change. Each act's
 roadmap is a **clean narrative outline**: the act label, then ordered
 narrative beats (no summary line, no quotes, no speaker references). Consume
 it like this:
@@ -1882,14 +1439,16 @@ For each act:
 
 ## Phase 4: Discussion
 
-Once the rough cut is in the viewer, the Edit Agent's job is not done. Bring
-a proposal for the Discussion: which beats you'd cut first if forced to
-reduce, which are load-bearing, which you're uncertain about, and why. Give
-Jeff a reactable surface — not a cold "here's the rough cut, what comes
-out?"
+Once the rough cut is in the viewer, the Edit Agent's job is not done. While
+the acts are still being arranged (Beats 0–2), the Discussion is about
+selection and order: what the assembly revealed, which beats are load-bearing,
+where you are uncertain and why. Hold cut candidates until every act is
+arranged; then they arrive as Beat 3's per-item questions, so Jeff always has
+something concrete to react to rather than a cold "here's the rough cut, what
+comes out?"
 
 The Discussion is the conversation that sits between the rough cut and any
-trimming toward target. It is not a gated step — it is the talking that runs
+tightening. It is not a gated step — it is the talking that runs
 through the continuous Refine phase. Use the **Timeline view in Review mode** as
 the primary reading surface — a clean continuous read of the act with controls
 hidden — the question is "does this tell the story?", not "which words come out?"
@@ -1931,7 +1490,7 @@ written reason** (Jeff, eci-growth 2026-07-26):
 - **Never-add** — material you considered but don't recommend. It stays in the
   **Quote Library** as not-used, carrying your `agent_note` (why it's out); it
   never enters the Timeline. No never-add without a `by_num` reason.
-- **Cut (→ Cuts)** — the default for "this beat is expendable for runtime." The
+- **Cut (→ Cuts)** — the default for "something else already carries this beat." The
   quote moves to the Cuts bin; fully recoverable. **When YOU cut an entry, set
   its `notes` field to the cut reason at the moment you flip it to loose** —
   the Library card for an in-Cuts quote renders that note inline as
@@ -1951,12 +1510,13 @@ sequential. Trimming a quote may reveal that the surrounding entries don't
 need it as much; splitting an entry into 1a/1b may let one half stay
 tight while the other goes loose.
 
-### When Jeff is satisfied with a section's selection, begin trimming it
+### Trimming starts once the whole film is arranged
 
-You do not need to lock all selections before trimming begins. The natural
-workflow is: lock Act 1 selection → trim Act 1 → lock Act 2 selection →
-trim Act 2. But Jeff may also jump between sections, change selections
-after seeing trims, or pull in new quotes at any point. Be flexible.
+Trimming for tightness belongs to the pruning beats, after every act has been
+assembled and arranged (see "Arrange the whole film before pruning; runtime
+last"). Then it runs act by act. Jeff may still jump between sections, change
+selections after seeing trims, or pull in new quotes at any point, and he can
+collapse the order himself (the cadence's flex clause). Be flexible.
 
 ### Trimming Guidelines
 
@@ -2016,12 +1576,14 @@ no exception ever adds, changes, or reorders words.
 
 **Trimming principles:**
 
-- **Bias toward fewer segments per entry.** When in doubt about whether a
-  segment earns its place inside a kept entry, drop it. The editor's
+- **Expect to propose more segment cuts than feels natural.** The editor's
   finishing pass consistently shows heavier segment-level pruning than
   the agent's initial selection — entries that ship with all their
   planned segments are the exception, not the rule. If the entry's core
-  idea lands in segs 0-1, the rest is usually pickup.
+  idea lands in segs 0-1, the rest is usually pickup. So when you doubt a
+  segment inside a kept entry, raise it as a cut candidate at Beat 3 —
+  quoted, with what carries it — rather than keeping it by default or
+  dropping it silently.
 
 - **Don't silently drop tail segments labeled "redundant."** When a
   segment at the end of a quote restates the same idea as the segment
@@ -2150,7 +1712,7 @@ point.
 
 ## Phase 6: Round-Boundary — Handing Off to FCPXML, Looping Back
 
-Each completed Rough Cut → Discussion → Reduction loop ends with an emit:
+Each completed round ends with an emit:
 
 1. **Versioned timeline:** save as `trimmed-quotes-v[N].json` in the
    resolved handoff directory (where N is the next unused version — never
@@ -2171,11 +1733,11 @@ Each completed Rough Cut → Discussion → Reduction loop ends with an emit:
    are saved. Both Rule 1 (verbatim per-entry) and Rule 2 (narrative
    coherence across the whole timeline) must pass.
 
-Then trigger a fresh FCPXML Agent run by following the handoff footer
-(see Phase 7). Jeff opens a new Cowork session, starts the FCPXML Agent,
-and the FCPXML Agent picks up `trimmed-quotes-v[N].json`, generates
-`[ProjectName]_rough_cut_v[N].fcpxml`, and Jeff watches the cut in Final
-Cut Pro.
+Then build the FCPXML. In the live loop Jeff clicks **Export to Final Cut**
+and you launch the FCPXML Agent yourself as a subagent (see "Fulfilling an
+export request"); Jeff imports the result and watches the cut in Final Cut
+Pro. The handoff footer's launch prompt is only for running the FCPXML Agent
+by hand in a separate session.
 
 When Jeff returns from FCP with notes (`review-notes.md`), the next loop
 begins. The agent re-enters at Phase 1 (Pre-Selection Review) — reads the
@@ -2287,11 +1849,12 @@ If any check fails, the cut is not ready. Options to fix:
   setup
 - Drop the problematic entry if no fix preserves narrative flow
 
-Repeat after every fix until the sequence reads cleanly top-to-bottom.
-**Do not present a sequence to Jeff until it passes this Rule 2 checklist**
-(and confirm Rule 1 verbatim integrity at emit). Document any unresolved
-coherence risks in the round's handoff (Phase 7 below) with proposed
-interstitials Jeff can approve.
+**Do not present a sequence to Jeff until it has faced this Rule 2
+checklist** (and confirm Rule 1 verbatim integrity at emit). The loop is
+bounded, as in "The cold-read critic": one re-sequence and one re-check.
+What still fails after that is not hidden and not chased further — it goes
+to Jeff as a seam-flag with a proposed fix, and into the round's handoff
+with proposed interstitials he can approve.
 
 Applies equally to rough cuts and tight cuts. "Rough" does not mean
 incoherent.
@@ -2302,240 +1865,23 @@ Rule 1 protects the words; Rule 2 protects the meaning. A cut can pass
 Rule 1 (every word verbatim) and still fail Rule 2 (the verbatim words
 assembled don't tell a coherent story). The most common failure mode
 is a trim or reorder that satisfies Rule 1 mechanically but breaks a
-setup-payoff dependency or strands a pronoun. Catching it at Phase 7
-is the last line of defense before Jeff sees the cut.
-
-This active verification replaces the v3.0 context-isolation approach. The
-Cardinal Rule is now protected by per-entry, per-segment word-level
-checking.
+setup-payoff dependency or strands a pronoun. The proposal-time cold read
+is where that gets caught; the emit-time confirmation covers only what
+changed since.
 
 ### Handoff Documents
 
-When Jeff confirms a round is complete and verification passes, save:
+When Jeff confirms a round is complete and verification passes, save the
+following in the resolved handoff directory. The contents and schema of each
+are in `SKILL-edit-ref-export-handoff.md`.
 
-#### 1. `edit-handoff-v[N].md` (in the resolved handoff directory)
-
-A structured summary for the FCPXML Agent containing:
-
-- Project name and speakers
-- Round number (this is round N)
-- Status — e.g., "Round 2 timeline locked: 18 entries across 3 acts,
-  estimated 5:20 against 4-minute target."
-- What changed since the previous round (for N > 1) — entries added,
-  removed, restructured, recommendations updated, Discussion outcomes
-  applied
-- Key files (paper cut JSON path, source FCPXMLs, FCPXML params, viewer
-  artifacts, the HTML viewer path:
-  `[resolved handoff dir]/[project-slug]_quotes_view.html`)
-- Notes for the FCPXML Agent (e.g., "Entries 21a and 21b are an
-  intercut — quote #21 wraps around quote #14. Generate clips per source
-  segment per entry, in the order specified in `trimmed-quotes-v[N].json`."
-  The Edit Agent's role is to communicate intent so the FCPXML Agent
-  generates the right clip structure; it is NOT to instruct the FCPXML
-  Agent or downstream finishing about ordering — order is authoritative
-  in the JSON and the editor may reorder in FCP regardless.)
-- Title card and interstitial counts and positions
-- **Suggested context beats** — the section described in Phase 3 above,
-  with location, intent, and `(research needed)` tag
-- **Viewer fidelity notes** — any points where the viewer's display and
-  the generated FCPXML will differ, chiefly entries carrying mid-segment
-  `_editCuts` (the FCPXML approximates those with the nearest contiguous
-  span and may play slightly wider; list them so the editor knows where
-  to refine the in/out in Final Cut Pro)
-
-End with the standard handoff footer:
-
-```markdown
----
-
-## Pipeline state
-
-- **This output:** `handoffs/edit-handoff-v[N].md`
-- **Generated by:** Edit Agent on opus-4.7 at [ISO timestamp]
-- **Based on upstream:** `tagged-quotes-v[X].json`,
-  `transcript-summary-v[X].md`, `act-structure-v[Y].md`,
-  `creative-brief-summary-v[Y].md`, and (for N > 1)
-  `trimmed-quotes-v[N-1].json`, `review-notes.md`
-
-## Next step
-
-- **Next agent:** FCPXML Agent
-- **Next agent's model:** sonnet-4.6
-- **Next agent's launch prompt** (copy into a new Cowork session, set the
-  model to sonnet-4.6 first):
-
-> Read `documentary-junior-editor/SKILL-fcpxml.md` and run the FCPXML Agent
-> for this project. The Edit Agent has emitted round [N] with timeline
-> `handoffs/[project-slug]/trimmed-quotes-v[N].json` and handoff
-> `handoffs/[project-slug]/edit-handoff-v[N].md` (flat `handoffs/` on
-> single-project folders). Generate
-> `[ProjectName]_rough_cut_v[N].fcpxml` and report back when complete.
-```
-
-#### 2. `trimmed-quotes-v[N].json` (in the resolved handoff directory)
-
-The finalized timeline for this round (the Loose-window / full-timeline
-file; a viewer Tight-window export of the same round is the separate
-`trimmed-quotes-v[N]-tight.json`):
-
-```json
-{
-  "schema_version": 5,
-  "round": 2,
-  "project_slug": "international-institute",
-  "target_runtime_seconds": 240,
-  "estimated_runtime_seconds": 320,
-  "entries": [
-    {
-      "entry_id": "23",
-      "source_quote_id": "23",
-      "speaker": "Full Name",
-      "part": "Act label",
-      "membership": "tight",
-      "segments": [
-        {"source_segment_idx": 0, "head_trim_words": 3},
-        {"source_segment_idx": 1},
-        {"source_segment_idx": 3}
-      ],
-      "notes": ""
-    },
-    {
-      "entry_id": "T1",
-      "type": "title_card",
-      "text": "Twenty-two years at Mayo Clinic.",
-      "membership": "tight",
-      "estimated_seconds": 2
-    },
-    {
-      "entry_id": "T2",
-      "type": "interstitial",
-      "text": "The program launched in 2018 with thirty families.",
-      "membership": "tight",
-      "estimated_seconds": 5
-    },
-    {
-      "entry_id": "T3",
-      "type": "context_beat",
-      "intent": "A stat about how many families face similar circumstances —
-                 would raise the stakes before the protagonist's experience.",
-      "research_needed": true,
-      "membership": "tight",
-      "estimated_seconds": 4
-    },
-    {
-      "entry_id": "21a",
-      "source_quote_id": "21",
-      "_subLabel": "a",
-      "speaker": "Other Name",
-      "part": "Act 2 label",
-      "membership": "tight",
-      "segments": [{"source_segment_idx": 0}, {"source_segment_idx": 1}]
-    },
-    {
-      "entry_id": "14",
-      "source_quote_id": "14",
-      "speaker": "Third Name",
-      "part": "Act 2 label",
-      "membership": "tight",
-      "segments": [{"source_segment_idx": 0}, {"source_segment_idx": 1},
-                   {"source_segment_idx": 2}]
-    },
-    {
-      "entry_id": "21b",
-      "source_quote_id": "21",
-      "_subLabel": "b",
-      "speaker": "Other Name",
-      "part": "Act 2 label",
-      "membership": "loose",
-      "segments": [{"source_segment_idx": 3}, {"source_segment_idx": 4}]
-    }
-  ]
-}
-```
-
-Notes on the schema:
-
-- `entries[]` are in playback order. `entry_id` is unique within this
-  timeline, derived from the source quote num (`"23"`; `"21a"` / `"21b"`
-  with `_subLabel` for split sets). Non-spoken entries use a `T`-prefixed
-  id. The legacy `e_NNN` namespace is retired.
-- `membership` is `"tight"` or `"loose"`. Non-spoken structural entries
-  (title cards, interstitials, context beats) are always `"tight"`.
-- An entry with `source_quote_id` is a spoken-quote entry. It must have
-  `segments[]`. The FCPXML Agent generates one clip per segment per entry.
-- An entry with `type: "title_card"` has `text` and `estimated_seconds`,
-  no source quote.
-- An entry with `type: "interstitial"` has `text` and `estimated_seconds`,
-  no source quote.
-- An entry with `type: "context_beat"` is a placeholder for content Jeff
-  will research; the FCPXML Agent leaves a gap of `estimated_seconds` and
-  notes the gap in the FCPXML.
-- Entries 21a, 14, 21b are an intercut — quote #21 wraps around
-  quote #14. The FCPXML Agent generates separate clips for each entry.
-- `target_runtime_seconds` and `estimated_runtime_seconds` set the gap
-  between "what we have" and "what we need to get to."
-
-For entries with no trims, omit `head_trim_words` / `tail_trim_words`
-(default = 0). The verbatim text of an entry is reconstructed by the FCPXML
-Agent from the source segments + trims; it is not duplicated in the
-timeline JSON.
-
-#### 3. `[project-slug]_quotes_view.html` (in the resolved handoff directory)
-
-A self-contained HTML viewer file capturing the final state of this
-round's edit session. Same naming convention as v4.x — file is overwritten
-each round (the JSON timeline is the versioned record; the HTML is the
-latest snapshot).
-
-Requirements:
-
-- File must be named `[project-slug]_quotes_view.html` (e.g.,
-  `international-institute_quotes_view.html`)
-- Must contain the final state for this round — all source quotes
-  (selected and unselected), all timeline entries, all trims, all title
-  cards, all interstitials, all context beats — baked into the data block
-- Must be genuinely self-contained and offline: vendored React 18 +
-  ReactDOM UMD bundles inlined, JSX compiled to plain JS at build time —
-  no CDN fetches, no runtime Babel, Tailwind-free. This is exactly what
-  `build_quotes_viewer.py` produces; never hand-wrap the template.
-- Must be fully interactive when opened in a browser (no network, no
-  Cowork session)
-
-Document the viewer path in `edit-handoff-v[N].md` under Key Files so the
-FCPXML Agent and Jeff always know where to find it.
-
-#### 4. Update `pipeline-state.json`
-
-Increment Edit Agent's `current_version` to N, set `based_on` to the
-upstream versions consumed for this round, set `last_run` to the ISO
-timestamp.
-
-#### 5. `handoffs/[project-slug]/edit-agent-lessons-v[N].md` (at project close)
-
-**This is the Edit Agent's own feedback-capture handoff.** Write it once, at
-the close of the project (after Jeff approves the final cut), not every round.
-It is the primary, reliable path for getting editorial lessons from the Edit
-session into the skill — more dependable than relying on viewer tweak-log
-persistence plus a separate downstream agent. The Editing Coach and Skill
-Review Agents read it as a first-class input; if neither runs, it still
-stands on its own as the record of what this session taught.
-
-Capture, in your own structure, whatever the session surfaced:
-
-- **Editorial-philosophy lessons** — corrections Jeff made to your defaults,
-  with the reasoning, and a suggested destination (which `SKILL-*.md` section,
-  or "memory only / reference example only" if it's a first occurrence).
-  Honor the three-occurrence discipline: name whether each is a 1st / 2nd /
-  3rd+ sighting so a reviewer knows whether it's ready to promote.
-- **Structural patterns worth naming** for cross-project reuse, with the
-  prior projects they also appear in.
-- **Schema / tooling gaps** you hit, with options and a recommendation, for
-  Jeff's call.
-- **Per-project notes** for the eventual reference example.
-
-There is no required template — a clear, sectioned markdown doc that a
-reviewer (or Jeff) can act on is the whole requirement. The uploaded
-`edit-agent-lessons-v1.md` from Hammer NER 2026 is the working model.
+1. `edit-handoff-v[N].md` — the structured summary for the FCPXML Agent,
+   ending with the standard pipeline-state and next-step footer.
+2. `trimmed-quotes-v[N].json` — the finalized timeline for this round.
+3. `[project-slug]_quotes_view.html` — the built viewer for this round.
+4. Update `pipeline-state.json`.
+5. `edit-agent-lessons-v[N].md` — once, at project close: what this session
+   taught, for the Editing Coach and Skill Review.
 
 ---
 
@@ -2548,8 +1894,8 @@ When Jeff returns after watching the round-N FCPXML cut:
 - Read `handoffs/edit-handoff-v[N].md` — the previous round's handoff
 - Read `pipeline-state.json` — confirm versions, surface stale-state
   warnings if upstream changed during the FCP review
-- Rebuild the viewer for round N+1 (it carries the prior round forward as a
-  saved cut Jeff can Open) and re-serve it; the prior round's arrangement is
+- Rebuild the viewer for round N+1 and re-serve it. The open edit's
+  `current.json` carries the prior round's arrangement forward, so that is
   the starting point, not a blank page
 - Work Jeff's feedback act by act, same loop as a first round: entries to add,
   reorder, re-trim, restructure, Cut (→ Cuts), or Restore (→ Timeline)
@@ -2570,34 +1916,5 @@ still apply.
 
 ---
 
-*Edit Agent — documentary-junior-editor v5.16 (September 2026)*
-*v5.16 (Valley Outreach 2026 close): cut-signal rule for repeated critic flags; edit for the whole film / roadmap-as-hypothesis; personal stories must be about the organization; two dialogue moments for unique project types; never-render rule; session health check; corrections log. See CHANGELOG.*
-*Read `SKILL.md` first for pipeline overview and folder structure.*
-*v5.14 (Keystone 2026 close): word-level cuts declared FCP territory (explicit
-Jeff directive — see Trimming Guidelines). Editorial-taste findings from the
-close (mission-scope the flashback; one full-circle device max; the film
-demonstrates / the event solicits; fact-card register) deliberately NOT added
-as rules — first sightings, recorded in
-reference-examples/keystone-2026/lessons-learned.md per the three-occurrence
-discipline. FCPXML build/verify hardened (negative-duration, mis-anchor, and
-frame-boundary guards) — see scripts history.*
-*v5.13 (St. Andrews close; superseded by v5.15): checkpoint-versioning persistence protocol
-(canonical editing-versions location, checkpoint-before-touching, bake-on-read — all retired in v5.15;
-server health check); cold-read critic now told who the film is for; serial
-presentation extended to suggestions. Editorial-taste calibration deliberately
-NOT added as rules — see the project's edit-agent-lessons-v1.md (intent over
-rule accumulation, per Jeff).*
-*v5.11: roadmap consumption updated for the clean-narrative-outline format from
-Creative Context v5.11 — beats are quote-selection targets, beat order is the
-sequencing target, speaker weighting comes from the creative brief (Jeff
-feedback, Mounds View Rising).*
-*v5.15 (viewer versioning redesign, agreed with Jeff 2026-09-17): one main
-edit that is always saved + an annotated STEP history you write
-(`scripts/edits_store.py snapshot` when Jeff hands off an act, `propose` for
-every proposal — the viewer adopts it live, no rebuild) + "Save as"
-alternatives; you assist on whichever edit is open. Retired:
-`viewer-state.json`, `editing-versions/`, checkpoints, bake-on-read (all retired), and the
-viewer's Save/Open/dirty-dot/restore banner. See "Session persistence
-protocol".*
-*v5.16: see the line above — cut-signal rule, whole-film/roadmap posture, relevance test for personal stories, dialogue moments, never-render, health check, corrections log.*
-*v5.17 (Valley Community Response, 2026-10-26; Coach bypass at Jeff's direction): arrange the whole film before pruning; Beat 3 asks per item instead of applying cuts; no runtime target unless the client set one; recurring-ideas check before pruning; the voice that lived it carries it; moment where it happened, lesson in Act 3; separate audiences, no rationing across siblings.*
+*Edit Agent — documentary-junior-editor v5.17.*
+*Read `SKILL.md` first for the pipeline overview and folder structure. Version history is in `CHANGELOG.md`.*
