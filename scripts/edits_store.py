@@ -418,6 +418,33 @@ def migrate(root: Path, slug: str, handoffs_dir: Path = None, fallback_rounds=No
 # CLI
 # ----------------------------------------------------------------------------
 
+def _verbatim_gate(root: Path, slug: str, entries):
+    """Run scripts/verify_verbatim.py on a proposal before anything is written.
+    Returns an error string when the proposal fails Cardinal Rule 1 (the caller
+    exits non-zero and writes nothing), else None. With no source pool on disk
+    there is nothing to verify against: say so and let the proposal through."""
+    import importlib.util
+    mod_path = Path(__file__).resolve().parent / "verify_verbatim.py"
+    if not mod_path.exists():
+        print("verbatim gate: scripts/verify_verbatim.py not found — NOT verified", file=sys.stderr)
+        return None
+    spec = importlib.util.spec_from_file_location("verify_verbatim", mod_path)
+    vv = importlib.util.module_from_spec(spec)
+    sys.modules["verify_verbatim"] = vv  # dataclasses resolve the module by name
+    spec.loader.exec_module(vv)
+    pool_path = vv.find_pool(root, slug)
+    if pool_path is None:
+        print(f"verbatim gate: no tagged-quotes-v*.json under {Path(root) / 'handoffs'} — NOT verified",
+              file=sys.stderr)
+        return None
+    issues, stats, _ = vv.verify(entries, vv.load_pool(pool_path))
+    print(f"verbatim gate (source pool: {pool_path}):")
+    if vv.report(issues, stats) != 0:
+        return ("proposal REFUSED — it fails the verbatim check above; nothing was written. "
+                "Fix the named entries and propose again.")
+    return None
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -441,6 +468,8 @@ def main(argv=None):
     p.add_argument("--label", required=True)
     p.add_argument("--who", default="claude", choices=WHO_VALUES)
     p.add_argument("--note", default=None)
+    p.add_argument("--no-verify", action="store_true",
+                   help="skip the verbatim gate (Cardinal Rule 1) — only when Jeff says so")
     p = sub.add_parser("new", help="fork an alternative edit from another edit's current state"); common(p)
     p.add_argument("--name", required=True)
     p.add_argument("--from", dest="from_edit", default=MAIN)
@@ -460,6 +489,10 @@ def main(argv=None):
         entries = j["entries"] if isinstance(j, dict) else j
         if not isinstance(entries, list):
             sys.exit("--entries must be a JSON list or an object with an `entries` list")
+        if not args.no_verify:
+            gate = _verbatim_gate(root, slug, entries)
+            if gate:
+                sys.exit(gate)
         step = propose(root, slug, args.edit, entries, args.label, who=args.who, note=args.note)
         print(f"step: {step}\ncurrent.json updated (written_by: agent)")
     elif args.cmd == "new":

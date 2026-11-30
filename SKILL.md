@@ -318,6 +318,7 @@ documentary-junior-editor/
     ├── build_quotes_viewer.py
     ├── add_edit_tab.py
     ├── quotes_viewer_template.jsx
+    ├── verify_verbatim.py         ← Cardinal Rule 1 gate (runs inside `edits_store.py propose`)
     └── test-fixtures/             ← viewer manual-test fixtures (v5.6)
 ```
 

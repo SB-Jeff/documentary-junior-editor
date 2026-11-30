@@ -71,10 +71,11 @@ shortest verbatim version that makes the point — not to write a better version
 matter.** Rule 2 (narrative coherence) is verified *in-session, every time you
 propose a sequence to Jeff* (Phase 3, step 5) — never hand over a sequence
 that hasn't been read top-to-bottom for coherence first. Rule 1 (verbatim
-integrity) is verified *at emit*, per-entry, before saving any handoff: every
-kept segment must be a verbatim subset of its source quote. A cut is not
-"ready to present" until Rule 2 has passed at proposal time; a round is not
-ready to save until Rule 1 passes at emit.
+integrity) is verified *by script, not by reading*: `scripts/verify_verbatim.py`
+checks every entry against its source quote, runs automatically on every
+proposal you land, and must pass before any export or handoff is saved. A cut
+is not "ready to present" until Rule 2 has passed at proposal time; nothing is
+saved or exported until the Rule 1 script passes.
 
 ### How the rule generalizes to segments and timeline entries
 
@@ -624,7 +625,10 @@ Review pass), it passes a critic that genuinely has no context.
 fine) with a completely fresh prompt. The critic receives **only the cut as a
 viewer would experience it**: speaker names, the trimmed quote text (kept
 words only), and any title cards/interstitials, in playback order, each item
-carrying a position number for anchoring. It must **not** receive the
+carrying a position number for anchoring. Generate that text with
+`scripts/verify_verbatim.py … --playback <file>` (`--act` for a single act)
+rather than assembling it by hand, so the critic reads exactly what is in the
+cut. It must **not** receive the
 transcripts, the rationale/`why` notes, the creative brief or roadmaps,
 project background, or the unselected pool — the whole point is that it knows
 nothing you know.
@@ -1902,33 +1906,50 @@ finalize on round 1; others loop four or five times.
   checklist below is the reference for both the proposal-time gate and the
   emit-time confirmation — it has not moved or weakened, only relocated to
   the moment it does the most good.
-- **Cardinal Rule 1 (verbatim integrity) is verified at emit**, per-entry,
-  every round — this is mechanical and cheap and must run before any save.
+- **Cardinal Rule 1 (verbatim integrity) is verified by script** — on every
+  proposal you land, before every export, and before any round's outputs are
+  saved. It is mechanical, so it is not left to a read-through.
 
-Run the Rule 1 verification (below) before saving any round's outputs. A cut
-is not "ready to present" until Rule 2 has passed at proposal time and Rule 1
-passes at emit.
+A cut is not "ready to present" until Rule 2 has passed at proposal time, and
+nothing is saved or exported until the Rule 1 script (below) passes.
 
-### Cardinal Rule 1 verification — verbatim integrity (per-entry)
+### Cardinal Rule 1 verification — verbatim integrity (by script)
 
-Verify that every kept span is a verbatim subset of its source segment.
-For each timeline entry:
+A spoken entry never stores its own words: it stores a `source_quote_id` plus
+the cuts made to that quote. So the kept text is verbatim by construction —
+unless the reference or the cuts are wrong. `scripts/verify_verbatim.py` checks
+exactly that, for every entry, against the source pool:
 
-1. For each segment reference in the entry, locate the source segment by
-   `source_quote_id` + `source_segment_idx`.
-2. Apply `head_trim_words` and `tail_trim_words` to compute the kept word
-   span.
-3. Confirm the kept span is a contiguous substring of the source segment's
-   verbatim text. No words may be added, changed, reordered, or pulled
-   from outside the trim window.
-4. Confirm the entry's segments are in source-order (strictly increasing
-   `source_segment_idx`). If not, the entry is malformed — split into
-   multiple entries.
-5. Confirm the entry's `source_quote_id` matches all referenced segments.
-   No cross-quote segments allowed.
+```bash
+python3 scripts/verify_verbatim.py --root <ssd-root> --slug <slug> [--edit <open edit>]
+python3 scripts/verify_verbatim.py <cut.json> --source-pool handoffs/<slug>/tagged-quotes-v<N>.json
+```
 
-If any entry fails Rule 1 verification, fix it before saving. Do not
-proceed with unverified entries.
+The first form checks the live edit; the second checks any cut file (an
+export, a step, `trimmed-quotes-v[N].json`).
+
+- **It runs by itself on every proposal.** `edits_store.py propose` runs the
+  check first and refuses to write anything if it fails. Never pass
+  `--no-verify` unless Jeff tells you to.
+- **Run it yourself** before fulfilling an export request (on the export's
+  `cut_file`) and before saving a round's `trimmed-quotes-v[N].json`.
+- **It fails on:** an entry whose source quote is not in the pool; a cut range
+  that is malformed or outside the source text; a cut that splits a word; an
+  entry with nothing kept; a segment reference that does not exist, is out of
+  source order, or is trimmed to nothing; and a spoken entry that carries text
+  of its own that differs from its source. Each failure names the entry.
+- **On a failure, fix the named entry and run it again.** Do not reason your
+  way past it and do not proceed with a failing cut. A failure on an entry you
+  did not touch is a fact to tell Jeff, not something to patch quietly.
+- **Warnings do not block:** two entries from one quote keeping the same words
+  (they would play twice), or a source quote whose text disagrees with its own
+  segments. Read them, and tell Jeff when one is real.
+
+What the script cannot check is whether the source pool itself is faithful to
+the transcripts — that is the Transcript Agent's responsibility — or whether
+on-screen text (title cards, interstitials) is accurate. Never write spoken
+words into an entry by hand, and never present a title card's wording as
+something a speaker said.
 
 ### Cardinal Rule 2 verification — narrative coherence (the checklist)
 
@@ -1938,10 +1959,11 @@ is executed by the cold-read critic** (fresh-context subagent — see "The
 cold-read critic" in the Act-by-Act Loop; the checklist below is its rubric),
 falling back to a deliberate self-read only when the Task tool is unavailable.
 At emit, apply it yourself, to any region changed since the last proposal Jeff
-saw. To run it, assemble the relevant verbatim text in playback order —
-concatenating each entry's kept segments in source order, with any
-interstitials and title cards inserted at their timeline positions — and read
-it through as if hearing it for the first time. Check for:
+saw. To run it, get the cut as a viewer hears it — speaker and kept words in
+playback order, cards at their timeline positions — from
+`scripts/verify_verbatim.py --root <ssd-root> --slug <slug> --playback <file>`
+(add `--act "<act label>"` for one act), and read it through as if hearing it
+for the first time. Check for:
 
 1. **Orphan pronouns** — "they / it / that / this / those" without a
    clear antecedent established earlier in the cut.

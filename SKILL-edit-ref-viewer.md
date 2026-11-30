@@ -61,7 +61,8 @@ button for persistence — the viewer autosaves; **you write the history.**
   itself when nothing changed since the latest step). No button for Jeff; you
   infer the step from the conversation.
 - **Land every proposal as a step.** Beat 1 (opening assembly), Beat 3 (your
-  tightening pass) and any larger restructure go through
+  tightening pass), every change one of Jeff's notes calls for, and any larger
+  restructure go through
   `python3 scripts/edits_store.py propose --root <ssd-root> --slug <slug>
   --edit <open edit> --entries <proposal.json> --label "Act 2 proposal"
   --note "<one line>"`. The entries file is a JSON list (or `{"entries":
@@ -71,6 +72,11 @@ button for persistence — the viewer autosaves; **you write the history.**
   4 s, adopts it and shows Jeff a banner naming the step. **No rebuild, no
   reload, no "please Open it."** Start from the current entries (read
   `current.json`) so Jeff's trims, splits and title cards survive your pass.
+- **`propose` checks Cardinal Rule 1 before it writes.** It runs
+  `scripts/verify_verbatim.py` on your entries against the newest
+  `tagged-quotes-v*.json`; if any entry fails, it prints the failures, exits
+  non-zero and writes nothing — no step, and `current.json` untouched. Fix the
+  named entries and propose again. `--no-verify` exists for Jeff's use only.
 - **Steps are append-only** — never rewrite or delete one. The viewer's
   History lists them newest-first; Jeff can View any step read-only and
   Restore it forward as a new step. Rename is his (hover ✎), not yours.

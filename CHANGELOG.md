@@ -77,8 +77,25 @@ and the standing rules for each. The 30-line version footer is gone; history liv
   and hands back. Jeff's own changes always stand. The session ends when Jeff approves the
   agent's edit. (SKILL-edit, SKILL-edit-ref-viewer, kickoff, guide Step 4.)
 
-**Still open (Jeff's call, flagged in the review):** the by-hand Rule 1 check, and the
-version history inside `SKILL.md`.
+- **Cardinal Rule 1 is now checked by script.** New `scripts/verify_verbatim.py` (+
+  `scripts/test_verify_verbatim.py`, 7 checks) verifies every spoken entry of a cut against
+  the source pool: source quote exists; `_editCuts` ranges are well-formed and inside the
+  source text; no cut splits a word; something is kept; `segments[]` refs exist, are in source
+  order and are not trimmed to nothing; and a spoken entry carries no text of its own that
+  differs from its source. Warnings (non-blocking): two entries from one quote keeping the
+  same words; a source quote that disagrees with its own segments. `--playback` writes the
+  cut as heard (speaker + kept words, act headers, `--act` filter) — the input for the
+  cold-read critic, previously assembled by hand.
+  **`edits_store.py propose` now runs the gate first and refuses to write on failure** (no
+  step, `current.json` untouched); `--no-verify` overrides; with no source pool on disk it
+  says "NOT verified" and proceeds. The by-hand five-step procedure in SKILL-edit Phase 7 is
+  replaced by "run the script; fix what it names"; the export procedure gains a verify step.
+  It replaced a check that also looked at the wrong representation (`segments[]` trims
+  rather than the `_editCuts` the viewer and agent actually write). Not covered: whether the
+  source pool is faithful to the transcripts (Transcript Agent's job). Verified against the
+  committed viewer fixture; not yet run on a real project's handoffs (no project SSD mounted).
+
+**Still open (Jeff's call, flagged in the review):** the version history inside `SKILL.md`.
 
 ## v5.17 — Valley Community Response: Jeff's editing method, recurring ideas, TC offset — 2026-10-26
 

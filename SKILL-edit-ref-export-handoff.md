@@ -22,7 +22,11 @@ the same way the Orchestrator launches downstream agents:
    (`out_fcpxml` = `XML/imports/[slug]_<edit>_<window>_cut.fcpxml`).
    Act **only when `status == "requested"`** — if it's already `"built"`, do
    nothing (this is what prevents rebuilding the same export every turn).
-2. **Convert `cut_file` before building — it is char-range data, not the shape
+2. **Verify the export is verbatim before anything else:**
+   `python3 scripts/verify_verbatim.py <cut_file> --source-pool handoffs/[slug]/tagged-quotes-v[N].json`.
+   It must print `VERBATIM CHECK: PASS`. On a failure, stop, fix the named
+   entry in the edit, and have Jeff export again.
+3. **Convert `cut_file` before building — it is char-range data, not the shape
    the FCPXML build reads.** `cut_file` (named `trimmed-quotes-<edit>-tight.json`
    or `trimmed-quotes-<edit>.json` — take the path from the request) is the
    viewer's export: each entry carries character-range `_editCuts` and **no**
@@ -50,13 +54,13 @@ the same way the Orchestrator launches downstream agents:
    accepted behavior, not a build failure. (The converter is the exact inverse
    of `build_quotes_viewer.migrate_entry_trims`; regression-tested in
    `scripts/test_editcuts_to_segments.py`.)
-3. **Launch the FCPXML Agent via the Task tool** (subagent), instructing it to
+4. **Launch the FCPXML Agent via the Task tool** (subagent), instructing it to
    read `SKILL-fcpxml-params.md` + `SKILL-fcpxml.md` and follow them exactly:
    build the `{window}` cut for `[slug]` from the **converted**
    `.segments.json` file (not the raw `cut_file`) plus the
    project's handoff context (fcpxml-params, edit-handoff, act-structure per
    `pipeline-state.json`), and save to `out_fcpxml`. (Set its model to Sonnet.)
-4. When it finishes, **rewrite `export-request.json` with `status: "built"`**
+5. When it finishes, **rewrite `export-request.json` with `status: "built"`**
    (add `built_at` and the final `out_fcpxml`), update `pipeline-state.json`,
    and tell Jeff in chat where the `.fcpxml` landed so he can import it — and
    surface any fidelity-note entries so he knows which points to refine in FCP.
