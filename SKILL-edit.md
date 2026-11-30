@@ -484,8 +484,9 @@ tightening proposal in the same turn without saying so. You may *suggest*
 collapsing beats when an act is thin.
 
 Every correction Jeff makes (a bucket you got wrong, a quote you cut that he
-restores, a trim he loosens) is captured in the tweak log and is training signal
-for the Editing Coach. That is *why* you go first.
+restores, a trim he loosens, a note in chat) is what you learn from in this
+session — record it in `drafts/edit-session-corrections.md` — and what the
+Editing Coach learns from afterwards. That is *why* you go first.
 
 ### The rubric check — show how you are judging before you cut
 
@@ -742,6 +743,9 @@ highest-numbered version of each, e.g. `tagged-quotes-v2.json` if v2 exists):
 - `handoffs/review-notes.md` — Jeff's notes from watching the FCPXML cut. (Not
   versioned — Jeff appends notes per round; the agent reads the file and works
   out which notes apply to which round from context.)
+- `handoffs/coach-briefing-v[N].md` — only if the Editing Coach ran between
+  rounds; read the highest version. It summarizes what Jeff's corrections in
+  the last round taught, for you to apply from the first proposal of this one.
 
 If `tagged-quotes-v[N].json` is missing or its segments[] field is absent, stop
 immediately. The Synthesis Agent (and upstream Transcript Agents) must produce
@@ -1884,7 +1888,7 @@ finalize on round 1; others loop four or five times.
 | Round N rough cut             | Edit     | (live in viewer)                                  |
 | Round N discussion + reduction| Edit     | (live in viewer)                                  |
 | Round N emit                  | Edit     | `trimmed-quotes-v[N].json`, `edit-handoff-v[N].md`, `[project-slug]_quotes_view.html` |
-| Round N FCPXML generation     | FCPXML   | `[ProjectName]_rough_cut_v[N].fcpxml`             |
+| Round N FCPXML generation     | FCPXML   | the export request's `out_fcpxml` (`XML/imports/[slug]_<edit>_<window>_cut.fcpxml`) |
 | Round N FCP review            | Jeff     | `review-notes.md` (appended)                      |
 | Round N+1 re-entry            | Edit     | reads everything above, starts at Phase 1 again   |
 

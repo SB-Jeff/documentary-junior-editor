@@ -130,7 +130,7 @@ Synthesis Agent          →  merged tagged-quotes-v[N].json (segments preserved
 │                            live partner via edits/*/current.json)│
 │        ↓ (Export → export-request.json; Edit Agent launches    │
 │           the FCPXML Agent itself via the Task tool)            │
-│  FCPXML Agent          →  [project-slug]_rough_cut_v[N].fcpxml  │
+│  FCPXML Agent          →  XML/imports/[slug]_<edit>_<window>_cut.fcpxml │
 │        ↓                                                        │
 │  Jeff watches in FCP. Approves OR appends to review-notes.md    │
 │  and re-launches Edit Agent for round N+1.                      │
@@ -384,14 +384,15 @@ reference. Each project includes:
   specific to this project type.
 
 ### How Agents Use Reference Examples
-- **Transcript Agent** — reads Final_Edit.txt examples to understand what "good quote
-  selection" looks like for this type of project
-- **Creative Context Agent** — reads act structures from similar past projects when
-  proposing narrative structure
-- **Edit Agent** — references Final_Edit.txt examples when recommending which quotes
-  to select, how to order them, and how aggressively to trim
-- **Skill Review Agent** — reads all lessons-learned.md files to understand the full
-  history of editorial decisions before writing new lessons
+- **Creative Context Agent** — reads the act structures and lessons of same-type past
+  projects when proposing narrative structure
+- **Transcript Agent** — in manual mode only, reads same-type examples to calibrate tagging
+  granularity and segment boundaries; not as a guide to selection, which belongs to the
+  Edit Agent. Skipped when launched by the Orchestrator.
+- **Edit Agent** — reads same-type `Final_Edit.txt` and `lessons-learned.md` files when
+  deciding which quotes to select, how to order them, and how to trim
+- **Skill Review Agent** — reads the System and Forward-Looking sections of recent,
+  relevant projects' `lessons-learned.md` before writing new lessons
 
 Reference examples are tagged by project type and listed in
 `reference-examples/INDEX.md` (type, speaker count, one line on what each teaches).

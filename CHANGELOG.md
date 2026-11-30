@@ -105,6 +105,48 @@ and the standing rules for each. The 30-line version footer is gone; history liv
 
 All five review findings are now decided.
 
+**Design review of the other nine agent files, and the 37 follow-on fixes (same day).**
+Findings: `skill-review-2026-11-30.md` (A1–A37 fixed; B1–B10 are decisions for Jeff and are
+still open; C1–C11 were noticed while fixing and are not fixed). No new editorial rules.
+- **FCPXML Agent** rewritten around how it is actually launched: as a subagent of the Edit
+  Agent, building the converted `.segments.json` it is given to the export request's
+  `out_fcpxml`, never waiting on Jeff, never writing `export-request.json` or
+  `pipeline-state.json` (the Edit Agent does, after confirming the file and the verify
+  result). Title cards / interstitials / context beats are described as rendered (they are);
+  the ask-Jeff cut-selection step is gone; the divider check reads `act_dividers.ok`. The
+  by-hand `trimmed-quotes-v[N].json` → `rough_cut_v[N]` path survives as one labelled case.
+- **FCPXML Params:** no more "Edit Agent patches the event name" (the build sets it);
+  one statement on `.fcpxmld` packages; the inapplicable Cardinal Rules block removed.
+- **Synthesis:** count checks compare tagged entries and embedded orphans separately (the old
+  check failed by the orphan count on every run); new "For Jeff's Review" list at the top of
+  the narrative assessment; the Edit hand-off points to `EDIT-SESSION-KICKOFF.md`.
+- **Creative Context:** the roadmap checklist no longer asks for speakers or quotes; Intro
+  opt-in made consistent and listed first when agreed; opening facts asked once each, slug
+  before pipeline-state; connector tools named by capability; reference examples via
+  `INDEX.md`, same type only.
+- **Transcription:** `handoffs/[project-slug]/` is the one location; handoff template gains
+  the Subject label and loses fields `transcribe.py` never reports (duration, processing
+  time, retries); `names.json` written before the run; the script saves the transcripts.
+- **Transcript:** all examples in `HH:MM:SS:FF`; an orphan lives only in the orphan file,
+  which now carries speaker and timecodes; manual-mode reference reading via `INDEX.md`.
+- **Orchestrator:** speaker slug derived from the name, not the filename; separate `[CC]`
+  (Creative Context version read) and `[OUT]` (version written) placeholders; sub-agents no
+  longer told to read the reference examples.
+- **Coach and Skill Review:** both read `drafts/edit-session-corrections.md`, the step
+  history and `edit-agent-lessons` as the session record (the tweak log is supporting); both
+  may update the four `SKILL-edit-ref-*.md` files, with a routing rule; one question and one
+  proposed edit at a time; Skill Review's stale bug tracker cut to the one item still open;
+  `Final_Edit.txt` built from `verify_verbatim.py --playback`; manual `git add` is the push
+  path and includes `reference-examples/INDEX.md`.
+- **Guide and kickoff:** FCPXML step, prompts and output names match the above; no "Start
+  with the Intro act".
+- **Every agent file:** version history, "new in vX" tags and multi-line version footers
+  removed from the instruction text; one footer line each.
+- Deliberately untouched, pending B-decisions: how segment timecodes are obtained, the
+  softened-language rule and client runtime in the brief, Recurring Ideas, lesson-to-rule
+  thresholds, version-footer bumps and the linter rule, the Coach's role, the multicam import
+  text, the Cowork premise of the Transcription file, and the guide's session model.
+
 ## v5.17 — Valley Community Response: Jeff's editing method, recurring ideas, TC offset — 2026-10-26
 
 Film 1 of two ("What Would It Take") edited with Jeff over 2026-10-19 to 10-22, exported, and
