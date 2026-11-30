@@ -1250,6 +1250,7 @@ export default function QuotesView() {
     if (!cut) return null;
     if (!st) st = await readJson(`${editPathOf(cut)}/current.json`);
     if (!st || !Array.isArray(st.entries)) return null;
+    undoStack.current = [];
     setWorkingByRound((prev) => ({ ...prev, [idx]: JSON.parse(JSON.stringify(st.entries)) }));
     if (st.source_act_overrides && typeof st.source_act_overrides === "object") {
       setSourceActOverrides(st.source_act_overrides);
@@ -1329,6 +1330,7 @@ export default function QuotesView() {
           recentEdits.current = [];
           setKeptEdits(mine.length);
           setHeldProposal(null);
+          undoStack.current = [];
           setWorkingByRound((prev) => ({ ...prev, [idx]: entries }));
           takeAgentExtras(stepJson);   // the flags that belong to THIS cut
           // Mark what changed (V1). The plain one-line toast is the fallback
@@ -1437,7 +1439,20 @@ export default function QuotesView() {
   // (pending_ops); the full list is kept in tweak-log.json, which the Skill
   // Review reads as supporting evidence at project close. change_type defaults
   // to opTag when not supplied.
+  // Undo (Cmd-Z / Ctrl-Z): the cut as it was before each of Jeff's edits,
+  // newest last. Cleared whenever the cut is replaced from outside (a
+  // proposal, another edit, a History view) — undo never rolls those back.
+  const undoStack = useRef([]);
+  const workingRef = useRef(workingByRound);
+  workingRef.current = workingByRound;
   const applyLocalEdit = useCallback((opTag, mutator, description, meta) => {
+    if (opTag !== "reassign_source_act" && opTag !== "undo") {
+      undoStack.current.push({
+        idx: roundIndex, description, opTag, entry_id: (meta && meta.entry_id) ?? null,
+        entries: JSON.parse(JSON.stringify(workingRef.current[roundIndex] || [])),
+      });
+      if (undoStack.current.length > 50) undoStack.current.shift();
+    }
     // Kept so an edit made while a proposal is arriving can be re-applied on
     // top of it (overwrite guard).
     recentEdits.current.push({ ts: Date.now(), mutator });
@@ -1467,6 +1482,27 @@ export default function QuotesView() {
       return { ...prev, [roundIndex]: [...list, op] };
     });
   }, [roundIndex]);
+
+  function undoLastEdit() {
+    const stack = undoStack.current;
+    while (stack.length && stack[stack.length - 1].idx !== roundIndex) stack.pop();
+    const last = stack.pop();
+    if (!last) { setNotice({ text: "Nothing to undo.", cls: "" }); return; }
+    const snapshot = last.entries;
+    applyLocalEdit("undo", (tl) => { tl.length = 0; tl.push(...JSON.parse(JSON.stringify(snapshot))); },
+      `Undid: ${last.description}`,
+      { change_type: "undo", entry_id: last.entry_id, before: { undone: last.opTag }, after: null });
+    // Undoing an undo of one of the agent's changes puts its mark back.
+    if (last.opTag === "undo_agent_change" && last.entry_id != null) {
+      setReview((r) => {
+        if (!r || !(last.entry_id in r.status)) return r;
+        const status = { ...r.status }; delete status[last.entry_id];
+        try { localStorage.setItem(r.key, JSON.stringify(status)); } catch (_) {}
+        return { ...r, status };
+      });
+    }
+    setNotice({ text: `Undid: ${last.description}${stack.length ? "  ·  ⌘Z again for the one before" : ""}`, cls: "" });
+  }
 
   // Within-act position of an entry — used to record reorder before/after.
   function actLocalIndex(tl, entryId) {
@@ -1840,6 +1876,7 @@ export default function QuotesView() {
       setSaveStatus({ text: `Couldn't load step ${step.seq} — is the app server running?`, cls: "err" });
       return;
     }
+    undoStack.current = [];
     if (!viewingStep) stashRef.current = { idx: roundIndex, entries: JSON.parse(JSON.stringify(getTimeline())) };
     setWorkingByRound((prev) => ({ ...prev, [roundIndex]: JSON.parse(JSON.stringify(j.entries)) }));
     setViewingStep({ ...step, label: j.label || step.label });
@@ -3140,12 +3177,13 @@ export default function QuotesView() {
             list every edit on this SSD (served at /view/<slug>) or rename this
             one. Safe to switch any time — each page autosaves its own state. */}
         <div className="edit-ident" data-topbar="1">
-          <button className="edit-name" onClick={() => toggleTopMenu("edits")}>
+          <button className="edit-name" onClick={() => toggleTopMenu("edits")}
+            title="This project — click to open another project on this drive, or rename this one">
             {names.edit} <span className="chev">▾</span>
           </button>
           {topMenu === "edits" && (
             <div className="tb-panel" data-topbar="1">
-              <div className="tb-panel-title">Edits on this SSD</div>
+              <div className="tb-panel-title">Projects on this drive</div>
               <ul className="tb-cutlist">
                 {(PROJECT_META.sibling_projects || [{ slug: PROJECT_META.slug, label: names.edit }]).map((p) => (
                   <li key={p.slug} className={p.slug === PROJECT_META.slug ? "current" : ""}>
@@ -4199,7 +4237,7 @@ export default function QuotesView() {
             setEditCuts((entry._editCuts || []).map((r) => [...r]));
             setSplittingEntryId(null);
           }}
-          title="Open the trim editor">✎ Trim</button>
+          title={isSpoken ? "Open the trim editor" : "Edit this card's text and length"}>{isSpoken ? "✎ Trim" : "✎ Edit"}</button>
       </span>
     );
     if (!isSpoken) {
@@ -4686,6 +4724,58 @@ export default function QuotesView() {
     });
   }, []);
 
+  // Keyboard: Escape closes whatever menu or pop-up is open (never an unsaved
+  // trim or split); Cmd-Z / Ctrl-Z undoes Jeff's last edit.
+  useEffect(() => {
+    const onKey = (e) => {
+      const tag = (e.target && e.target.tagName) || "";
+      const typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target && e.target.isContentEditable);
+      if (e.key === "Escape") {
+        if (topMenu !== null || creativeOpen || speakerCtxOpen || reassigningEntryId || reassigningQuoteNum !== null || exportInfo) {
+          setTopMenu(null); setCreativeOpen(false); setSpeakerCtxOpen(false);
+          setReassigningEntryId(null); setReassigningQuoteNum(null); setExportInfo(null);
+        }
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && (e.key === "z" || e.key === "Z")) {
+        if (typing || editingEntryId || splittingEntryId || viewingStep) return;  // text fields keep their own undo
+        e.preventDefault();
+        undoLastEdit();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  });
+
+  // The agent can point Jeff at quotes: agent-cursor.json may carry
+  // `focus: ["<entry_id>", "q-<num>", …]`. When a new read arrives with a
+  // focus list, scroll to the first and flash them all — unless he is in the
+  // middle of a trim or split, or looking at History.
+  const lastFocusAt = useRef(undefined);
+  useEffect(() => {
+    const at = agentCursor && agentCursor.read_at;
+    if (lastFocusAt.current === undefined) { lastFocusAt.current = at || null; return; }  // not for what was already there
+    if (!at || at === lastFocusAt.current) return;
+    lastFocusAt.current = at;
+    const ids = Array.isArray(agentCursor.focus) ? agentCursor.focus.map(String).filter(Boolean) : [];
+    if (ids.length === 0 || busyRef.current || viewingStep) return;
+    const inLibrary = ids[0].startsWith("q-");
+    if (inLibrary) setView("library");
+    else { setView("timeline"); setTimelineMode("edit"); if (actFilter !== "all") setActFilter("all"); }
+    setTimeout(() => {
+      let first = null;
+      ids.forEach((id) => {
+        const el = document.getElementById(id) || document.getElementById(`ghost-${id}`);
+        if (!el) return;
+        if (!first) first = el;
+        el.classList.add("chg-flash");
+        setTimeout(() => el.classList.remove("chg-flash"), 1600);
+      });
+      if (first) first.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 120);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [agentCursor]);
+
   // Close reassign popups on outside click
   useEffect(() => {
     if (!reassigningEntryId) return;
@@ -5136,6 +5226,11 @@ export default function QuotesView() {
     .seam-flag-x:hover { color: var(--text); }
     .reason-missing { font-style:italic; color: var(--text-subtle); }
     .cut-card .cut-because { margin-top:8px; }
+    /* Narrow windows: the header drops its right-hand cluster to a second row
+       instead of breaking button labels across two lines. */
+    .hdr-row1-inner { flex-wrap:wrap; row-gap:8px; }
+    .hdr-right { flex-wrap:wrap; row-gap:6px; }
+    .mode-toggle button, .tb-btn, .hdr-meta { white-space:nowrap; }
     .viewer-notice { position:fixed; left:50%; transform:translateX(-50%); bottom:74px; z-index:85;
       max-width:min(620px, calc(100vw - 32px)); padding:9px 14px; font-size:13px; line-height:1.45; font-weight:600;
       background:#1c1917; color:#fafaf9; border-radius:9px; box-shadow:0 10px 30px rgba(0,0,0,.22); }
