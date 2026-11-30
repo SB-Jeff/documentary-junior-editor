@@ -43,8 +43,22 @@ and the standing rules for each. The 30-line version footer is gone; history liv
   file read. A model cannot reliably self-report degraded recall. (SKILL-edit,
   SKILL-edit-ref-viewer, kickoff, guide.)
 
-**Not changed (Jeff's call, flagged in the review):** the
-Beat 3 vs. one-item-at-a-time ambiguity, the read-all-reference-examples instruction, the
+- **Cadence made flexible + the rubric check (changes the v5.17 default).** The single
+  "per-act cadence" is now "The cadence — five beats, and two choices Jeff makes": how much
+  the agent assembles before handing back (one act, default; or the whole film), and who
+  tightens (Jeff alone; the agent after a rubric check, default; or the agent asking about
+  each cut). All three are ways Jeff has actually worked. New section "The rubric check":
+  before the agent makes any cut of its own it states how it intends to cut, with quoted
+  examples, and asks about the calls it is least sure of, one at a time; then it makes the
+  finer cut, moves each cut to Cuts with a reason, and lists every cut in chat. Jeff: "Ask
+  questions when going from a rough cut to a fine cut. That helps me understand the rubric
+  it is using to make cuts and I can quickly flag if it is thinking about it the wrong way."
+  v5.17's ask-per-item Beat 3 stays as one of the three modes, now as a numbered list — the
+  one stated exception to one-item-at-a-time. This resolves the Beat 3 vs. serial ambiguity.
+  (SKILL-edit, SKILL-edit-ref-viewer, kickoff, guide Step 4 — whose cadence line still
+  described the August "applies its cut proposal" wording.)
+
+**Not changed (Jeff's call, flagged in the review):** the read-all-reference-examples instruction, the
 by-hand Rule 1 check, and the version history inside `SKILL.md`.
 
 ## v5.17 — Valley Community Response: Jeff's editing method, recurring ideas, TC offset — 2026-10-26

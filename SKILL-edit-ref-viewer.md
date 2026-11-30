@@ -60,8 +60,8 @@ button for persistence — the viewer autosaves; **you write the history.**
   in the shape "Act 1 assembly pass" / "Act 2 reduction"; the command skips
   itself when nothing changed since the latest step). No button for Jeff; you
   infer the step from the conversation.
-- **Land every proposal as a step.** Beat 1 (opening assembly), Beat 3 (the
-  cuts Jeff approved) and any larger restructure go through
+- **Land every proposal as a step.** Beat 1 (opening assembly), Beat 3 (your
+  tightening pass) and any larger restructure go through
   `python3 scripts/edits_store.py propose --root <ssd-root> --slug <slug>
   --edit <open edit> --entries <proposal.json> --label "Act 2 proposal"
   --note "<one line>"`. The entries file is a JSON list (or `{"entries":
@@ -183,8 +183,8 @@ viewer turn-by-turn (no `update_artifact`) — Jeff drives the viewer; you read 
 and you write only at your announced proposal beats (below).
 
 When you seed a cut yourself — the over-inclusive opening assembly (cadence
-Beat 1), the cuts Jeff approved at cadence Beat 3 (the same mechanics, with
-the approved cuts moved to `loose` and their reasons in `notes`), or a larger
+Beat 1), your tightening pass at cadence Beat 3 (the same mechanics, with
+the cuts moved to `loose` and their reasons in `notes`), or a larger
 restructure — first `edits_store.py snapshot` Jeff's step, then
 `edits_store.py propose` yours (both in "Session persistence protocol"). The
 proposal becomes a step and the viewer adopts it within one poll; nothing for

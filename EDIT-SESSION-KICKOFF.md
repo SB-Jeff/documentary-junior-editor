@@ -63,12 +63,15 @@ Paste this to a new session:
 > clears. Versioning is yours to write: when I say "move to Act N" snapshot my
 > step (`scripts/edits_store.py snapshot --who jeff --label "..."`), and land
 > every proposal with `scripts/edits_store.py propose` — it becomes a step and my
-> viewer adopts it live (no rebuild, no reload). Work one act at a time, you
+> viewer adopts it live (no rebuild, no reload). Work one act at a time (unless
+> I ask for a rough pass through the whole film), you
 > first: present your categorization and flag low-confidence tags; build the
 > over-inclusive Timeline with a visible `agent_note` for every plausible quote
 > you leave out (write `handoffs/<slug>/edit-agent-notes-v[N].json` with
 > `by_num` + `seam_flags`, then rebuild — step 1 — so they render); refine with
-> me until I call the act done.
+> me until I call the act done. Before you tighten the rough cut yourself, show
+> me how you intend to cut and ask about the calls you're least sure of (the
+> rubric check); then list every cut you make.
 > When I queue an export (`handoffs/<slug>/export-request.json`, status
 > "requested"), launch the FCPXML Agent yourself via the Task tool per
 > `SKILL-fcpxml.md`, save the `.fcpxml`, set the request status to "built", and
