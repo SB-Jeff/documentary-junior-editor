@@ -151,7 +151,7 @@ is named.
   opened one, and the older tab goes read-only with "this edit is open in
   another tab".
 
-### V9. Rejoin: one crash path, two wrong results — small
+### V9. Rejoin: one crash path, two wrong results — small — **FIXED 2026-11-30**
 
 - **Where:** `rejoinSiblings` 1820–1904.
 - **What Jeff notices:** (a) if the rejoined ID is already taken, the code
@@ -164,7 +164,7 @@ is named.
 - **Suggested fix:** use the existing status line; fix the pattern; keep the
   quote in the Timeline when any part was.
 
-### V10. Export while looking at an old step exports the old step — small
+### V10. Export while looking at an old step exports the old step — small — **FIXED 2026-11-30** (Export is disabled while a step is being viewed)
 
 - **Where:** the Export button is not disabled while a step is being viewed
   (2586–2590; Save as is, 2558); `exportToFCPXML` 1622 uses whatever is on
@@ -174,7 +174,7 @@ is named.
 - **Suggested fix:** disable Export while viewing, or name the step in the
   export dialog.
 
-### V11. Reload always returns to the Main edit — small
+### V11. Reload always returns to the Main edit — small — **FIXED 2026-11-30** (remembered per browser; `open-edit.json` tells the agent)
 
 - **Where:** 779, 989 (`INITIAL_EDIT_INDEX`).
 - **What Jeff notices:** working in "Tighter cut", reload, and he is back in
@@ -183,7 +183,7 @@ is named.
 - **Suggested fix:** remember the open edit per project in the browser and
   write it where the agent can read it.
 
-### V12. Files are written in place, not swapped in — small
+### V12. Files are written in place, not swapped in — small — **FIXED 2026-11-30** (temp file + rename in the server and the store; no backup copy is kept)
 
 - **Where:** `viewer_save_server.py` 269; `edits_store.py` 87.
 - **What Jeff notices:** nothing, until the rare moment the agent reads
@@ -191,7 +191,7 @@ is named.
   is cut short. No backup of the last good copy exists.
 - **Suggested fix:** write to a temporary file, then rename over the real one.
 
-### V13. History is described as never rewritten, but two paths rewrite or collide — small
+### V13. History is described as never rewritten, but two paths rewrite or collide — small — **FIXED 2026-11-30** (Restore is numbered by the server under a lock; rename still rewrites the step file but keeps `original_label`; Save-as numbering unchanged (a new edit has no competing writer))
 
 - **Where:** `renameStep` 1458–1471 rewrites the step file; `restoreStep`
   1437–1457 and `saveAsNewEdit` 1362–1407 pick the next step number in the

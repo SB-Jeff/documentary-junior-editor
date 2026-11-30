@@ -20,8 +20,9 @@ button for persistence — the viewer autosaves; **you write the history.**
   `steps/NNN-<who>-<label>.json` (read-only snapshots, `who` = jeff | claude |
   pipeline). `main` is the Main edit; the viewer's **Save as** forks
   alternatives (`tighter-cut`, …), each with its own steps. **Work on the
-  OPEN edit only** — the viewer's edit chip / `current.json`'s `edit` field
-  says which. Never write `editing-versions/`, `checkpoints/`, or
+  OPEN edit only** — `handoffs/[project-slug]/open-edit.json` (`{edit,
+  edit_name, at}`, written by the viewer whenever Jeff opens or switches
+  edits) says which; the viewer reopens that edit after a reload. Never write `editing-versions/`, `checkpoints/`, or
   `viewer-state.json` (retired in v5.15; the build migrates a legacy layout
   once). `scripts/edits_store.py list --root <ssd-root> --slug <slug>` prints
   every edit with its steps.
