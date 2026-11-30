@@ -1,0 +1,232 @@
+<meta charset="utf-8">
+<title>Card Controls Mockup</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+  /* Layout: a dark explainer strip, then one framed copy of the viewer's
+     Timeline (header and filter rows drawn in, unchanged) that flips between
+     today's cards and the proposed ones. Viewer colours, light only. */
+  :root {
+    --bg:#e7e5e4; --surface:#ffffff; --surface-2:#f5f5f4;
+    --border:#e7e5e4; --border-strong:#d6d3d1;
+    --text:#1c1917; --text-muted:#57534e; --text-subtle:#78716c;
+    --accent:#0369a1; --accent-soft:#e0f2fe;
+    --ok:#15803d; --danger:#b91c1c; --split:#2563eb; --split-soft:#dbeafe;
+    --ink:#1c1917; --ink-text:#fafaf9; --ink-hi:#fde68a;
+    --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
+    --mono:ui-monospace,Menlo,monospace;
+    color-scheme:light;
+  }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { background:var(--bg); color:var(--text); font:14px/1.5 var(--sans); }
+  button { font:inherit; cursor:pointer; }
+  button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+
+  .strip { background:var(--ink); color:var(--ink-text); }
+  .strip-in, .wrap { max-width:1000px; margin:0 auto;
+    padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); }
+  .strip-in { padding-block:16px; display:flex; flex-direction:column; gap:6px; }
+  .tag { align-self:flex-start; background:var(--ink-hi); color:var(--ink); font-weight:700; font-size:11px;
+    text-transform:uppercase; letter-spacing:.06em; padding:2px 8px; border-radius:4px; }
+  .strip h1 { margin:0; font-size:20px; line-height:1.25; text-wrap:balance; }
+  .strip p { margin:0; font-size:13.5px; max-width:70ch; opacity:.88; }
+
+  .wrap { padding-block:18px 40px; display:flex; flex-direction:column; gap:22px; }
+  .controls { display:flex; flex-wrap:wrap; gap:12px 18px; align-items:center; }
+  .seg { display:inline-flex; border:1px solid var(--border-strong); border-radius:9px; overflow:hidden; background:var(--surface); }
+  .seg button { border:0; background:none; padding:7px 16px; font-size:13px; font-weight:600; color:var(--text-muted); }
+  .seg button + button { border-left:1px solid var(--border-strong); }
+  .seg button[aria-pressed="true"] { background:var(--text); color:var(--surface); }
+  .hint { font-size:12.5px; color:var(--text-muted); }
+
+  .frame { background:var(--surface); border:1px solid var(--border-strong); border-radius:12px; overflow:hidden;
+    box-shadow:0 1px 2px rgba(0,0,0,.05), 0 8px 24px rgba(0,0,0,.07); }
+  .v-strip { background:var(--surface-2); border-bottom:1px solid var(--border); padding:5px 18px; display:flex; gap:10px;
+    letter-spacing:.06em; text-transform:uppercase; color:var(--text-subtle); font-weight:600; }
+  .v-strip .synced { margin-left:auto; color:var(--ok); text-transform:none; letter-spacing:0; }
+  .v-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; padding:10px 18px; border-bottom:1px solid var(--border-strong); }
+  .v-name { font-size:18px; font-weight:750; }
+  .v-chip { border:1px solid var(--border-strong); border-radius:999px; padding:3px 11px; font-size:12.5px; font-weight:650; color:var(--text-muted); }
+  .v-tabs { margin-left:auto; display:flex; flex-wrap:wrap; gap:4px 14px; font-size:13px; color:var(--text-muted); font-weight:500; align-items:center; }
+  .v-tabs .on { color:var(--accent); box-shadow:0 2px 0 var(--accent); padding-bottom:3px; }
+  .v-btn { border:1px solid var(--border-strong); border-radius:6px; padding:4px 10px; font-size:12px; color:var(--text); }
+  .v-filters { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; padding:9px 18px; background:var(--surface-2); border-bottom:1px solid var(--border); }
+  .v-pillrow { display:inline-flex; flex-wrap:wrap; gap:5px; align-items:center; }
+  .v-lbl { text-transform:uppercase; letter-spacing:.06em; color:var(--text-subtle); margin-right:3px; }
+  .v-pill { font-size:12px; padding:3px 10px; border-radius:7px; border:1px solid var(--border-strong); background:var(--surface); color:var(--text-muted); }
+  .v-pill.on { background:var(--text); color:var(--surface); border-color:var(--text); }
+  .tally { margin-left:5px; }
+  .v-modes { display:inline-flex; border:1px solid var(--border-strong); border-radius:9px; overflow:hidden; background:var(--surface); font-size:12px; font-weight:600; color:var(--text-muted); }
+  .v-modes span { padding:4px 13px; }
+  .v-modes span + span { border-left:1px solid var(--border-strong); }
+  .v-modes .on { background:var(--accent); color:var(--surface); }
+  .unchanged { font-size:12px; color:var(--text-subtle); }
+
+  .v-main { padding:16px 18px 22px; }
+  .act-h { display:flex; flex-wrap:wrap; align-items:baseline; gap:10px; border-bottom:1px solid var(--border-strong); padding-bottom:6px; }
+  .act-h h2 { margin:0; font-size:18px; font-weight:600; }
+  .act-h span { font-size:13px; color:var(--text-muted); }
+  .card { padding:10px 12px 13px 16px; border-bottom:1px solid var(--border); display:flex; flex-direction:column; gap:5px; }
+  .card.part { border-left:3px solid var(--split); }
+  .c-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+  .arrows { display:inline-flex; gap:3px; }
+  .arrow { border:1px solid var(--border-strong); background:var(--surface-2); border-radius:4px; padding:1px 6px; color:var(--text-muted); }
+  .pair { display:inline-flex; gap:6px; padding-right:12px; margin-right:4px; border-right:1px solid var(--border-strong); }
+  .tool { border:1px solid var(--border-strong); background:var(--surface); color:var(--text-subtle); font-size:12px; padding:3px 9px; border-radius:6px; }
+  .right { margin-left:auto; display:inline-flex; gap:6px; }
+  .who { font-size:11px; font-weight:600; padding:2px 9px; border-radius:999px; background:#fef3c7; color:#7c2d12; }
+  .tc { font-family:var(--mono); color:var(--text-subtle); }
+  .split-tag { font-weight:600; padding:1px 7px; border-radius:8px; background:var(--split-soft); color:var(--split); }
+  .q { margin:0; font-size:15px; line-height:1.6; max-width:70ch; }
+  .why { color:var(--text-muted); max-width:70ch; }
+  .why b { text-transform:uppercase; letter-spacing:.06em; color:var(--text-subtle); margin-right:4px; font-weight:600; }
+  .note-new { align-self:flex-start; font-size:11.5px; font-weight:700; color:var(--accent); background:var(--accent-soft); border-radius:5px; padding:1px 7px; }
+
+  /* ---- TODAY: faint controls, small labels ---- */
+  [data-mode="today"] .tool { opacity:.6; }
+  [data-mode="today"] .arrow.off { opacity:.3; }
+  [data-mode="today"] .arrow { font-size:11px; }
+  [data-mode="today"] .v-strip, [data-mode="today"] .v-lbl, [data-mode="today"] .why b, [data-mode="today"] .tally { font-size:10px; }
+  [data-mode="today"] .tally { opacity:.65; }
+  [data-mode="today"] .tc, [data-mode="today"] .split-tag { font-size:11px; }
+  [data-mode="today"] .why { font-size:12px; }
+  [data-mode="today"] .only-new { display:none !important; }
+
+  /* ---- PROPOSED: full-strength controls, 12px floor ---- */
+  [data-mode="new"] .tool { color:var(--text); border-color:var(--border-strong); }
+  [data-mode="new"] .tool.cut:hover { background:var(--split); color:var(--surface); border-color:var(--split); }
+  [data-mode="new"] .tool.drop { color:var(--danger); }
+  [data-mode="new"] .arrow { font-size:12px; color:var(--text); }
+  [data-mode="new"] .arrow.off { color:var(--border-strong); background:var(--surface); border-style:dashed; }
+  [data-mode="new"] .v-strip, [data-mode="new"] .v-lbl, [data-mode="new"] .why b, [data-mode="new"] .tally,
+  [data-mode="new"] .tc, [data-mode="new"] .split-tag { font-size:12px; }
+  [data-mode="new"] .why { font-size:13px; }
+  [data-mode="new"] .only-old { display:none !important; }
+
+  .cols { display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:18px; }
+  .panel { background:var(--surface); border:1px solid var(--border-strong); border-radius:12px; padding:14px 16px; display:flex; flex-direction:column; gap:10px; min-width:0; }
+  .panel h3 { margin:0; font-size:14px; }
+  .panel li { font-size:13.5px; color:var(--text-muted); max-width:64ch; }
+  .panel ul { margin:0; padding-left:18px; display:flex; flex-direction:column; gap:6px; }
+</style>
+
+<div class="strip"><div class="strip-in">
+  <span class="tag">Mockup · nothing here is built</span>
+  <h1>Card controls you can see, and Split in one click</h1>
+  <p>Findings V18 and V21 from the viewer review. Today the buttons on a closed card are drawn faint until the mouse is over the card, several labels are 10-point, and Split can only be reached by opening a card for trimming and then cancelling the trim. Flip the switch to compare. The header and filter rows are drawn in to show they stay where they are; only text sizes change there.</p>
+</div></div>
+
+<div class="wrap" id="app" data-mode="new">
+  <div class="controls">
+    <div class="seg" role="group" aria-label="Which version to show">
+      <button id="mode-today" aria-pressed="false">How it is today</button>
+      <button id="mode-new" aria-pressed="true">Proposed</button>
+    </div>
+    <span class="hint">Nothing else on this page is clickable.</span>
+  </div>
+
+  <div class="frame">
+    <div class="v-strip"><span>Open Door Shelter · 15 Year Story</span><span class="synced">● Synced</span></div>
+    <div class="v-head">
+      <span class="v-name">open-door</span><span class="v-chip">Main edit ▾</span>
+      <div class="v-tabs">
+        <span>Quote Library</span><span class="on">Timeline</span><span>Cuts</span>
+        <span>14 entries · 2:06</span>
+        <span class="v-btn">History ▾</span><span class="v-btn">Save as ▾</span><span class="v-btn">Export to Final Cut</span>
+      </div>
+    </div>
+    <div class="v-filters">
+      <span class="v-pillrow"><span class="v-lbl">Act</span><span class="v-pill">All</span>
+        <span class="v-pill on">Act 1<span class="tally">3 · 0:19</span></span>
+        <span class="v-pill">Act 2<span class="tally">5 · 0:41</span></span>
+        <span class="v-pill">Act 3<span class="tally">6 · 1:06</span></span></span>
+      <span class="v-pillrow"><span class="v-lbl">Speaker</span><span class="v-pill">All ▾</span></span>
+      <span class="v-modes"><span>Review</span><span class="on">Edit</span></span>
+      <span class="unchanged">Header, filters and Review | Edit keep their places.</span>
+    </div>
+
+    <div class="v-main">
+      <div class="act-h"><h2>Act 1</h2><span>3 entries · ~0:19</span></div>
+
+      <div class="card part">
+        <div class="c-head">
+          <span class="arrows"><span class="arrow off">↑</span><span class="arrow">↓</span></span>
+          <span class="pair"><span class="tool cut">Cut</span><span class="tool drop">Drop</span></span>
+          <span class="who">Maria Lopez</span><span class="tc">~4s</span>
+          <span class="split-tag only-new">Split of #1 · part a</span>
+          <span class="right">
+            <span class="tool only-new">⤳ Rejoin</span>
+            <span class="tool">✎ Trim</span>
+            <span class="tool only-new">✂ Split</span>
+          </span>
+        </div>
+        <p class="q">“When we started in 2009, we had nothing but a church basement”</p>
+      </div>
+
+      <div class="card part">
+        <div class="c-head">
+          <span class="arrows"><span class="arrow">↑</span><span class="arrow">↓</span></span>
+          <span class="pair"><span class="tool cut">Cut</span><span class="tool drop">Drop</span></span>
+          <span class="who">Maria Lopez</span><span class="tc">~4s</span>
+          <span class="split-tag only-new">Split of #1 · part b</span>
+          <span class="right">
+            <span class="tool only-new">⤳ Rejoin</span>
+            <span class="tool">✎ Trim</span>
+            <span class="tool only-new">✂ Split</span>
+          </span>
+        </div>
+        <p class="q">“and a list of forty families who needed help.”</p>
+        <span class="note-new only-old">Today nothing on these two closed cards says they are halves of one quote.</span>
+      </div>
+
+      <div class="card">
+        <div class="c-head">
+          <span class="arrows"><span class="arrow">↑</span><span class="arrow off">↓</span></span>
+          <span class="pair"><span class="tool cut">Cut</span><span class="tool drop">Drop</span></span>
+          <span class="who">Maria Lopez</span><span class="tc">~11s</span>
+          <span class="right">
+            <span class="tool">✎ Trim</span>
+            <span class="tool only-new">✂ Split</span>
+          </span>
+        </div>
+        <p class="q">“My grandmother used to feed anyone who knocked on her door. I guess this is just a bigger door.”</p>
+        <div class="why"><b>Why here:</b>Gives the founding a person before the numbers start.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="cols">
+    <div class="panel">
+      <h3>What changes</h3>
+      <ul>
+        <li>Cut, Drop, Trim and the arrows are drawn at full strength all the time. Today they are at 60% until you hover.</li>
+        <li>An arrow that cannot move (first or last in the act) looks clearly off, with a dashed outline.</li>
+        <li>A closed card gets a Split button beside Trim. It opens the card straight into split mode.</li>
+        <li>Split halves say so when closed (“Split of #1 · part a”), keep their blue edge, and carry Rejoin.</li>
+        <li>No text smaller than 12-point: the act tallies, WHY HERE, ACT and SPEAKER labels, timecodes and the project line at the top.</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>What does not change</h3>
+      <ul>
+        <li>Where anything sits. Cut and Drop stay on the left, apart from Trim, as you asked in September.</li>
+        <li>Quote text size, the colours, Review mode.</li>
+        <li>What happens when a card is open.</li>
+        <li>Size: small, about half a session.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var app = document.getElementById('app');
+  function setMode(m) {
+    app.dataset.mode = m;
+    document.getElementById('mode-today').setAttribute('aria-pressed', String(m === 'today'));
+    document.getElementById('mode-new').setAttribute('aria-pressed', String(m === 'new'));
+  }
+  document.getElementById('mode-today').addEventListener('click', function () { setMode('today'); });
+  document.getElementById('mode-new').addEventListener('click', function () { setMode('new'); });
+})();
+</script>

@@ -4207,7 +4207,7 @@ export default function QuotesView() {
       </div>
     );
     const chg = pendingById.get(entry.entry_id) || null;
-    const dragCls = `${dragId === entry.entry_id ? " dragging" : ""}${dragOverId === entry.entry_id && dragId !== entry.entry_id ? " drag-over" : ""}${chg ? " chg-card" : ""}${chg && chg.rule && chg.rule === litRule ? " chg-lit" : ""}`;
+    const dragCls = `${dragId === entry.entry_id ? " dragging" : ""}${dragOverId === entry.entry_id && dragId !== entry.entry_id ? " drag-over" : ""}${chg ? " chg-card" : ""}${entry._subLabel ? " rc-part" : ""}${chg && chg.rule && chg.rule === litRule ? " chg-lit" : ""}`;
     // All three quick actions sit compact in the upper-right (Cut · Drop · Trim)
     // so the card stays short — no separate action row. Cut keeps the entry
     // recoverable in Cuts; Drop removes the timeline entry (source stays in the
@@ -4228,16 +4228,31 @@ export default function QuotesView() {
           title="Drop back to the Library — the source quote stays">Drop</button>
       </span>
     );
+    // Right-hand tools on the closed card. Split is reachable in one click (it
+    // used to need "open for trim, then cancel"); split halves carry Rejoin.
+    const openFor = (mode) => {
+      setRevealedIds((prev) => new Set(prev).add(entry.entry_id));
+      if (mode === "split") {
+        setSplittingEntryId(entry.entry_id); setSplitMarkers([]);
+        setEditingEntryId(null); setEditCuts([]);
+      } else {
+        setEditingEntryId(entry.entry_id);
+        setEditCuts((entry._editCuts || []).map((r) => [...r]));
+        setSplittingEntryId(null);
+      }
+    };
     const tools = (
       <span className="rc-tools rc-tools-edit">
-        <button className="rc-tool edit"
-          onClick={() => {
-            toggleReveal(entry.entry_id);
-            setEditingEntryId(entry.entry_id);
-            setEditCuts((entry._editCuts || []).map((r) => [...r]));
-            setSplittingEntryId(null);
-          }}
+        {isSpoken && entry._subLabel && hasRejoinSibling(entry) && (
+          <button className="rc-tool" onClick={() => rejoinSiblings(entry)}
+            title={`Merge the split parts back into one #${entry.source_quote_id}`}>⤳ Rejoin</button>
+        )}
+        <button className="rc-tool edit" onClick={() => openFor("trim")}
           title={isSpoken ? "Open the trim editor" : "Edit this card's text and length"}>{isSpoken ? "✎ Trim" : "✎ Edit"}</button>
+        {isSpoken && (
+          <button className="rc-tool" onClick={() => openFor("split")}
+            title="Split this quote into parts you can place separately">✂ Split</button>
+        )}
       </span>
     );
     if (!isSpoken) {
@@ -4279,6 +4294,9 @@ export default function QuotesView() {
           {moveBtns}
           {toolsLeft}
           <span className="speaker-tag" style={{ background: speakerC.bg, color: speakerC.fg }}>{speakerLabel}</span>
+          {entry._subLabel && (
+            <span className="split-tag" title="One part of a quote that was split">Split of #{entry.source_quote_id} · part {entry._subLabel}</span>
+          )}
           {chg && renderChangeMark(chg)}
           <span className="tc">~{fmtSec(entrySeconds(entry))}</span>
           <InteriorCutNotice affected={interiorCutSegments(entry)} compact />
@@ -4810,9 +4828,9 @@ export default function QuotesView() {
   // CSS custom properties (--must, --probable, --border, etc.) for theme parity.
   const m2Styles = `
     .mode-toggle .cuts-count { display:inline-block; margin-left:6px; min-width:16px; padding:0 5px;
-      border-radius:9px; font-size:11px; font-weight:600; line-height:16px; text-align:center;
+      border-radius:9px; font-size:12px; font-weight:600; line-height:16px; text-align:center;
       background: var(--probable-soft); color: var(--probable); }
-    .status-badge { font-size:11px; font-weight:600; padding:1px 8px; border-radius:10px;
+    .status-badge { font-size:12px; font-weight:600; padding:1px 8px; border-radius:10px;
       text-transform:none; letter-spacing:.01em; }
     .status-badge.timeline { background: var(--must-soft); color: var(--must); }
     .status-badge.cuts { background: var(--probable-soft); color: var(--probable); }
@@ -4829,7 +4847,7 @@ export default function QuotesView() {
     /* Quiet autosave status, grouped beside Save/Open (no filled pill when all
        is well — color carries the state; it only draws attention on trouble). */
     .persist-ind { display:inline-flex; align-items:center; gap:5px; margin-left:2px;
-      padding:5px 4px; font-size:11px; font-weight:500;
+      padding:5px 4px; font-size:12px; font-weight:500;
       letter-spacing:.01em; white-space:nowrap; cursor:default; }
     .persist-glyph { font-size:9px; line-height:1; }
     .persist-ind.saved   { color:#15803d; }
@@ -4866,13 +4884,13 @@ export default function QuotesView() {
     .tb-panel-btn-secondary { background: transparent; color: var(--probable);
       border:1px solid var(--probable); }
     .tb-panel-divider { display:flex; align-items:center; gap:8px; margin:12px 0;
-      color: var(--text-subtle); font-size:11px; text-transform:uppercase; letter-spacing:.06em; }
+      color: var(--text-subtle); font-size:12px; text-transform:uppercase; letter-spacing:.06em; }
     .tb-panel-divider::before, .tb-panel-divider::after { content:""; flex:1; height:1px; background: var(--border); }
     .tb-saveas { display:flex; flex-direction:column; gap:8px; }
     .tb-input { width:100%; box-sizing:border-box; padding:6px 9px; font:inherit; font-size:12px;
       border:1px solid var(--border-strong); border-radius:6px; color: var(--text); background: var(--surface); }
     .tb-input:focus { outline:none; border-color: var(--text-muted); }
-    .tb-status { margin-top:10px; font-size:11px; line-height:1.4; }
+    .tb-status { margin-top:10px; font-size:12px; line-height:1.4; }
     .tb-status.ok { color: var(--must); }
     .tb-status.warn { color:#b45309; }
     .tb-status.err { color:#b91c1c; }
@@ -4883,9 +4901,9 @@ export default function QuotesView() {
     .tb-cutlist li:last-child { border-bottom:none; }
     .tb-cutlist li.current { }
     .tb-cutname { font-size:12px; color: var(--text); display:flex; align-items:center; gap:7px; }
-    .tb-current-tag { font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:.04em;
+    .tb-current-tag { font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.04em;
       color: var(--must); background: var(--must-soft); border-radius:8px; padding:1px 6px; }
-    .tb-open-btn { font-size:11px; padding:3px 11px; }
+    .tb-open-btn { font-size:12px; padding:3px 11px; }
 
     /* === M3 sub-header (active act · Creative context) === */
     /* Creative-context control — a compact "?" affordance tucked inside the Act
@@ -4907,12 +4925,12 @@ export default function QuotesView() {
     .cc-panel.cc-panel-right { left:auto; right:0; }
     .cc-block { margin-bottom:12px; }
     .cc-block:last-of-type { margin-bottom:0; }
-    .cc-block-label { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em;
+    .cc-block-label { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.06em;
       color: var(--text-subtle); margin-bottom:3px; }
     .cc-roadmap { margin:0; font-size:13px; line-height:1.55; color: var(--text); white-space: pre-line; }
     .cc-empty { margin:0; font-size:13px; color: var(--text-muted); font-style:italic; }
     .cc-source { margin-top:14px; padding-top:10px; border-top:1px solid var(--border);
-      font-size:11px; color: var(--text-subtle); }
+      font-size:12px; color: var(--text-subtle); }
 
     /* === M3 T2 §A — Review | Edit segmented toggle === */
     .tl-mode-toggle { display:inline-flex; border:1px solid var(--border-strong); border-radius:7px;
@@ -4929,7 +4947,7 @@ export default function QuotesView() {
     .review-act-header { border-bottom:1px solid var(--border); padding-bottom:6px; margin-bottom:18px; }
     .review-act-title { font-size:15px; font-weight:700; letter-spacing:.02em; color: var(--text); }
     .review-card { margin:0 0 22px; }
-    .review-speaker { font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.07em;
+    .review-speaker { font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.07em;
       color: var(--text-subtle); margin-bottom:5px; }
     .review-quote { margin:0; font-family: Georgia, "Times New Roman", serif; font-size:19px;
       line-height:1.6; color: var(--text); }
@@ -4941,7 +4959,7 @@ export default function QuotesView() {
       background:rgba(217,119,6,.07); border-radius:0 8px 8px 0; }
     .seam-flag-head { display:flex; align-items:center; gap:6px; margin-bottom:3px; }
     .seam-flag-glyph { color:#b45309; font-size:12px; }
-    .seam-flag-kind { font-size:10px; font-weight:700; text-transform:uppercase;
+    .seam-flag-kind { font-size:12px; font-weight:700; text-transform:uppercase;
       letter-spacing:.07em; color:#b45309; }
     .seam-flag-msg { font-size:13px; line-height:1.5; color: var(--text); }
     .seam-flag-fix { font-size:12px; line-height:1.5; color: var(--text-muted); margin-top:4px; }
@@ -4952,14 +4970,14 @@ export default function QuotesView() {
       background:rgba(217,119,6,.07); border-radius:0 8px 8px 0; }
     .interior-cut-head { display:flex; align-items:center; gap:6px; margin-bottom:2px; }
     .interior-cut-glyph { color:#b45309; font-size:12px; }
-    .interior-cut-kind { font-size:10px; font-weight:700; text-transform:uppercase;
+    .interior-cut-kind { font-size:12px; font-weight:700; text-transform:uppercase;
       letter-spacing:.07em; color:#b45309; }
     .interior-cut-msg { font-size:12px; line-height:1.5; color: var(--text); }
-    .interior-cut-badge { font-size:10px; font-weight:600; padding:1px 7px; border-radius:8px;
+    .interior-cut-badge { font-size:12px; font-weight:600; padding:1px 7px; border-radius:8px;
       background:rgba(217,119,6,.12); color:#b45309; letter-spacing:.02em; white-space:nowrap; }
 
     /* === M3 T2 §C/§D — Point at this + Rejoin + Split tag === */
-    .split-tag { font-size:10px; font-weight:600; padding:1px 7px; border-radius:8px;
+    .split-tag { font-size:12px; font-weight:600; padding:1px 7px; border-radius:8px;
       background: var(--probable-soft); color: var(--probable); letter-spacing:.02em; }
     .btn-point { background: transparent; color: var(--text-muted); border:1px solid var(--border-strong); }
     .btn-point:hover { color: var(--text); border-color: var(--text-muted); }
@@ -4985,12 +5003,12 @@ export default function QuotesView() {
     .sp-stale-text { line-height:1.4; }
     /* Point-at-this staged chips */
     .sp-points { display:flex; flex-direction:column; gap:5px; margin-bottom:8px; }
-    .sp-point-chip { display:inline-flex; align-items:center; gap:6px; font-size:11px;
+    .sp-point-chip { display:inline-flex; align-items:center; gap:6px; font-size:12px;
       background: var(--surface-2); border:1px solid var(--border); border-radius:999px;
       padding:3px 6px 3px 10px; color: var(--text-muted); }
     .sp-point-glyph { color: var(--probable); }
     .sp-point-x { margin-left:auto; border:none; background:transparent; cursor:pointer;
-      color: var(--text-subtle); font-size:11px; padding:0 4px; line-height:1; }
+      color: var(--text-subtle); font-size:12px; padding:0 4px; line-height:1; }
     .sp-point-x:hover { color: var(--text); }
 
     .sp-thread-empty { font-size:12px; color: var(--text-subtle); font-style:italic; padding:4px 2px 10px; }
@@ -5019,10 +5037,10 @@ export default function QuotesView() {
       font:inherit; font-size:10px; padding:0 2px; margin-left:6px; flex-shrink:0; }
     .strip-pencil:hover { color: var(--accent); }
     .strip-form { display:inline-flex; align-items:center; gap:6px; }
-    .strip-input { font:inherit; font-size:11px; border:1px solid var(--border-strong); border-radius:6px;
+    .strip-input { font:inherit; font-size:12px; border:1px solid var(--border-strong); border-radius:6px;
       padding:2px 7px; color: var(--text); background: var(--surface); width:190px; }
     .strip-sep { color: var(--text-subtle); }
-    .strip-btn { font:inherit; font-size:10px; font-weight:700; border:1px solid var(--border-strong);
+    .strip-btn { font:inherit; font-size:12px; font-weight:700; border:1px solid var(--border-strong);
       border-radius:6px; background: var(--surface); padding:2px 8px; cursor:pointer; color: var(--text); }
     .strip-btn.quiet { border-color:transparent; color: var(--text-subtle); }
     .hdr-row1 { background: var(--surface); border-bottom:none; }
@@ -5046,7 +5064,7 @@ export default function QuotesView() {
     .tb-btn:disabled { opacity:.45; cursor:default; }
     .tb-cutname { flex-direction:column; align-items:flex-start; gap:1px; }
     .tb-cutname-main { display:inline-flex; align-items:center; gap:7px; font-weight:600; }
-    .tb-cutsub { font-size:11px; color: var(--text-subtle); }
+    .tb-cutsub { font-size:12px; color: var(--text-subtle); }
     /* History panel (v5.15): the open edit's steps, newest first */
     .tb-panel-history { min-width:440px; }
     .tb-steps { list-style:none; margin:0; padding:0; max-height:380px; overflow:auto; }
@@ -5054,16 +5072,16 @@ export default function QuotesView() {
     .tb-step:hover { background: var(--surface-2); }
     .tb-step.now { background: var(--must-soft); }
     .tb-step.current:not(.now) { background: var(--accent-soft, #e0f2fe); }
-    .tb-who { width:22px; height:22px; border-radius:50%; font-size:10px; font-weight:800; display:inline-flex;
+    .tb-who { width:22px; height:22px; border-radius:50%; font-size:12px; font-weight:800; display:inline-flex;
       align-items:center; justify-content:center; color:#fff; background:#78716c; }
     .tb-who.c { background:#7c3aed; }
     .tb-who.j { background:#0369a1; }
     .tb-who.n { background: var(--must); }
     .tb-step-main { display:flex; flex-direction:column; gap:1px; min-width:0; }
     .tb-step-label { font-size:12.5px; font-weight:600; color: var(--text); display:inline-flex; align-items:center; gap:6px; }
-    .tb-step-meta { font-size:11px; color: var(--text-subtle); }
+    .tb-step-meta { font-size:12px; color: var(--text-subtle); }
     .tb-step-actions { display:flex; gap:6px; align-items:center; }
-    .tb-step-rename { border:none; background:none; cursor:pointer; font-size:11px; color: var(--text-subtle); padding:0 2px; opacity:0; }
+    .tb-step-rename { border:none; background:none; cursor:pointer; font-size:12px; color: var(--text-subtle); padding:0 2px; opacity:0; }
     .tb-step:hover .tb-step-rename { opacity:1; }
     .tb-step-rename:hover { color: var(--accent); }
     /* Read-only history view */
@@ -5071,14 +5089,14 @@ export default function QuotesView() {
     .view-banner { background:#fef3c7; }
     .agent-banner { background: var(--probable-soft, #dbeafe); }
     .restore-banner button.primary { background: var(--accent); color:#fff; border-color: var(--accent); }
-    .tb-footnote { font-size:11px; color: var(--text-subtle); padding-top:8px; line-height:1.4; }
+    .tb-footnote { font-size:12px; color: var(--text-subtle); padding-top:8px; line-height:1.4; }
     .hdr-right { align-items:center; }
     /* Filters float on the page background, outside the shadowed header */
     .hdr-filters { max-width:1100px; margin:0 auto; padding:14px 20px 0;
       display:flex; flex-direction:column; gap:8px; }
     .hdr-filters .filter-group { background: var(--surface); border-radius:10px; }
     .hdr-filters .chip { border-radius:7px; }
-    .chip-tally { display:inline-block; margin-left:6px; font-size:10px; opacity:.65; font-variant-numeric: tabular-nums; }
+    .chip-tally { display:inline-block; margin-left:6px; font-size:12px; opacity:.65; font-variant-numeric: tabular-nums; }
     .rc-tools-destructive { margin-right:14px; padding-right:14px; border-right:1px solid rgba(0,0,0,.12); }
     .rc-tools-edit { margin-left:auto; }
     .tl-scissors:disabled { opacity:.35; cursor:not-allowed; }
@@ -5093,7 +5111,7 @@ export default function QuotesView() {
     .mode-tray .tl-mode-toggle button.active { background: var(--accent); }
     .tray-ext { display:inline-flex; align-items:center; gap:4px; padding:3px 10px 3px 12px;
       background: var(--accent-soft); border-left:1px solid var(--border-strong); }
-    .tray-lbl { font-size:10px; font-weight:700; letter-spacing:.06em; text-transform:uppercase;
+    .tray-lbl { font-size:12px; font-weight:700; letter-spacing:.06em; text-transform:uppercase;
       color: var(--accent); margin-right:6px; }
     .tray-btn { font-family:inherit; font-size:12.5px; font-weight:600; color: var(--accent);
       padding:3px 9px; border:none; background:none; border-radius:7px; cursor:pointer; }
@@ -5115,12 +5133,12 @@ export default function QuotesView() {
       border-left:1px solid var(--border-strong); background:#fff; padding:14px 16px 24px; }
     .cc-side-head { display:flex; align-items:center; justify-content:space-between;
       margin-bottom:8px; gap:8px; }
-    .cc-side-title { font-size:11px; font-weight:700; letter-spacing:.05em;
+    .cc-side-title { font-size:12px; font-weight:700; letter-spacing:.05em;
       text-transform:uppercase; color: var(--accent); }
     .cc-side-close { border:none; background:none; cursor:pointer; font-size:14px;
       opacity:.55; padding:2px 6px; }
     .cc-side-close:hover { opacity:1; }
-    .cc-pin-btn { display:block; margin:0 0 10px; font-family:inherit; font-size:11.5px;
+    .cc-pin-btn { display:block; margin:0 0 10px; font-family:inherit; font-size:12px;
       font-weight:600; padding:3px 9px; border:1px solid var(--border-strong);
       background:none; border-radius:7px; cursor:pointer; color: var(--accent); }
     .cc-pin-btn:hover { background: var(--accent-soft); }
@@ -5136,7 +5154,7 @@ export default function QuotesView() {
     .gd-tabs button[role="tab"][aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); background:#fff; }
     .gd-close { border:none; background:none; cursor:pointer; font-size:13px; opacity:.55; padding:0 10px; }
     .gd-close:hover { opacity:1; }
-    .gd-badge { min-width:17px; padding:0 5px; border-radius:9px; font-size:11px; font-weight:700; line-height:17px;
+    .gd-badge { min-width:17px; padding:0 5px; border-radius:9px; font-size:12px; font-weight:700; line-height:17px;
       background: var(--border-strong); color: var(--text); }
     .gd-badge.new { background:#6d28d9; color:#fff; }
     .gd-body { padding:14px 16px 4px; display:flex; flex-direction:column; gap:11px; }
@@ -5147,8 +5165,8 @@ export default function QuotesView() {
     .gd-lesson.is-new { border-color:#c4b5fd; background:#ede9fe; }
     .gd-lesson.wrong { border-color:#b45309; background:#fef3c7; }
     .gd-row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
-    .gd-new { font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:#6d28d9; }
-    .gd-scope { font-size:11px; font-weight:700; border-radius:999px; padding:1px 8px; border:1px solid var(--border-strong);
+    .gd-new { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:#6d28d9; }
+    .gd-scope { font-size:12px; font-weight:700; border-radius:999px; padding:1px 8px; border:1px solid var(--border-strong);
       color: var(--text-muted); background:#fff; }
     .gd-scope.film { border-color: var(--accent); color: var(--accent); }
     .gd-scope.all { border-color:#15803d; color:#15803d; }
@@ -5165,12 +5183,12 @@ export default function QuotesView() {
     .gd-rule:hover { border-color:#c4b5fd; }
     .gd-rule[aria-pressed="true"] { border-color:#6d28d9; background:#ede9fe; }
     .gd-rule.unsure { border-style:dashed; }
-    .gd-n { font-size:11px; font-weight:800; color:#fff; background:#6d28d9; border-radius:5px; text-align:center; align-self:start; margin-top:2px; }
+    .gd-n { font-size:12px; font-weight:800; color:#fff; background:#6d28d9; border-radius:5px; text-align:center; align-self:start; margin-top:2px; }
     .gd-rule.unsure .gd-n { background:#b45309; }
     .gd-t { font-size:13px; line-height:1.45; font-weight:600; }
     .gd-u { grid-column:2; font-size:12px; line-height:1.45; color: var(--text-muted); }
     .gd-dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:#6d28d9; margin-left:3px; vertical-align:top; }
-    .chg-rule { font-size:11px; font-weight:700; color:#fff; background:#6d28d9; border-radius:5px; padding:1px 6px; }
+    .chg-rule { font-size:12px; font-weight:700; color:#fff; background:#6d28d9; border-radius:5px; padding:1px 6px; }
     .chg-lit { outline:2px solid #6d28d9; outline-offset:-2px; }
 
     /* === Proposal review (V1) — what a step changed === */
@@ -5205,23 +5223,23 @@ export default function QuotesView() {
     .chg-switch input:checked + .chg-track::after { transform:translateX(14px); }
     .chg-switch input:focus-visible + .chg-track { outline:2px solid var(--accent); outline-offset:2px; }
     .read-card.chg-card { border-left-color:#6d28d9; background:linear-gradient(90deg, #ede9fe, #fff 38%); }
-    .chg-mark { font-size:11.5px; font-weight:700; color:#6d28d9; background:#fff; border:1px solid #c4b5fd;
+    .chg-mark { font-size:12px; font-weight:700; color:#6d28d9; background:#fff; border:1px solid #c4b5fd;
       border-radius:5px; padding:1px 7px; }
     .chg-del { color:#b91c1c; text-decoration:line-through; background:#fee2e2; border-radius:3px; padding:0 2px; }
     .chg-foot { display:flex; flex-direction:column; gap:5px; margin-top:6px; }
     .chg-reason { font-size:12.5px; line-height:1.5; color: var(--text-muted); max-width:70ch; }
-    .chg-reason b { font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:#6d28d9; margin-right:5px; }
+    .chg-reason b { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:#6d28d9; margin-right:5px; }
     .chg-verdict { display:flex; gap:8px; flex-wrap:wrap; }
     .chg-ghost { border-left:3px dashed #c4b5fd; border-bottom:1px solid var(--border); padding:8px 14px 10px 26px;
       background: var(--surface-2); }
     .chg-ghost-q { margin:2px 0 0; font-size:13.5px; line-height:1.55; color: var(--text-muted);
       text-decoration:line-through; text-decoration-color: var(--text-subtle); max-width:80ch; }
     .seam-count { display:inline-block; margin-left:6px; min-width:17px; padding:0 5px; border-radius:9px;
-      font-size:11px; font-weight:700; line-height:17px; text-align:center; background:#d97706; color:#fff; }
-    .seam-chip { font-family:inherit; font-size:11px; font-weight:700; color:#b45309; background:rgba(217,119,6,.12);
+      font-size:12px; font-weight:700; line-height:17px; text-align:center; background:#d97706; color:#fff; }
+    .seam-chip { font-family:inherit; font-size:12px; font-weight:700; color:#b45309; background:rgba(217,119,6,.12);
       border:1px solid rgba(217,119,6,.45); border-radius:5px; padding:1px 7px; cursor:pointer; white-space:nowrap; }
     .seam-chip:hover { background:rgba(217,119,6,.22); }
-    .seam-flag-x { margin-left:auto; font-family:inherit; font-size:11px; font-weight:600; color: var(--text-muted);
+    .seam-flag-x { margin-left:auto; font-family:inherit; font-size:12px; font-weight:600; color: var(--text-muted);
       background:none; border:none; text-decoration:underline; cursor:pointer; padding:0 2px; }
     .seam-flag-x:hover { color: var(--text); }
     .reason-missing { font-style:italic; color: var(--text-subtle); }
@@ -5245,6 +5263,17 @@ export default function QuotesView() {
     @keyframes chgFlash { 0% { box-shadow:0 0 0 3px #6d28d9; } 100% { box-shadow:0 0 0 3px rgba(109,40,217,0); } }
     .tb-step-note { font-size:12px; color: var(--text-muted); line-height:1.4; }
     @media (prefers-reduced-motion: reduce) { .chg-track, .chg-track::after { transition:none; } .chg-flash { animation:none; } }
+
+    /* === Card controls you can see (V18 + V21) === */
+    .rc-tool { opacity:1; color: var(--text); border-color: var(--border-strong); }
+    .rc-tool.drop { color:#b91c1c; }
+    .tl-move-btn { color: var(--text); }
+    .tl-move-btn:disabled { opacity:1; color: var(--border-strong); background:#fff; border-style:dashed; cursor:default; }
+    .chip-tally { opacity:.85; }
+    .read-card.rc-part:not(.chg-card) { border-left-color: var(--probable); }
+    /* Cut · Drop sit right after the arrows on every card (they used to float
+       mid-row, at a different place on each card). */
+    .rc-tools.rc-tools-destructive { margin-left:0; }
   `;
 
   return (
