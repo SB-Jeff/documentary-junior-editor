@@ -204,6 +204,15 @@ still open; C1–C11 were noticed while fixing and are not fixed). No new editor
   Step 5), README, the Edit files, the roadmap header, the Orchestrator, and
   `lint_skill_drift.py` (now flags "ten agents"). Viewer code comments and
   `viewer-development-prompt.md` still mention the Coach.
+- **B8 decided — multicam copies on import are expected.** Jeff imports timelines directly
+  (File → Import → XML), does not use the XML-Wash routine, and switches camera angles, so
+  the build keeps multicam clips. The files had three incompatible accounts; they now give
+  one: every direct import adds a copy of each multicam (ECI tests, August 2026), the build
+  cannot prevent it, and what the pipeline controls is that copies arrive corrected (source
+  exports current) and land in the right event (Event Name / UID). The Wash routine is
+  described once, as optional. Removed: SKILL-fcpxml's claim that UID-stable references
+  prevent duplicates, "the editor never imports pipeline XMLs directly", and the
+  "superseded" and "historical detail" blocks in the Params file.
 - Deliberately untouched, pending B-decisions: lesson-to-rule
   thresholds, version-footer bumps and the linter rule, the Coach's role, the multicam import
   text, the Cowork premise of the Transcription file, and the guide's session model.

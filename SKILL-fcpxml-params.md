@@ -58,78 +58,46 @@ Before starting, confirm the following exist in the project folder:
 
 If the source FCPXMLs are missing, stop and report. You cannot proceed without them.
 
-### Source exports must match the CURRENT library — the duplicate-multicam trap
+### Multicam clips on import — what to expect, and what you control
 
-FCP matches imported media to library objects by **UID**. The multicam `<media>`
-definitions that the FCPXML build embeds come verbatim from these source
-exports — so if the library's multicams have changed since the exports were
-made (the editor duplicated them, reorganized, or modified audio
-configuration), the embedded UIDs no longer exist in the library and **every
-import creates a fresh duplicate multicam**, losing the editor's corrections
-each round. (ECI arc series 2026-08-03: June 8 exports vs. an August library —
-the library walked from "Drew" to "Drew 2" across imports, and Jeff had to
-redo audio corrections per video.)
+Jeff imports each generated timeline straight into his library (File → Import →
+XML) and switches camera angles on the clips, so the build keeps multicam clips.
 
-**Standing rule:** whenever the editor modifies a multicam in FCP, the
-per-interview source XMLs are re-exported from the current library BEFORE the
-next build, and this agent re-runs against them. **Symptom to ask about at
-session start:** if the editor reports duplicate multicams appearing on
-import ("Drew 1", "Drew 2"...), the source exports are stale — refresh them
-first; a rebuild against fresh exports relinks to the corrected multicams
-automatically.
+**Every direct import adds a new copy of each multicam to the library.** Final Cut
+does this whatever the file says: in four controlled imports (ECI, August 2026)
+matching uid, modDate and target event did not make it reuse an existing multicam.
+It recognizes only the underlying source media as already present. So duplicates
+after an import are expected. They are not a build defect and nothing in this
+handoff prevents them.
 
-**THE FINAL WORKFLOW (proven ECI 2026-08-04): the XML-Wash import ritual.**
-Direct XML import always duplicates multicams, but FCP's INTER-LIBRARY copy
-path deduplicates by uid. So the editor never imports pipeline XMLs directly
-into the master library. Ritual: (1) keep a disposable "XML Wash" library;
-(2) File → Import → XML into the Wash library (duplicates quarantine there);
-(3) drag the imported PROJECT into the master library's edit event, choosing
-**"Project without media"** in the copy dialog — FCP relinks the timeline's
-clips to the master library's existing multicams by uid; (4) empty the Wash
-library whenever. Result: zero duplicates in the master library, every
-deliverable references the same master multicams, and any later treatment
-(audio, color, crop) applied once to a master propagates to all timelines.
-Retroactive fallbacks if ever needed: an adjustment layer per timeline for
-global passes; fix-one-clip + select-all + Paste Attributes for clip-level
-passes. Keep embedding corrected multicam definitions in the sources
-(belt-and-braces: even an accidentally direct-imported dupe arrives
-treated).
+What this agent does control is whether those copies arrive correct, and where
+they land:
 
-**The superseded direct-import model (kept for context)**  (ECI 2026-08-04, after four controlled import tests):
-Final Cut ALWAYS re-creates multicams as new browser items on XML import —
-matching uid, modDate, and target event do not make it reuse an existing
-multicam (it only deduplicates primary source assets). Duplicates per import
-are therefore inherent and accepted. The mitigation that eliminates the real
-cost (re-doing the editor's audio work): keep master multicams in one event,
-apply ALL audio corrections there, re-export the four multicam XMLs after any
-correction, and SPLICE the corrected `<media>` definitions into the canonical
-captioned sources (preserving uids and remapping internal resource refs) so
-every imported duplicate arrives with corrections already applied. Route the
-import to the editor's edit event via the XML's event wrapper. Housekeeping:
-delete a video's duplicate set only when its timeline is retired.**
+- **Source exports must match the current library.** The multicam definitions the
+  build embeds come verbatim from the source exports. If the editor has changed a
+  multicam since the exports were made (duplicated it, reorganized it, corrected
+  its audio), every imported copy arrives without that work, and it has to be
+  redone per timeline. Standing rule: whenever the editor modifies a multicam in
+  Final Cut, the per-interview source XMLs are re-exported from the current
+  library before the next build, and this agent re-runs against them.
+  **Ask at session start** whether any multicam has been changed since the
+  exports were made. If the editor reports imported copies missing audio
+  corrections, the exports are stale — refresh them first.
+- **Event Name and Event UID decide where the import lands.** `build_fcpxml.py`
+  writes the `<event>` wrapper from this handoff — `name` from `## Event Name`,
+  `uid` from `## Event UID` (a blank section falls back to the reference
+  FCPXML's event) — and Final Cut routes the import to that event, overriding
+  whatever event is selected. Record the event the editor wants timelines to
+  arrive in, from the current library, never a stale UID carried over from an
+  old export. Nobody patches the output afterwards.
 
-Historical detail (kept for context — these were necessary discoveries even
-though relinking proved impossible): FCP routes the import to the event named
-in the XML's own `<event name uid>` wrapper, overriding the editor's
-selection — The built
-FCPXML inherits an `<event name uid>` wrapper from the source exports; FCP
-routes the import to that event (uid first, then name), silently overriding
-whatever event is selected. If that inherited event is not where the original
-multicams live, EVERY import duplicates, no matter how perfect the media
-uids are. The complete fix, all three parts (each confirmed necessary on
-ECI, 2026-08-03/04):
-1. Source-export media uid/modDate must exactly match the current library
-   (refresh exports after any multicam change).
-2. The built XML's `<event>` must NAME the event containing the original
-   multicams (e.g. "2 | Interview Multicams"). `build_fcpxml.py` writes the
-   `<event>` wrapper from this handoff — `name` from `## Event Name`, `uid`
-   from `## Event UID` (a blank section falls back to the reference
-   FCPXML's event) — and nobody patches the output afterwards. So both
-   values you record must be those of that event in the current library,
-   never a stale UID carried over from an old export.
-3. Editors then import normally; the XML routes itself to the right event
-   and clips relink to the corrected originals. Moving the imported project
-   to a working event afterward is safe (no media duplication).
+**Optional — importing with no duplicates.** If the copies become a problem,
+there is a routine that avoids them, because Final Cut's copy between libraries
+does match multicams by uid: keep a disposable "XML Wash" library; File → Import
+→ XML into it; drag the imported *project* into the master library's edit
+event, choosing "Project without media"; empty the Wash library whenever. Jeff
+does not use this as his normal import. Mention it only if he raises the
+duplicates.
 
 ---
 

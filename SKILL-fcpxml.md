@@ -423,41 +423,32 @@ those labels (punctuation/dash-tolerant matching) and inserts a card each
 time the act changes from one entry to the next. Your job is to read
 `act_dividers.ok` in the `--verify` report (Phase 3).
 
-### 2.1.6 — Multi-output multicam re-import duplication (CRITICAL)
+### 2.1.6 — Multicam copies on import (expected)
 
-Importing multiple FCPXML files into the same FCP library creates duplicate
-multicams when each output FCPXML re-declares the full `<media>` multicam
-block. The duplicates clutter the library, break angle selection in clips
-referencing the older copy, and cause general FCP confusion.
+Jeff imports with File → Import → XML straight into his library and switches
+camera angles on the clips, so the build emits multicam clips and embeds each
+multicam's definition. **Every direct import adds a new copy of each multicam to
+the library.** Final Cut does this regardless of matching uids, dates or target
+event (tested on ECI, August 2026); the build cannot prevent it, and a duplicate
+after an import is not a build failure. Do not claim the output avoids
+duplicates, and do not try to "fix" them by editing the output.
 
-**Rule:** when a multicam already exists in the destination library, the
-generated FCPXML should reference it by UID without re-declaring the
-`<media>` block.
+What the build does do, from `fcpxml-params-v[X].md`:
 
-Concretely, in the output FCPXML:
-- The `<library>` and `<event>` elements should match the destination FCP
-  library.
-- The multicam resource referenced in the spine (`<mc-clip ref="r2">`)
-  should be a `<media>` element with a matching `uid` attribute to the
-  existing library multicam. If the UID is preserved across exports
-  (Final Cut Pro keeps UIDs stable on the source multicams), FCP will
-  recognize the reference as the existing multicam, not a new one.
+- writes the Library Location, Event Name and Event UID into the output, so the
+  import lands in the event the editor chose (a blank Event Name / UID falls
+  back to the reference FCPXML's event — report that, because the timeline may
+  land somewhere unexpected);
+- preserves the source multicams' definitions through the resource merge, so
+  each imported copy carries whatever corrections were in the source exports;
+- gives generated `<project>` elements no `uid` / `modDate` (Final Cut assigns
+  a fresh one on import), which prevents a project-UID collision.
 
-If you cannot guarantee UID stability across multiple emissions, emit
-each output into a **separate event** (`<event name="2 | rough cuts v2"`)
-in the same library, so the multicam duplicates are at least scoped to
-that event. But the canonical fix is UID-stable references.
-
-This is handled by `build_fcpxml.py`: the Library Location, Event Name,
-and Event UID from `fcpxml-params-v[X].md` are passed through to
-`generate_fcpxml.py` so the output targets the destination library, and
-source-side multicam `uid` attributes are preserved through the resource
-merge so FCP recognizes existing library multicams instead of duplicating
-them. Generated `<project>` elements carry no `uid`/`modDate` (FCP assigns
-a fresh project UID on import), which prevents the project-UID-collision
-re-processing cycle. Verify the params handoff populated those three
-fields; if they are blank, stop and ask the Params Agent track to fix the
-handoff rather than hand-editing the output.
+If Jeff reports imported multicams missing his audio corrections, the source
+exports are older than his library: say so, and that the exports need
+refreshing and the Params Agent re-running (see SKILL-fcpxml-params.md,
+"Multicam clips on import"). If he asks how to import without duplicates, point
+him to the optional Wash routine in that section.
 
 ### 2.2 — Pre-flight
 
@@ -657,7 +648,8 @@ Edit Agent, which tells Jeff.** In a by-hand run, tell Jeff directly.
 
 1. Notify Jeff that the FCPXML is ready
 2. Confirm the file location: the output path
-3. Instruct Jeff to import via: **File → Import → XML** in Final Cut Pro
+3. Jeff imports via **File → Import → XML** in Final Cut Pro. Each import adds
+   a fresh copy of the multicams to the library; that is expected (§2.1.6)
 4. Remind Jeff that caption-based timing is approximate — the rough cut gets
    him to the neighborhood, not to the exact frame. The editor trims to exact
    frames in Final Cut Pro.
