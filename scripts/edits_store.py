@@ -100,6 +100,18 @@ def edit_dir(root: Path, slug: str, edit: str) -> Path:
     return edits_dir(root, slug) / edit
 
 
+def _is_tight(entry) -> bool:
+    """Mirror of the viewer's membershipOf(): is this entry in the Timeline?"""
+    if not isinstance(entry, dict):
+        return False
+    m = entry.get("membership")
+    if m in ("tight", "loose"):
+        return m == "tight"
+    if entry.get("type") != "spoken" and entry.get("source_quote_id") is None:
+        return True
+    return entry.get("runtime_recommendation") in ("must-keep", "tight-candidate")
+
+
 def _entries_equal(a, b) -> bool:
     return json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)
 
@@ -135,6 +147,8 @@ def list_steps(root: Path, slug: str, edit: str):
             "created_at": j.get("created_at"),
             "note": j.get("note"),
             "entry_count": len(j.get("entries", [])),
+            # Entries that play (Timeline), as opposed to Timeline + Cuts.
+            "timeline_count": sum(1 for e in j.get("entries", []) if _is_tight(e)),
             "stem": p.stem,
             "path": _rel(root, p),
         })
@@ -184,7 +198,8 @@ def next_seq(root: Path, slug: str, edit: str) -> int:
 
 
 def write_step(root: Path, slug: str, edit: str, who: str, label: str, entries,
-               note=None, target_runtime_seconds=None, created_at=None, seq=None) -> Path:
+               note=None, target_runtime_seconds=None, created_at=None, seq=None,
+               change_notes=None) -> Path:
     """Append a step. Never overwrites: seq is always the next number."""
     if who not in WHO_VALUES:
         raise ValueError(f"who must be one of {WHO_VALUES}, got {who!r}")
@@ -193,7 +208,9 @@ def write_step(root: Path, slug: str, edit: str, who: str, label: str, entries,
     path = edit_dir(root, slug, edit) / "steps" / f"{stem}.json"
     if path.exists():
         raise FileExistsError(f"step already exists: {path}")
+    extra = {"change_notes": change_notes} if change_notes else {}
     return _write_json(path, {
+        **extra,
         "schema_version": SCHEMA_VERSION,
         "kind": "edit-step",
         "project_slug": slug,
@@ -273,12 +290,28 @@ def snapshot(root: Path, slug: str, edit: str, who: str, label: str, note=None,
 
 
 def propose(root: Path, slug: str, edit: str, entries, label: str, who="claude",
-            note=None):
+            note=None, change_notes=None, snapshot_first=True):
     """The agent's proposal beat: append a step AND make it the current state
-    (written_by "agent"). The viewer polls /edits and adopts it."""
+    (written_by "agent"). The viewer polls /edits and adopts it.
+
+    Jeff's state is saved first: when current.json differs from the latest
+    step, it is written as a `jeff` step ("before <label>") before the
+    proposal lands. So the step before a proposal is always exactly what Jeff
+    had, which is what the viewer compares against to mark what changed.
+
+    `change_notes` is an optional {entry_id: reason} map: one short reason per
+    entry this proposal cut, trimmed, moved, added or removed. The viewer
+    shows it beside the change."""
     cur = read_current(root, slug, edit) or {}
+    if snapshot_first and isinstance(cur.get("entries"), list) and cur["entries"]:
+        steps = list_steps(root, slug, edit)
+        last = (_read_json(Path(root) / steps[-1]["path"]) or {}) if steps else {}
+        if not steps or not _entries_equal(last.get("entries"), cur["entries"]):
+            write_step(root, slug, edit, "jeff", f"before {label}", cur["entries"],
+                       target_runtime_seconds=cur.get("target_runtime_seconds"))
     step = write_step(root, slug, edit, who, label, entries, note=note,
-                      target_runtime_seconds=cur.get("target_runtime_seconds"))
+                      target_runtime_seconds=cur.get("target_runtime_seconds"),
+                      change_notes=change_notes)
     write_current(root, slug, edit, entries, written_by="agent",
                   agent_note=note, agent_step=step.stem)
     return step
@@ -467,7 +500,9 @@ def main(argv=None):
     p.add_argument("--force", action="store_true", help="write even if identical to the latest step")
     p = sub.add_parser("propose", help="agent proposal: append a step AND replace current.json"); common(p)
     p.add_argument("--edit", default=MAIN)
-    p.add_argument("--entries", required=True, help="JSON file: a list of entries, or an object with `entries`")
+    p.add_argument("--entries", required=True,
+                   help="JSON file: a list of entries, or an object with `entries` "
+                        "and optionally `change_notes` ({entry_id: reason})")
     p.add_argument("--label", required=True)
     p.add_argument("--who", default="claude", choices=WHO_VALUES)
     p.add_argument("--note", default=None)
@@ -496,7 +531,11 @@ def main(argv=None):
             gate = _verbatim_gate(root, slug, entries)
             if gate:
                 sys.exit(gate)
-        step = propose(root, slug, args.edit, entries, args.label, who=args.who, note=args.note)
+        change_notes = j.get("change_notes") if isinstance(j, dict) else None
+        if change_notes is not None and not isinstance(change_notes, dict):
+            sys.exit("`change_notes` must be an object: {entry_id: reason}")
+        step = propose(root, slug, args.edit, entries, args.label, who=args.who,
+                       note=args.note, change_notes=change_notes)
         print(f"step: {step}\ncurrent.json updated (written_by: agent)")
     elif args.cmd == "new":
         cur = read_current(root, slug, args.from_edit)

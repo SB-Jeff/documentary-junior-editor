@@ -1,0 +1,367 @@
+<meta charset="utf-8">
+<title>Agent Changes Mockup</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+  /* Layout: a dark explainer strip, then one framed copy of the viewer's Timeline
+     that can be flipped between how it is today and the proposal; History and
+     notes sit below. Colours and type are the viewer's own, light only. */
+  :root {
+    --bg:#e7e5e4; --surface:#ffffff; --surface-2:#f5f5f4;
+    --border:#e7e5e4; --border-strong:#d6d3d1;
+    --text:#1c1917; --text-muted:#57534e; --text-subtle:#78716c;
+    --accent:#0369a1; --accent-soft:#e0f2fe;
+    --ok:#15803d; --ok-soft:#dcfce7;
+    --warn:#b45309; --warn-soft:#fef3c7;
+    --danger:#b91c1c; --danger-soft:#fee2e2;
+    --claude:#6d28d9; --claude-soft:#ede9fe; --claude-line:#c4b5fd;
+    --ink:#1c1917; --ink-text:#fafaf9; --ink-hi:#fde68a;
+    --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
+    --mono:ui-monospace,Menlo,monospace;
+    color-scheme:light;
+  }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { background:var(--bg); color:var(--text); font:14px/1.5 var(--sans); }
+  button { font:inherit; cursor:pointer; }
+  button:focus-visible, input:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+
+  .strip { background:var(--ink); color:var(--ink-text); }
+  .strip-in, .wrap { max-width:1060px; margin:0 auto;
+    padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); }
+  .strip-in { padding-block:16px; display:flex; flex-direction:column; gap:6px; }
+  .tag { align-self:flex-start; background:var(--ink-hi); color:var(--ink); font-weight:700; font-size:11px;
+    text-transform:uppercase; letter-spacing:.06em; padding:2px 8px; border-radius:4px; }
+  .strip h1 { margin:0; font-size:20px; line-height:1.25; text-wrap:balance; }
+  .strip p { margin:0; font-size:13.5px; max-width:68ch; color:var(--ink-text); opacity:.88; }
+
+  .wrap { padding-block:18px 40px; display:flex; flex-direction:column; gap:22px; }
+  .controls { display:flex; flex-wrap:wrap; gap:12px 18px; align-items:center; }
+  .seg { display:inline-flex; border:1px solid var(--border-strong); border-radius:9px; overflow:hidden; background:var(--surface); }
+  .seg button { border:0; background:none; padding:7px 16px; font-size:13px; font-weight:600; color:var(--text-muted); }
+  .seg button + button { border-left:1px solid var(--border-strong); }
+  .seg button[aria-pressed="true"] { background:var(--text); color:var(--surface); }
+  .switch { display:inline-flex; align-items:center; gap:8px; margin-top:8px; font-size:12.5px; font-weight:600; color:var(--text); cursor:pointer; align-self:flex-start; }
+  .switch input { position:absolute; opacity:0; width:1px; height:1px; }
+  .switch .track { width:34px; height:20px; border-radius:999px; background:var(--border-strong); position:relative; transition:background .15s; flex:none; }
+  .switch .track::after { content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:var(--surface); transition:transform .15s; }
+  .switch input:checked + .track { background:var(--claude); }
+  .switch input:checked + .track::after { transform:translateX(14px); }
+  .switch input:focus-visible + .track { outline:2px solid var(--accent); outline-offset:2px; }
+  @media (prefers-reduced-motion: reduce) { .switch .track, .switch .track::after { transition:none; } }
+
+  /* ---- the viewer frame ---- */
+  .frame { background:var(--surface); border:1px solid var(--border-strong); border-radius:12px; overflow:hidden;
+    box-shadow:0 1px 2px rgba(0,0,0,.05), 0 8px 24px rgba(0,0,0,.07); }
+  .v-strip { background:var(--surface-2); border-bottom:1px solid var(--border); padding:5px 18px; display:flex; gap:10px;
+    font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--text-subtle); font-weight:600; }
+  .v-strip .synced { margin-left:auto; color:var(--ok); text-transform:none; letter-spacing:0; }
+  .v-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; padding:10px 18px; border-bottom:1px solid var(--border-strong); }
+  .v-name { font-size:18px; font-weight:750; }
+  .v-chip { border:1px solid var(--border-strong); border-radius:999px; padding:3px 11px; font-size:12.5px; font-weight:650; color:var(--text-muted); }
+  .v-tabs { margin-left:auto; display:flex; flex-wrap:wrap; gap:4px 16px; font-size:13px; color:var(--text-muted); font-weight:500; align-items:center; }
+  .v-tabs .on { color:var(--accent); box-shadow:0 2px 0 var(--accent); padding-bottom:3px; }
+  .v-meta { font-size:12.5px; color:var(--text-subtle); font-variant-numeric:tabular-nums; }
+  .delta { color:var(--claude); font-weight:600; }
+  .v-filters { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; padding:9px 18px; background:var(--surface-2); border-bottom:1px solid var(--border); }
+  .v-pillrow { display:inline-flex; flex-wrap:wrap; gap:5px; align-items:center; }
+  .v-lbl { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--text-subtle); margin-right:3px; }
+  .v-pill { font-size:12px; padding:3px 10px; border-radius:7px; border:1px solid var(--border-strong); background:var(--surface); color:var(--text-muted); }
+  .v-pill.on { background:var(--text); color:var(--surface); border-color:var(--text); }
+  .v-modes { display:inline-flex; border:1px solid var(--border-strong); border-radius:9px; overflow:hidden; background:var(--surface); font-size:12px; font-weight:600; color:var(--text-muted); }
+  .v-modes span { padding:4px 13px; }
+  .v-modes span + span { border-left:1px solid var(--border-strong); }
+  .v-modes .on { background:var(--accent); color:var(--surface); }
+
+  .banner { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:flex-start; padding:11px 18px; border-bottom:1px solid var(--border-strong); }
+  .banner.old { background:#dbeafe; font-size:13px; align-items:center; }
+  .banner.new { background:var(--claude-soft); border-left:4px solid var(--claude); }
+  .banner.done { background:var(--surface-2); font-size:12.5px; color:var(--text-muted); align-items:center; }
+  .b-main { flex:1 1 320px; min-width:0; display:flex; flex-direction:column; gap:3px; }
+  .b-title { font-size:13.5px; font-weight:650; }
+  .b-note { font-size:13.5px; color:var(--text); }
+  .b-counts { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px; }
+  .count { font-size:12px; font-weight:600; border-radius:999px; padding:1px 9px; background:var(--surface); border:1px solid var(--claude-line); color:var(--claude); }
+  .b-actions { display:flex; gap:8px; flex-wrap:wrap; }
+  .btn { border:1px solid var(--border-strong); background:var(--surface); border-radius:7px; padding:5px 12px; font-size:12.5px; font-weight:600; color:var(--text); }
+  .btn:hover { background:var(--surface-2); }
+  .btn.primary { background:var(--claude); border-color:var(--claude); color:var(--surface); }
+  .btn.quiet { border-color:transparent; background:none; color:var(--text-muted); text-decoration:underline; }
+  .fade-note { font-size:12px; color:var(--text-subtle); }
+
+  .v-main { padding:16px 18px 22px; }
+  .act-h { display:flex; flex-wrap:wrap; align-items:baseline; gap:10px; border-bottom:1px solid var(--border-strong); padding-bottom:6px; }
+  .act-h h2 { margin:0; font-size:18px; font-weight:600; }
+  .act-h span { font-size:13px; color:var(--text-muted); font-variant-numeric:tabular-nums; }
+
+  .card { padding:11px 12px 13px 16px; border-bottom:1px solid var(--border); border-left:3px solid transparent; display:flex; flex-direction:column; gap:5px; }
+  .card.changed { border-left-color:var(--claude); background:linear-gradient(90deg, var(--claude-soft), var(--surface) 38%); }
+  .c-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+  .who { font-size:11px; font-weight:600; padding:2px 9px; border-radius:999px; }
+  .who.maria { background:#fef3c7; color:#7c2d12; } .who.david { background:#dbeafe; color:#1e3a8a; }
+  .who.card-type { background:#c2410c; color:var(--surface); border-radius:4px; text-transform:uppercase; letter-spacing:.05em; font-size:10.5px; }
+  .tc { font:11px var(--mono); color:var(--text-subtle); }
+  .mark { font-size:11.5px; font-weight:700; color:var(--claude); background:var(--surface); border:1px solid var(--claude-line); border-radius:5px; padding:1px 7px; }
+  .mark.undone { color:var(--warn); border-color:var(--warn); background:var(--warn-soft); }
+  .tools { margin-left:auto; display:flex; gap:6px; }
+  .tool { border:1px solid var(--border-strong); background:var(--surface); color:var(--text-muted); font-size:12px; padding:3px 9px; border-radius:6px; }
+  .q { margin:0; font-size:15px; line-height:1.6; max-width:70ch; }
+  .q.italic { font-style:italic; color:var(--text-muted); }
+  .q del { color:var(--danger); text-decoration:line-through; background:var(--danger-soft); border-radius:3px; padding:0 2px; }
+  .why { font-size:12.5px; color:var(--text-muted); max-width:70ch; }
+  .why b { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--claude); margin-right:4px; }
+  .verdict { display:flex; gap:8px; flex-wrap:wrap; margin-top:2px; }
+
+  .ghost { border-left:3px dashed var(--claude-line); border-bottom:1px solid var(--border); padding:8px 12px 9px 16px; background:var(--surface-2);
+    display:flex; flex-direction:column; gap:4px; }
+  .ghost .q { font-size:13.5px; color:var(--text-muted); text-decoration:line-through; text-decoration-color:var(--text-subtle); }
+
+  /* mode switches */
+  [data-mode="today"] .only-new, [data-mode="new"] .only-old { display:none !important; }
+  [data-mode="today"] .card.changed { border-left-color:transparent; background:none; }
+  [data-mode="today"] .q del { display:none; }
+  [data-cuts="off"] .ghost { display:none; }
+
+  /* History + notes */
+  .cols { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:18px; }
+  .panel { background:var(--surface); border:1px solid var(--border-strong); border-radius:12px; padding:14px 16px; display:flex; flex-direction:column; gap:10px; min-width:0; }
+  .panel h3 { margin:0; font-size:14px; }
+  .panel p, .panel li { font-size:13.5px; color:var(--text-muted); margin:0; max-width:64ch; }
+  .panel ul { margin:0; padding-left:18px; display:flex; flex-direction:column; gap:6px; }
+  .step { display:grid; grid-template-columns:24px 1fr; gap:2px 10px; padding:8px 6px; border-radius:8px; }
+  .step.now { background:var(--ok-soft); }
+  .dot { width:22px; height:22px; border-radius:50%; color:var(--surface); font-size:10px; font-weight:800; display:inline-flex; align-items:center; justify-content:center; }
+  .dot.c { background:var(--claude); } .dot.j { background:var(--accent); } .dot.n { background:var(--ok); }
+  .s-label { font-size:13px; font-weight:600; }
+  .s-note { font-size:12.5px; color:var(--text-muted); grid-column:2; }
+  .s-meta { font-size:11.5px; color:var(--text-subtle); grid-column:2; font-variant-numeric:tabular-nums; display:flex; flex-wrap:wrap; gap:4px 10px; align-items:center; }
+  .linkish { border:0; background:none; padding:0; font-size:11.5px; color:var(--accent); font-weight:600; text-decoration:underline; }
+  .new-flag { font-size:10.5px; font-weight:700; color:var(--claude); border:1px solid var(--claude-line); border-radius:4px; padding:0 5px; text-transform:uppercase; letter-spacing:.05em; }
+</style>
+
+<div class="strip"><div class="strip-in">
+  <span class="tag">Mockup · nothing here is built</span>
+  <h1>Seeing what the agent changed</h1>
+  <p>Finding V1 from the viewer review. Today a proposal lands with one blue line that fades after 12 seconds. This shows the same proposal with every change marked on the card it touched, the agent's reason beside it, and a way to undo one change at a time. The quotes are the test fixture's, not a real project.</p>
+</div></div>
+
+<div class="wrap" id="app" data-mode="new" data-cuts="on">
+
+  <div class="controls">
+    <div class="seg" role="group" aria-label="Which version to show">
+      <button id="mode-today" aria-pressed="false">How it is today</button>
+      <button id="mode-new" aria-pressed="true">Proposed</button>
+    </div>
+    <button class="btn quiet" id="reset">Start over</button>
+  </div>
+
+  <div class="frame">
+    <div class="v-strip"><span>Open Door Shelter · 15 Year Story</span><span class="synced">● Synced</span></div>
+    <div class="v-head">
+      <span class="v-name">open-door</span><span class="v-chip">Main edit ▾</span>
+      <div class="v-tabs">
+        <span>Quote Library</span><span class="on">Timeline</span><span>Cuts</span>
+        <span class="v-meta">14 entries · 2:06 <span class="delta only-new">(was 14 · 2:13)</span></span>
+      </div>
+    </div>
+
+    <div class="v-filters">
+      <span class="v-pillrow"><span class="v-lbl">Act</span><span class="v-pill">All</span><span class="v-pill">Act 1</span><span class="v-pill on">Act 2</span><span class="v-pill">Act 3</span></span>
+      <span class="v-modes" role="group" aria-label="Timeline mode (unchanged)"><span>Review</span><span class="on">Edit</span></span>
+      <span class="fade-note">Review | Edit stays as it is now. This mockup shows Edit. Review stays a clean read: the purple bar shows, the marks on cards do not.</span>
+    </div>
+
+    <!-- today's banner -->
+    <div class="banner old only-old">
+      <span style="flex:1 1 300px">Claude updated this edit: <b>Act 2 proposal</b> — it is now your working state (the step before it is in History).</span>
+      <span class="fade-note">disappears after 12 seconds</span>
+      <button class="btn">OK</button>
+    </div>
+
+    <!-- proposed banner -->
+    <div class="banner new only-new" id="banner">
+      <div class="b-main">
+        <span class="b-title">Claude: Act 2 proposal</span>
+        <span class="b-note">“Cut Maria's second mission line because David says it first-hand, started David on his claim, moved the 2016 card ahead of the waiting-list line, and added his Tuesdays line to close his thread.”</span>
+        <div class="b-counts" id="counts"></div>
+        <label class="switch" for="cuts-toggle">
+          <input type="checkbox" id="cuts-toggle" role="switch" checked>
+          <span class="track" aria-hidden="true"></span>
+          Show cut quotes in place
+        </label>
+      </div>
+      <div class="b-actions">
+        <button class="btn" id="next">Next change ↓</button>
+        <button class="btn primary" id="seen-all">Mark all seen</button>
+      </div>
+    </div>
+    <div class="banner done only-new" id="banner-done" hidden>
+      <span style="flex:1 1 300px">Act 2 proposal — all changes seen. <span id="undo-summary"></span></span>
+      <button class="btn quiet" id="show-again">Show the changes again</button>
+    </div>
+
+    <div class="v-main">
+      <div class="act-h"><h2>Act 2</h2><span>5 entries · ~0:41 <span class="delta only-new">(was 5 · ~0:48)</span></span></div>
+      <div id="list">
+
+        <div class="card" id="c1">
+          <div class="c-head"><span class="who maria">Maria Lopez</span><span class="tc">~8s</span>
+            <span class="tools"><button class="tool">Cut</button><button class="tool">✎ Trim</button></span></div>
+          <p class="q">“Every family that walks through our doors gets a hot meal, a safe place to sleep, and someone who actually listens.”</p>
+        </div>
+
+        <div class="ghost only-new" id="g2" data-kind="cut">
+          <div class="c-head"><span class="who maria">Maria Lopez</span><span class="mark">Claude cut this → Cuts</span><span class="tc">−6s</span></div>
+          <p class="q">“We don't ask people how they ended up here. We ask them what they need next.”</p>
+          <div class="why"><b>Because</b>Makes the same point as David's “nobody asked me to prove anything”, and his is first-hand.</div>
+          <div class="verdict"><button class="btn" data-ok="g2">OK</button><button class="btn" data-undo="g2">Put it back</button></div>
+        </div>
+
+        <div class="card changed" id="c3" data-kind="trimmed">
+          <div class="c-head"><span class="who david">David Chen</span><span class="mark only-new">Claude trimmed the start</span><span class="tc">~7s</span>
+            <span class="tools"><button class="tool">Cut</button><button class="tool">✎ Trim</button></span></div>
+          <p class="q">“<del>So, I mean, when I first came in,</del> nobody asked me to prove anything. They handed me a plate and a key.”</p>
+          <div class="why only-new"><b>Because</b>Opens on the claim. The wind-up delays it by two seconds and adds nothing.</div>
+          <div class="verdict only-new"><button class="btn" data-ok="c3">OK</button><button class="btn" data-undo="c3">Undo this trim</button></div>
+        </div>
+
+        <div class="card changed" id="c4" data-kind="moved">
+          <div class="c-head"><span class="who card-type">Title card</span><span class="mark only-new">Claude moved this up 1</span><span class="tc">~3s</span>
+            <span class="tools"><button class="tool">Cut</button><button class="tool">✎ Edit</button></span></div>
+          <p class="q italic">2016 — the second building opens.</p>
+          <div class="why only-new"><b>Because</b>The year has to land before Maria gives the waiting-list numbers, or “one winter” has no date.</div>
+          <div class="verdict only-new"><button class="btn" data-ok="c4">OK</button><button class="btn" data-undo="c4">Move it back</button></div>
+        </div>
+
+        <div class="card" id="c5">
+          <div class="c-head"><span class="who maria">Maria Lopez</span><span class="tc">~9s</span>
+            <span class="tools"><button class="tool">Cut</button><button class="tool">✎ Trim</button></span></div>
+          <p class="q">“The waiting list went from ninety families to eleven in one winter.”</p>
+        </div>
+
+        <div class="card changed" id="c6" data-kind="added">
+          <div class="c-head"><span class="who david">David Chen</span><span class="mark only-new">Claude added this from the Library</span><span class="tc">+5s</span>
+            <span class="tools"><button class="tool">Cut</button><button class="tool">✎ Trim</button></span></div>
+          <p class="q">“I've been volunteering Tuesdays ever since. Seven years.”</p>
+          <div class="why only-new"><b>Because</b>Closes David's thread. You asked for a second beat from him in this act.</div>
+          <div class="verdict only-new"><button class="btn" data-ok="c6">OK</button><button class="btn" data-undo="c6">Take it out</button></div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <div class="cols">
+    <div class="panel">
+      <h3>History, with the same information <span class="new-flag">proposed</span></h3>
+      <div class="step now"><span class="dot n">●</span><span class="s-label">Now · working</span>
+        <span class="s-meta">14 in Timeline · 2:06 · saved</span></div>
+      <div class="step"><span class="dot c">C</span><span class="s-label">Claude: Act 2 proposal</span>
+        <span class="s-note">Cut Maria's second mission line; trimmed David's start; moved the 2016 card; added David's Tuesdays line.</span>
+        <span class="s-meta">14 in Timeline · 2:06 · <span class="delta">−0:07</span> · 1 cut · 1 trimmed · 1 moved · 1 added <button class="linkish">Show what changed</button></span></div>
+      <div class="step"><span class="dot j">J</span><span class="s-label">Jeff: Act 1 revision</span>
+        <span class="s-meta">14 in Timeline · 2:13 · <span class="delta">−0:11</span> · 2 trimmed <button class="linkish">Show what changed</button></span></div>
+      <div class="step"><span class="dot c">C</span><span class="s-label">Claude: first assembly</span>
+        <span class="s-meta">15 in Timeline · 2:24</span></div>
+      <p>Today each row says only “9 entries”. “Show what changed” turns on the same marks for any step, compared with the step before it or with now.</p>
+    </div>
+
+    <div class="panel">
+      <h3>What is different from today</h3>
+      <ul>
+        <li>The bar stays until you dismiss it and shows the agent's one-line reason, which is already saved to disk and never shown.</li>
+        <li>Each changed card carries a purple edge and a plain label: cut, trimmed, moved, added.</li>
+        <li>Trimmed words stay visible, struck through, until you mark the change seen.</li>
+        <li>A cut quote stays in its old place as a grey row, so you read the cut in sequence. The switch in the purple bar turns that off, and the viewer would remember your choice.</li>
+        <li>Decided with Jeff, 2026-11-30: the cut-quotes switch starts on; Review mode stays clean (no marks, no grey rows).</li>
+        <li>“Undo this” reverses one change. The agent is told which ones you undid, which is the lesson it draws on.</li>
+      </ul>
+    </div>
+
+    <div class="panel">
+      <h3>What it would take</h3>
+      <ul>
+        <li>The viewer compares two steps it already has. No new files for cut, trimmed, moved and added.</li>
+        <li>The per-change reasons need the agent to write a short reason on each entry it touches. It already writes one for cuts; trims and moves are new.</li>
+        <li>The same comparison gives the open roadmap item “what changed since export”.</li>
+        <li>Size: large. Roughly three working sessions, in pieces that can each be checked.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var app = document.getElementById('app');
+  var list = document.getElementById('list');
+  var original = list.innerHTML;
+  var labels = { cut: 'cut', trimmed: 'trimmed', moved: 'moved', added: 'added' };
+  var undone = 0;
+
+  function pending() { return list.querySelectorAll('[data-kind]:not([data-seen])'); }
+
+  function drawCounts() {
+    var left = pending(), by = {};
+    left.forEach(function (el) { by[el.dataset.kind] = (by[el.dataset.kind] || 0) + 1; });
+    var box = document.getElementById('counts');
+    box.textContent = '';
+    Object.keys(labels).forEach(function (k) {
+      if (!by[k]) return;
+      var s = document.createElement('span'); s.className = 'count'; s.textContent = by[k] + ' ' + labels[k]; box.appendChild(s);
+    });
+    var all = left.length === 0;
+    document.getElementById('banner').hidden = all;
+    document.getElementById('banner-done').hidden = !all;
+    document.getElementById('undo-summary').textContent =
+      undone ? 'You undid ' + undone + ' of 4; Claude will be told which.' : 'You kept all 4.';
+  }
+
+  function settle(el, wasUndone) {
+    el.dataset.seen = '1';
+    var v = el.querySelector('.verdict'); if (v) v.hidden = true;
+    var mark = el.querySelector('.mark'), why = el.querySelector('.why');
+    if (wasUndone) {
+      undone++;
+      mark.textContent = 'You undid this'; mark.classList.add('undone');
+      if (why) why.hidden = true;
+      var kind = el.dataset.kind;
+      if (kind === 'trimmed') { var d = el.querySelector('del'); d.replaceWith(document.createTextNode(d.textContent)); }
+      if (kind === 'cut') { el.className = 'card'; el.querySelector('.tc').textContent = '~6s'; }
+      if (kind === 'moved') { list.insertBefore(el, document.getElementById('c5').nextSibling); }
+      if (kind === 'added') { el.style.opacity = '.45'; mark.textContent = 'You took this out → back in the Library'; }
+      el.classList.remove('changed');
+    } else {
+      if (el.classList.contains('ghost')) { el.hidden = true; }
+      else { el.classList.remove('changed'); mark.hidden = true; if (why) why.hidden = true;
+        var d2 = el.querySelector('del'); if (d2) d2.remove(); }
+    }
+    drawCounts();
+  }
+
+  list.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.ok) settle(document.getElementById(b.dataset.ok), false);
+    if (b.dataset.undo) settle(document.getElementById(b.dataset.undo), true);
+  });
+  document.getElementById('seen-all').addEventListener('click', function () {
+    Array.prototype.slice.call(pending()).forEach(function (el) { settle(el, false); });
+  });
+  document.getElementById('next').addEventListener('click', function () {
+    var el = pending()[0]; if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  });
+  function reset() { list.innerHTML = original; undone = 0; drawCounts(); }
+  document.getElementById('reset').addEventListener('click', reset);
+  document.getElementById('show-again').addEventListener('click', reset);
+
+  function setMode(m) {
+    app.dataset.mode = m;
+    document.getElementById('mode-today').setAttribute('aria-pressed', String(m === 'today'));
+    document.getElementById('mode-new').setAttribute('aria-pressed', String(m === 'new'));
+  }
+  document.getElementById('mode-today').addEventListener('click', function () { setMode('today'); });
+  document.getElementById('mode-new').addEventListener('click', function () { setMode('new'); });
+  document.getElementById('cuts-toggle').addEventListener('change', function (e) {
+    app.dataset.cuts = e.target.checked ? 'on' : 'off';
+  });
+  drawCounts();
+})();
+</script>

@@ -134,6 +134,26 @@ def check_propose_and_fork(tmp):
     assert lst[0]["steps"][-1]["path"].endswith("steps/002-claude-act-2-proposal.json")
 
 
+def check_propose_snapshots_first(tmp):
+    """propose saves Jeff's unsnapshotted state as its own step first, carries
+    per-change reasons, and the manifest counts Timeline entries."""
+    root = Path(tmp); slug = "q"
+    es.create_edit(root, slug, "Main edit", [_ent(1), _ent(2)], is_main=True, who="claude", first_label="first")
+    # Jeff edits in the viewer (current.json moves on; no step written).
+    jeff = [_ent(1), _ent(2), _ent(3)]
+    es.write_current(root, slug, "main", jeff, written_by="viewer")
+    prop = [dict(_ent(1), membership="tight"), dict(_ent(2), membership="loose"), dict(_ent(3), membership="tight")]
+    step = es.propose(root, slug, "main", prop, "Act 1 proposal", change_notes={"2": "repeats #3"})
+    st = es.list_steps(root, slug, "main")
+    assert [(x["seq"], x["who"]) for x in st] == [(1, "claude"), (2, "jeff"), (3, "claude")], st
+    assert st[1]["label"] == "before Act 1 proposal" and st[1]["entry_count"] == 3
+    assert st[2]["timeline_count"] == 2 and st[2]["entry_count"] == 3, st[2]
+    assert json.loads(step.read_text())["change_notes"] == {"2": "repeats #3"}
+    # Nothing changed since the last step -> no extra jeff step.
+    es.propose(root, slug, "main", prop, "Act 1 proposal b")
+    assert len(es.list_steps(root, slug, "main")) == 4
+
+
 def check_cli(tmp):
     import subprocess
     root = Path(tmp); slug = _legacy_project(root)
@@ -155,7 +175,8 @@ def check_cli(tmp):
 
 
 def main():
-    checks = [check_migrate, check_migrate_nothing, check_snapshot, check_propose_and_fork, check_cli]
+    checks = [check_migrate, check_migrate_nothing, check_snapshot, check_propose_and_fork,
+              check_propose_snapshots_first, check_cli]
     failed = 0
     for c in checks:
         with tempfile.TemporaryDirectory() as tmp:
