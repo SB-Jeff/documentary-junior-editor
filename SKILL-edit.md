@@ -454,8 +454,9 @@ setup. The standing rules, every session:
   verbatim where possible, with a sighting count).
 - **Session health check.** If the harness summarizes older context, say so in
   chat and re-read the live file, the steps and the corrections log before
-  proposing anything; restate the standing corrections at every act hand-off;
-  Jeff can say "health check" at any time. Details in the reference file.
+  proposing anything; at every act hand-off, re-read the corrections log and
+  restate the standing corrections to Jeff in two or three lines; Jeff can
+  say "health check" at any time. Details in the reference file.
 
 ### Reading state and talking to Jeff each turn
 

@@ -81,7 +81,7 @@ Paste this to a new session:
   one instance; the agent verifies proposals by reading `edits/<edit>/current.json` and
   the step files. (Two instances alternated overwriting the live file on Valley Outreach.)
 - **Log Jeff's corrections as they happen** to `handoffs/<slug>/drafts/edit-session-
-  corrections.md`; restate them from memory at every act hand-off (health check).
+  corrections.md`; re-read it and restate them at every act hand-off (health check).
 - **One session** from transcription through the edit is the default; fresh session at the
   export if the harness has summarized.
 

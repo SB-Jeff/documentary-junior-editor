@@ -37,7 +37,13 @@ and the standing rules for each. The 30-line version footer is gone; history liv
 - Seam-flag example used the retired `e_007` id form; viewer capability list pointed at the
   retired Save / Open controls.
 
-**Not changed (Jeff's call, flagged in the review):** the "from memory" health check, the
+**Review findings decided with Jeff afterwards (2026-11-30):**
+- Health check: at every act hand-off the agent now re-reads the corrections log and then
+  restates the standing corrections, instead of restating "from memory" and confessing a
+  file read. A model cannot reliably self-report degraded recall. (SKILL-edit,
+  SKILL-edit-ref-viewer, kickoff, guide.)
+
+**Not changed (Jeff's call, flagged in the review):** the
 Beat 3 vs. one-item-at-a-time ambiguity, the read-all-reference-examples instruction, the
 by-hand Rule 1 check, and the version history inside `SKILL.md`.
 

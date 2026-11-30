@@ -43,10 +43,9 @@ button for persistence — the viewer autosaves; **you write the history.**
   guide). Three signals guard against a long session degrading: (a) if the
   harness summarizes older context, say so in chat and re-read the live
   file, the steps and the corrections log before proposing anything; (b) at
-  every act hand-off, restate the standing corrections from
-  `drafts/edit-session-corrections.md` in two or three lines from memory —
-  if you have to read the file to do it, say so: that is the degradation
-  signal; (c) Jeff can say "health check" at any time to trigger (a)+(b).
+  every act hand-off, re-read `drafts/edit-session-corrections.md`, then
+  restate the standing corrections to Jeff in two or three lines, so he can
+  see they are still in force and correct any you have wrong; (c) Jeff can say "health check" at any time to trigger (a)+(b).
   After a summarization, recommend a fresh session at the next natural
   break (the export).
 - **Log Jeff's corrections as they happen** in

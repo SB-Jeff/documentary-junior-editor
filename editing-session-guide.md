@@ -165,8 +165,8 @@ step history, the notes sidecar, and `handoffs/<slug>/drafts/edit-session-correc
 
 **Health check.** Three signals guard against a long session degrading (SKILL-edit,
 "Session persistence protocol"): the agent announces a context summarization and re-reads
-disk state before proposing; at every act hand-off it restates the standing corrections
-from memory; and Jeff can say "health check" at any time. After a summarization, start
+disk state before proposing; at every act hand-off it re-reads the corrections log and
+restates the standing corrections; and Jeff can say "health check" at any time. After a summarization, start
 fresh at the next export.
 
 **Viewer: Jeff's Chrome tab is the ONE instance.** The agent never opens the served viewer
