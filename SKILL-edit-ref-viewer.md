@@ -218,6 +218,11 @@ and a sub-header showing the active act title inline with the act-scoped
   hidden, no controls), grouped by titled act; your **seam-flags** appear inline.
   Change marks never show here; only the purple bar does.
 - **Cuts card** — **Restore** (→ Timeline) / **Discard** (→ not-used Library).
+  The entry's `notes` shows as **Cut because: …** here and on the quote's
+  Library card; a cut with empty `notes` reads "no reason recorded", so write
+  the cut reason into `notes` on every entry you move to Cuts (replace any
+  earlier general note). Opened Timeline cards show **Why here** (`why`) above
+  **Notes**.
 - **All view** — the whole cut grouped by titled act headers; read it end-to-end
   in Review to catch act-seam flow.
 - **History / Save as / Export** — see "Edits, History and Export" below.

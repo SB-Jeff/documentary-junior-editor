@@ -3467,11 +3467,12 @@ export default function QuotesView() {
             // Why-not-selected, visible in the Library (Jeff, 2026-07-26): a quote
             // sitting in Cuts surfaces its cut reason here, not only on the Cuts card.
             const noted = srcEntries.find((e) => membershipOf(e) === "loose" && e.notes);
-            return noted ? (
-              <div className="agent-note cut-reason">
-                <span className="agent-note-glyph" aria-hidden="true">✂️</span> Not selected — {noted.notes}
+            return (
+              <div className="rc-why cut-because">
+                <span className="rc-why-label">Cut because:</span>{" "}
+                {noted ? noted.notes : <span className="reason-missing">no reason recorded</span>}
               </div>
-            ) : null;
+            );
           })()}
           {q.rationale && (
             <div className="rationale">
@@ -3725,6 +3726,9 @@ export default function QuotesView() {
           {isContext && (
             <div className="ins-research">⚑ research needed — Jeff fills the actual content before the FCPXML round</div>
           )}
+          {entry.why && (
+            <div className="rc-why"><span className="rc-why-label">Why here:</span> {entry.why}</div>
+          )}
           {entry.notes && (
             <div className="tl-notes"><span className="tl-notes-label">Notes:</span> {entry.notes}</div>
           )}
@@ -3945,6 +3949,13 @@ export default function QuotesView() {
               onSplit={() => executeSplit(entry)}
               onCancel={() => { setSplittingEntryId(null); setSplitMarkers([]); }}
             />
+          )}
+          {/* The placement reason stays visible while the card is open (it used
+              to show on the closed card only). */}
+          {entry.why && (
+            <div className="rc-why">
+              <span className="rc-why-label">Why here:</span> {entry.why}
+            </div>
           )}
           {entry.notes && (
             <div className="tl-notes">
@@ -4337,11 +4348,13 @@ export default function QuotesView() {
         <p className={`rc-quote${isSpoken ? "" : " rc-interstitial"}`}>
           {isSpoken ? `"${trimmedQuoteText(entry)}"` : insText}
         </p>
-        {entry.notes && (
-          <div className="agent-note">
-            <span className="agent-note-glyph" aria-hidden="true">🤖</span> {entry.notes}
-          </div>
-        )}
+        {/* One label for a cut reason everywhere (Cuts, Library, the review
+            rows): "Cut because". A cut with no reason says so, so a silent
+            cut is visible. */}
+        <div className="rc-why cut-because">
+          <span className="rc-why-label">Cut because:</span>{" "}
+          {entry.notes ? entry.notes : <span className="reason-missing">no reason recorded</span>}
+        </div>
         <div className="cut-actions">
           <button className="btn btn-add" onClick={() => restoreEntry(entry)}>Restore <span className="verb-dest">→ Timeline</span></button>
           <button className="btn btn-discard" onClick={() => discardEntry(entry)} title="Remove from Cuts — the source quote stays in the Library">Discard</button>
@@ -4964,6 +4977,8 @@ export default function QuotesView() {
     .seam-flag-x { margin-left:auto; font-family:inherit; font-size:11px; font-weight:600; color: var(--text-muted);
       background:none; border:none; text-decoration:underline; cursor:pointer; padding:0 2px; }
     .seam-flag-x:hover { color: var(--text); }
+    .reason-missing { font-style:italic; color: var(--text-subtle); }
+    .cut-card .cut-because { margin-top:8px; }
     .chg-b-kept { font-size:12.5px; font-weight:600; color:#15803d; }
     .chg-held { position:fixed; left:50%; transform:translateX(-50%); bottom:18px; z-index:80; max-width:min(720px, calc(100vw - 32px));
       display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; padding:10px 14px; font-size:13px; line-height:1.45;

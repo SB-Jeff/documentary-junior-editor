@@ -87,7 +87,7 @@ is named.
   agent writes, so they arrive with the proposal; show a count on the Review
   tab; show a small flag mark on the card in Edit mode.
 
-### V4. Reasons are shown unevenly — small to medium
+### V4. Reasons are shown unevenly — small to medium — **BUILT 2026-11-30: Why here on opened cards; one "Cut because" label in Cuts and Library, "no reason recorded" when empty. Not done: a lasting per-trim reason (the reason shows only while a proposal is under review)**
 
 - **Where:** closed Timeline card shows `why` (3467–3471); the opened card
   shows `notes` and not `why` (3336–3340); Cuts card shows `notes` behind a
