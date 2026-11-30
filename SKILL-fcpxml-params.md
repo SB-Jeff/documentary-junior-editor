@@ -4,48 +4,18 @@ description: |
   Dedicated sonnet-4.6 agent that extracts FCPXML technical parameters from each
   interview's source FCPXML in `XML/exports/`. Runs in parallel with the
   per-speaker Transcript Agents — its branch is independent of the Creative
-  Context handoffs. New in v5.0: per-interview `clip_type` detection
+  Context handoffs. Detects each interview's `clip_type`
   (multicam vs. single_clip) so the FCPXML Agent can branch its generation
   logic per-interview. Produces `handoffs/fcpxml-params-v[N].md` for the FCPXML
   Agent to consume.
-
-  This work was previously embedded in the Transcript Agent's Phase 0 Step 3.
-  Extracting it into its own agent enables parallel execution — transcripts and
-  technical parameters are gathered simultaneously.
 model: sonnet-4.6
 ---
 
 # FCPXML Params Agent
 
-## The Cardinal Rules
+## Sub-agent invocation pattern
 
-**These rules apply to every agent in the pipeline without exception.**
-
-### Cardinal Rule 1 — Verbatim Quotes
-
-**NEVER paraphrase or edit quotes from the transcripts.** You can trim them (cut the
-beginning or end), split them into parts, reorder them freely, and rearrange sentences
-within a quote when a different order serves the narrative better. But you must never
-change the actual words. Every quote must be verbatim from the transcript.
-
-### Cardinal Rule 2 — Narrative Coherence
-
-Every proposed cut must read as a logical, continuous narrative when read top-to-bottom
-in playback order. If the sequence does not hold together, identify the specific
-narrative gaps, propose interstitial text that bridges them, and do not present the
-cut as final until coherence is achieved. Applies equally to rough and tight cuts.
-
-### FCPXML Params Agent's relationship to the rules
-
-Neither rule directly applies to your work — you extract technical parameters
-(clip_type, asset references, angle IDs, library locations, format references), not
-editorial content. The rules are stated here for consistency across all agent skill
-files. Your job is to produce accurate technical parameters; the editorial agents
-above and below you handle the rules.
-
-### Sub-agent invocation pattern (v5.5+)
-
-As of v5.5, the recommended way to run the FCPXML Params Agent is via the
+The recommended way to run the FCPXML Params Agent is via the
 Orchestrator Agent (`SKILL-orchestrator.md`), which launches you as a sub-agent in
 parallel with N Transcript Agent sub-agents from a single Cowork session. The
 Orchestrator composes your prompt and validates your output.
@@ -76,11 +46,12 @@ independent — no cascade reads required.
 
 Before starting, confirm the following exist in the project folder:
 
-- **`XML/exports/`** (or lowercase `xml/`) — contains each interview's source FCPXML.
-  These may be `.fcpxml` files directly or `.fcpxmld` packages. The Project Setup
-  Validator should already have extracted `.fcpxmld` packages to `.fcpxml` files
-  via `extract_fcpxml.py` before this agent starts. You always work with extracted
-  `.fcpxml` files.
+- **`XML/exports/`** (or lowercase `xml/`) — contains each interview's source FCPXML,
+  either as a bare `.fcpxml` file or as a `.fcpxmld` package (a directory with
+  `Info.fcpxml` inside). For a bare file, read the file. For a package, read the
+  `Info.fcpxml` inside it directly. Do not run `extract_fcpxml.py` yourself — it
+  moves the packages, and extraction is the FCPXML Agent's Phase 0; instead add
+  the package flag to your handoff Notes (see the template in Phase 2).
 - **`transcripts/text/`** — one transcript file per interview subject. You don't
   read these for content, but you cross-reference filenames against the FCPXML
   speakers to verify every speaker has parameters extracted.
@@ -150,9 +121,12 @@ ECI, 2026-08-03/04):
 1. Source-export media uid/modDate must exactly match the current library
    (refresh exports after any multicam change).
 2. The built XML's `<event>` must NAME the event containing the original
-   multicams (e.g. "2 | Interview Multicams") with the stale event `uid`
-   attribute REMOVED — until `build_fcpxml.py` grows an `--event-name`
-   option, the Edit Agent patches the output at export fulfillment.
+   multicams (e.g. "2 | Interview Multicams"). `build_fcpxml.py` writes the
+   `<event>` wrapper from this handoff — `name` from `## Event Name`, `uid`
+   from `## Event UID` (a blank section falls back to the reference
+   FCPXML's event) — and nobody patches the output afterwards. So both
+   values you record must be those of that event in the current library,
+   never a stale UID carried over from an old export.
 3. Editors then import normally; the XML routes itself to the right event
    and clips relink to the corrected originals. Moving the imported project
    to a working event afterward is safe (no media duplication).
@@ -176,8 +150,9 @@ the agent's emit creates the `agents.fcpxml-params` block.
 
 ## Phase 1: Per-Interview FCPXML Inspection
 
-For each `.fcpxml` file in `XML/exports/`, open and inspect the structure to
-determine its `clip_type`. Two cases:
+For each interview's source FCPXML in the source directory — a bare `.fcpxml`
+file, or the `Info.fcpxml` inside a `.fcpxmld` package — open and inspect the
+structure to determine its `clip_type`. Two cases:
 
 ### Case A: multicam
 
@@ -303,7 +278,7 @@ N is the next unused version (read `pipeline-state.json` to determine — first
 run is v1; later runs increment). Never overwrite an existing version.
 
 > **Speaker-name authority — names must match the timeline, not the media
-> metadata (added v5.7; hardened v5.13).** Every speaker key you emit (the
+> metadata.** Every speaker key you emit (the
 > per-interview row label and any `### [Speaker Name]` section) MUST exactly
 > match the `speaker` value the Synthesis Agent wrote in
 > `tagged-quotes-v[N].json`. That field is authoritative. Do NOT use the
@@ -322,18 +297,21 @@ run is v1; later runs increment). Never overwrite an existing version.
 > `build_spine()` canonicalizes case and punctuation before matching
 > (`_canonical_speaker` — "Dr. Haas" matches "Dr Haas"), and
 > `find_speaker_fcpxml()` falls back from exact filename to case-insensitive
-> stem to first/last-name substring matching, failing loudly with the list
-> of candidates when the substring fallback is ambiguous. None of that
+> stem to whole-word name-token matching (the speaker's name words against
+> the words of the filename stem, so "Ben" does not match
+> `Reuben_interview.fcpxml`; a file containing all the name words beats one
+> containing only some), failing loudly with the list of candidates when
+> more than one file is still left. None of that
 > rescues a genuinely different name: a speaker key that doesn't resolve
 > against the timeline names means zero clips for that speaker, which
-> `build_fcpxml.py` now fails on with a non-zero exit (unless
+> `build_fcpxml.py` fails on with a non-zero exit (unless
 > `--allow-partial`). Read the distinct `speaker` values from
 > `tagged-quotes-v[N].json` first, then map each to its source FCPXML; if a
 > transcript speaker has no matching source file, flag it explicitly rather
 > than emitting a name the spine builder can't resolve. The contract stands:
 > params speaker keys must match the Synthesis `speaker` field.
 
-> **Parser format (resolved in v5.10 — one canonical format).**
+> **Parser format (one canonical format).**
 > `scripts/build_fcpxml.py`'s `parse_params_md` reads the flat top-level
 > sections in the template below, and ONLY those — emit exactly this
 > format, once, with no redundant duplicate blocks:
@@ -351,8 +329,7 @@ run is v1; later runs increment). Never overwrite an existing version.
 >   `## Event UID`, `## Format Reference` — single scalar values.
 >   `_resolve_reference_file` accepts a bare `.fcpxml` name, a `.fcpxmld`
 >   package path, or a `.fcpxmld/Info.fcpxml` path and resolves all three
->   to the extracted `.fcpxml` filename (the old basename-stripping bug is
->   fixed).
+>   to the extracted `.fcpxml` filename.
 >
 > Section headings are matched by case-insensitive substring, so keep the
 > template's heading order — in particular `## Reference FCPXML` before
@@ -428,10 +405,10 @@ file:///path/to/Library.fcpbundle/
 
 ## Project UID — intentionally omitted
 
-Do NOT extract the project UID from any source FCPXML. As of the v5.4-era fix
-to `scripts/generate_fcpxml.py`, the script no longer copies `uid` or `modDate`
+Do NOT extract the project UID from any source FCPXML.
+`scripts/generate_fcpxml.py` does not copy `uid` or `modDate`
 from the reference project (`Project Sample.fcpxmld`) into generated output.
-FCP now assigns a fresh project UID on each import.
+FCP assigns a fresh project UID on each import.
 
 **Why:** In earlier versions, the same reference project UID was copied into
 every generated XML. When two generated XMLs were imported into the same FCP
@@ -444,10 +421,6 @@ The Library Location, Event Name, and Event UID extracted above (sourced from
 the source FCPXMLs, not the reference) are still required and must match the
 destination library exactly. Mismatch on those values causes a different
 duplicate-import bug, fixed pre-v5.0 by sourcing them from the source FCPXMLs.
-
-This is documentation of an applied fix, not a Phase 3 follow-up. The script
-is correct; this note exists so the Params Agent does not re-introduce project
-UID extraction in some future revision.
 
 ## Format Reference
 
@@ -468,8 +441,8 @@ r1
   here, so it is the safe place for human-facing detail. Do NOT add a
   second per-speaker parameter block in another format — the top-level
   sections above are the single canonical format.
-- Single-clip interviews require the FCPXML Agent's single_clip code path
-  (Lesson 10, v5.0). Captions match against captions that are direct children
+- Single-clip interviews require the FCPXML Agent's single_clip code path.
+  Captions match against captions that are direct children
   of `<asset-clip>` rather than nested under multicam.
 - Validation samples for single_clip live at
   `documentary-junior-editor/design-samples/single-clip/`.
@@ -498,7 +471,7 @@ r1
 ```
 
 All top-level sections above are consumed by `scripts/build_fcpxml.py`'s
-`parse_params_md` (resolved in v5.10): `## Clip Types` drives per-interview
+`parse_params_md`: `## Clip Types` drives per-interview
 branching, the multicam sections feed `<mc-clip>` generation, the
 single_clip sections feed `<asset-clip>` generation, and the clip_type map
 is passed through to `generate_fcpxml.py`'s spine builder. The Notes
@@ -567,34 +540,16 @@ Cowork; the agent completes in a few minutes for typical projects.
 
 ## Next step
 
-- **Next agent:** FCPXML Agent (runs after the Edit Agent emits a
-  `trimmed-quotes-v[N].json` for round N — this Params output is consumed
-  alongside that)
+- **Next agent:** FCPXML Agent (`SKILL-fcpxml.md`) — this Params output is
+  consumed when a cut is exported
 - **Next agent's model:** sonnet-4.6
-- **How it's launched (redesign):** the **Edit Agent launches the FCPXML Agent
+- **How it's launched:** the **Edit Agent launches the FCPXML Agent
   itself** (via the Task tool) when Jeff queues an Export — the viewer writes
-  `handoffs/[slug]/export-request.json` and the Edit Agent fulfils it. No
-  copy-paste into a new Cowork session. The instruction the Edit Agent gives it:
-
-> Read `documentary-junior-editor/SKILL-fcpxml.md` and run the FCPXML Agent
-> for this project. The Edit Agent has emitted
-> `handoffs/trimmed-quotes-v[N].json` (the queued cut, per `export-request.json`)
-> and `handoffs/edit-handoff-v[N].md`. FCPXML Params are at
-> `handoffs/fcpxml-params-v[X].md`. Branch generation per interview clip_type and
-> produce the `.fcpxml` named in the export request's `out_fcpxml`. Update
-> `handoffs/pipeline-state.json` on emit.
+  `handoffs/[slug]/export-request.json` and the Edit Agent fulfils it, naming
+  the converted `.segments.json` cut file and the request's `out_fcpxml`
+  output path in its launch instructions. You do not launch it and you write
+  no launch prompt for it.
 
 ---
 
-*FCPXML Params Agent — documentary-junior-editor v5.12 (August 2026)*
-*Read `SKILL.md` first for pipeline overview and folder structure.*
-*The v4-era parser-format mismatch is resolved — `parse_params_md` consumes
-the canonical handoff format above (Clip Types table + per-clip_type
-sections + `_resolve_reference_file` path handling). Open items touching
-this agent: Q9 duplicate-media-ref-ID rule (under review, see Completeness
-Check) and frame-rate/tcFormat sourcing from the source format (tracked in
-`skill-review-2026-06-10.md`).*
-*v5.13: speaker keys hardened — must equal the tagged-quotes `speaker` values; joint interviews split into per-speaker rows.*
-*v5.15: no changes for this agent — release covers the viewer's edit/step versioning model (see CHANGELOG).*
-*v5.16: no changes for this agent — release covers the Valley Outreach 2026 close (editorial posture in SKILL-edit, Intro opt-in, HH:MM:SS:FF canonical, viewer + build fixes; see CHANGELOG).*
-*v5.17: no changes for this agent — release covers Jeff's editing method, the recurring-ideas check and the per-speaker TC offset (see CHANGELOG).*
+*FCPXML Params Agent — documentary-junior-editor v5.17. Read `SKILL.md` first for pipeline overview and folder structure.*

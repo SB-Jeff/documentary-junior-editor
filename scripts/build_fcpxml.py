@@ -574,8 +574,8 @@ def _v5_entry_to_segment_quotes(
             "scripts/editcuts_to_segments.py "
             "(python3 scripts/editcuts_to_segments.py <cut_file> "
             "--source-pool <tagged-quotes-v[N].json> -o <converted.json>), "
-            "then build from the converted file. See SKILL-edit.md "
-            "\"Fulfilling an export request\"."
+            "then build from the converted file. See "
+            "SKILL-edit-ref-export-handoff.md, \"Fulfilling an export request\"."
         )
 
     out = []
@@ -766,8 +766,8 @@ def _load_v5(data: dict, source_pool: dict, path: str) -> dict:
                 file=sys.stderr,
             )
 
-    # Non-spoken entries aren't yet rendered by this script — surface what
-    # got dropped so the FCPXML Agent can flag the gap to the user.
+    # Non-spoken entries are rendered as title gaps in the spine — report the
+    # per-type counts so the FCPXML Agent can tell the user what was placed.
     type_counts = {}
     for e in non_spoken:
         type_counts[e.get("type", "?")] = type_counts.get(e.get("type", "?"), 0) + 1

@@ -18,7 +18,7 @@ break on two separate projects (h-s-ibew-2026, epicor-rf-fager).
 This module is the durable, tested replacement for that improvisation. It is the
 exact inverse of `build_quotes_viewer.migrate_entry_trims` (which goes
 `segments[]` → `_editCuts`). The Edit Agent runs it as its export-fulfillment
-step (see SKILL-edit.md, "Fulfilling an export request"); the output JSON is
+step (see SKILL-edit-ref-export-handoff.md, "Fulfilling an export request"); the output JSON is
 consumed unchanged by `build_fcpxml.py`.
 
 THE MID-SEGMENT LIMITATION (v5.7, still true)

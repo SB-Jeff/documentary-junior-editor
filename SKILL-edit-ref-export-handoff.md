@@ -58,9 +58,15 @@ the same way the Orchestrator launches downstream agents:
    read `SKILL-fcpxml-params.md` + `SKILL-fcpxml.md` and follow them exactly:
    build the `{window}` cut for `[slug]` from the **converted**
    `.segments.json` file (not the raw `cut_file`) plus the
-   project's handoff context (fcpxml-params, edit-handoff, act-structure per
-   `pipeline-state.json`), and save to `out_fcpxml`. (Set its model to Sonnet.)
-5. When it finishes, **rewrite `export-request.json` with `status: "built"`**
+   project's handoff context (fcpxml-params and act-structure per
+   `pipeline-state.json`; edit-handoff if one exists), and save to
+   `out_fcpxml`. Tell it not to write `export-request.json` or
+   `pipeline-state.json` — you do, in step 5, after checking its result.
+   (Set its model to Sonnet.)
+5. When it finishes, confirm the file exists at `out_fcpxml` and that its
+   result reports the verify check passed. If either is not true, leave the
+   request as `"requested"` and tell Jeff what failed. Otherwise
+   **rewrite `export-request.json` with `status: "built"`**
    (add `built_at` and the final `out_fcpxml`), update `pipeline-state.json`,
    and tell Jeff in chat where the `.fcpxml` landed so he can import it — and
    surface any fidelity-note entries so he knows which points to refine in FCP.
@@ -127,11 +133,12 @@ End with the standard handoff footer:
   sonnet-4.6; in the live loop you launch it yourself, above):
 
 > Read `documentary-junior-editor/SKILL-fcpxml.md` and run the FCPXML Agent
-> for this project. The Edit Agent has emitted round [N] with timeline
+> for this project, by hand, with no export request. The Edit Agent has
+> emitted round [N] with timeline
 > `handoffs/[project-slug]/trimmed-quotes-v[N].json` and handoff
 > `handoffs/[project-slug]/edit-handoff-v[N].md` (flat `handoffs/` on
 > single-project folders). Generate
-> `[ProjectName]_rough_cut_v[N].fcpxml` and report back when complete.
+> `[project-slug]_rough_cut_v[N].fcpxml` and report back when complete.
 ```
 
 #### 2. `trimmed-quotes-v[N].json` (in the resolved handoff directory)
@@ -230,8 +237,8 @@ Notes on the schema:
 - An entry with `type: "interstitial"` has `text` and `estimated_seconds`,
   no source quote.
 - An entry with `type: "context_beat"` is a placeholder for content Jeff
-  will research; the FCPXML Agent leaves a gap of `estimated_seconds` and
-  notes the gap in the FCPXML.
+  will research; the FCPXML build renders it as a titled gap of
+  `estimated_seconds` reading `[CONTEXT BEAT: <intent>]`.
 - Entries 21a, 14, 21b are an intercut — quote #21 wraps around
   quote #14. The FCPXML Agent generates separate clips for each entry.
 - `target_runtime_seconds` and `estimated_runtime_seconds` set the gap
