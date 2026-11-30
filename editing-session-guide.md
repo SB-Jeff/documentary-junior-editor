@@ -1,5 +1,5 @@
 # Documentary Junior Editor — Editing Session Guide
-### Version 5.16 | September 2026
+### Version 5.17 | October 2026
 
 ## Overview
 
@@ -9,7 +9,7 @@ This guide walks through running the full documentary editing pipeline from star
 
 Jeff drives every creative decision — the agents do the heavy lifting between decision points.
 
-The pipeline has ten agents (v5.5):
+The pipeline has ten agents:
 - **Step 0** Transcription · **Step 1** Creative Context · **Step 2** Orchestrator (launches FCPXML Params + Transcript ×N as sub-agents) · **Step 3** Synthesis · **Step 4** Edit ↔ FCPXML loop (multi-round, optionally with Editing Coach between rounds) · **Step 5a** Editing Coach (at-close) · **Step 5b** Skill Review
 
 Each agent declares its required model in its SKILL frontmatter. Every handoff document closes with a "Next agent + model + launch prompt" footer so transitions between sessions are paste-and-pick rather than reconstructed from memory.
@@ -25,7 +25,7 @@ Running each stage as its own session (the classic per-stage pattern below) also
 
 ## Before You Start: Confirm the Skill Is Up to Date
 
-The `documentary-junior-editor` skill evolves between projects — v5.10 (drift-linted docs, loud `build_fcpxml.py` failure exits, `--verify` reports, Skill Review approval gate) is the most recent example. Before launching any new project (or any new session within an active project), confirm the local copy of `documentary-junior-editor/` matches the latest on GitHub. If it doesn't, pull first.
+The `documentary-junior-editor` skill evolves between projects. Before launching any new project (or any new session within an active project), confirm the local copy of `documentary-junior-editor/` matches the latest on GitHub. If it doesn't, pull first.
 
 The repo lives at **github.com/SB-Jeff/documentary-junior-editor** and is normally cloned to two places on a working Mac:
 
@@ -93,14 +93,6 @@ you start fresh from a `git clone` (which does NOT include the gitignored `.env`
 you'll need to recreate the `.env` once on that copy.
 
 **You only do this once per machine.** It's not part of the per-project setup.
-
-### Deprecated: `secrets/assembly_ai.key` + git-crypt
-
-v5.0 used a git-crypt-encrypted key file in `secrets/assembly_ai.key`; v5.1 replaced
-this with the `.env` flow above. The deprecated `secrets/` artifact was removed from the
-master repo in v5.10 — if an old project copy still carries a `secrets/` folder, delete it
-there. If you encounter older docs referencing `git-crypt unlock`, ignore them
-— `.env` is the supported path.
 
 ---
 
@@ -216,7 +208,7 @@ original video file stays in place.
 **Model:** Opus 4.7
 **Session type:** Claude Code (or Cowork) — collaborative with Jeff. For Phase 0 Discovery, use a host with the Drive/Gmail connectors configured, or fall back to Jeff supplying the documents (the skill's connector fallback)
 
-**What's new in v5.0:** Phase 0 Discovery — the agent searches Google Drive (project folder by path or by keyword) and Gmail (project name + client domain) for relevant context, surfaces candidates with one-line summaries, and lets you approve which to ingest. Falls back to manual upload if Drive/Gmail connectors aren't connected.
+**Phase 0 Discovery:** the agent searches Google Drive (project folder by path or by keyword) and Gmail (project name + client domain) for relevant context, surfaces candidates with one-line summaries, and lets you approve which to ingest. Falls back to manual upload if Drive/Gmail connectors aren't connected.
 
 **Inputs needed in project folder:**
 - Interview transcripts in `transcripts/text/` (Transcription Agent produces these if needed; the Creative Context Agent will pause for it on launch if missing)
@@ -224,7 +216,7 @@ original video file stays in place.
 
 **Starter prompt — paste into a new session, Claude Code or Cowork (set model to Opus 4.7):**
 
-> You are the Creative Context Agent. Read `documentary-junior-editor/SKILL-creative-context.md` and follow it exactly. The project folder is mounted. First, run Phase 0 Discovery — search Google Drive and Gmail for project context (project name: [PROJECT NAME], client domain: [CLIENT DOMAIN if any]) and surface candidates for my approval. Then read all approved documents plus the interview transcripts in `transcripts/text/`, plus reference examples in `documentary-junior-editor/reference-examples/`. Work with me to develop and approve a 3-act narrative structure. Save `creative-brief-summary-v1.md` and `act-structure-v1.md` (or higher version) to `handoffs/`. Update `handoffs/pipeline-state.json`. If audio is detected without transcripts, pause and give me the Transcription Agent launch prompt before proceeding. If this SSD already hosts another project, establish the project slug for this deliverable up front and write all outputs to `handoffs/[project-slug]/` instead of flat `handoffs/`.
+> You are the Creative Context Agent. Read `documentary-junior-editor/SKILL-creative-context.md` and follow it exactly. The project folder is mounted. First, run Phase 0 Discovery — search Google Drive and Gmail for project context (project name: [PROJECT NAME], client domain: [CLIENT DOMAIN if any]) and surface candidates for my approval. Then read all approved documents plus the interview transcripts in `transcripts/text/`, plus `documentary-junior-editor/reference-examples/INDEX.md` and, in full, only the reference examples of the same type as this film. Work with me to develop and approve a 3-act narrative structure. Save `creative-brief-summary-v1.md` and `act-structure-v1.md` (or higher version) to `handoffs/`. Update `handoffs/pipeline-state.json`. If audio is detected without transcripts, pause and give me the Transcription Agent launch prompt before proceeding. If this SSD already hosts another project, establish the project slug for this deliverable up front and write all outputs to `handoffs/[project-slug]/` instead of flat `handoffs/`.
 
 **What happens:**
 1. Audio-detection check: if audio is present without transcripts, pause and provide Transcription Agent launch prompt
@@ -236,7 +228,7 @@ original video file stays in place.
 7. Agent emits versioned outputs and updates `pipeline-state.json`
 
 **Outputs saved to `handoffs/` (or `handoffs/[project-slug]/`):**
-- `creative-brief-summary-v[N].md` — editorial context and priorities (in v5.0 framing — "starting points, not constraints")
+- `creative-brief-summary-v[N].md` — editorial context and priorities (framed as "starting points, not constraints")
 - `act-structure-v[N].md` — Jeff-approved act labels and narrative roadmaps
 - `pipeline-state.json` updated
 
@@ -244,13 +236,13 @@ original video file stays in place.
 
 ---
 
-### Step 2: Orchestrator Agent (v5.5+)
+### Step 2: Orchestrator Agent
 
 **Skill file:** `SKILL-orchestrator.md`
 **Model:** Sonnet 4.6
 **Session type:** Claude Code (or Cowork) — single coordination session that launches sub-agents via the Task tool
 
-**What's new in v5.5:** This step replaces the prior pattern of launching N+1 separate Cowork sessions (one Transcript Agent per speaker plus one FCPXML Params Agent). A single Orchestrator session launches all of those as parallel sub-agents, waits for completion, validates outputs exist on disk, and hands off to Synthesis. For a 10-speaker project, this collapses 11 manual session launches into 1.
+**What it does:** A single Orchestrator session launches one Transcript Agent per speaker plus the FCPXML Params Agent as parallel sub-agents, waits for completion, validates outputs exist on disk, and hands off to Synthesis.
 
 **Starter prompt — paste into a new session, Claude Code or Cowork (set model to Sonnet 4.6):**
 
@@ -289,7 +281,7 @@ The standalone session pattern (one Cowork session per Transcript Agent, one for
 **Model:** Sonnet 4.6
 **Session type:** Claude Code (or Cowork) — mostly autonomous, surfaces cross-interview insights; runs fine in the same session as Step 2
 
-**What's new in v5.0:** Segments preserved through the merge. Cross-speaker version-consistency check (warns if speakers based on different Creative Context versions).
+**What it does:** Merges the per-speaker outputs with segments preserved, and runs a cross-speaker version-consistency check (warns if speakers are based on different Creative Context versions).
 
 **Starter prompt — paste into a new session, Claude Code or Cowork (set model to Sonnet 4.6):**
 
@@ -313,7 +305,7 @@ The Edit Agent and FCPXML Agent run as a multi-round loop until Jeff approves th
 
 **Skill file:** `SKILL-edit.md`
 **Model:** Opus 4.7
-**Session type:** the redesigned edit step runs as a **persistent app**, not a Cowork chat artifact — see `EDIT-SESSION-KICKOFF.md`. Two surfaces, same contract: the **local viewer** (served from the SSD, below) or the **hosted viewer in any browser** (Storyboard Ops — see "Variant: edit in the browser" below). Either way, one Claude Code session is the agent engine.
+**Session type:** the edit step runs as a **persistent app** — see `EDIT-SESSION-KICKOFF.md`. Two surfaces, same contract: the **local viewer** (served from the SSD, below) or the **hosted viewer in any browser** (Storyboard Ops — see "Variant: edit in the browser" below). Either way, one Claude Code session is the agent engine.
 
 **When to launch the viewer (where this sits in the pipeline).** The viewer is the Edit surface — it is **not** used in Steps 0–3. Run Steps 0–3 first (sessions 1–2 of the recommended grouping); the moment you can launch the viewer is when **Synthesis (Step 3)** has written the merged inputs to `handoffs/`:
 - `tagged-quotes-v[N].json` (merged, **with `segments[]`** — this is what the viewer loads)
@@ -321,14 +313,14 @@ The Edit Agent and FCPXML Agent run as a multi-round loop until Jeff approves th
 
 Once those exist, close out Cowork, open a **Claude Code session** (repo on `main`, current), and build + serve the viewer as the first thing you do (Session setup, below). That hand-off — Synthesis done → viewer up — is the boundary between Steps 3 and 4a.
 
-**What's new — the act-by-act live-partner redesign (supersedes the in-Cowork artifact model of v5.0–v5.10):**
+**How the edit step works — act by act, with the agent as a live partner:**
 - **Quotes are clay; the timeline is the work product.** Data model is segments + timeline entries; splitting is implicit (in the viewer, Split breaks #N → #Na/#Nb and Rejoin merges them back verbatim).
-- **Persistent local app, shared via disk — not a chat artifact.** The viewer is served by `viewer_save_server.py` and opened in Chrome; it autosaves the open edit's full working state to `handoffs/<slug>/edits/<edit>/current.json` on every edit. The Edit Agent reads that file at the top of each turn and writes `handoffs/<slug>/agent-cursor.json` as its read-acknowledgement (drives the staleness cue). The old `update_artifact` / `sendPrompt` / copy-paste paths are retired.
-- **Versioning = one main edit + a step history + Save-as alternatives (v5.15).** The Main edit is always saved. The agent writes the **History** as the work moves act to act ("Claude: Act 1 proposal", "Jeff: Act 1 revision" — Jeff's step closes when he says "move to Act 2"); every agent proposal lands as a step the viewer adopts live (no rebuild). **Save as** forks a named alternative with its own history; the agent assists on whichever edit is open. Files: `handoffs/<slug>/edits/<edit>/{edit,current}.json` + `steps/`; `scripts/edits_store.py` is the CLI. `viewer-state.json`, `editing-versions/` and checkpoints are retired (migrated once by the build).
+- **Persistent local app, shared via disk.** The viewer is served by `viewer_save_server.py` and opened in Chrome; it autosaves the open edit's full working state to `handoffs/<slug>/edits/<edit>/current.json` on every edit. The Edit Agent reads that file at the top of each turn and writes `handoffs/<slug>/agent-cursor.json` as its read-acknowledgement (drives the staleness cue).
+- **Versioning = one main edit + a step history + Save-as alternatives.** The Main edit is always saved. The agent writes the **History** as the work moves act to act ("Claude: Act 1 proposal", "Jeff: Act 1 revision" — Jeff's step closes when he says "move to Act 2"); every agent proposal lands as a step the viewer adopts live (no rebuild). **Save as** forks a named alternative with its own history; the agent assists on whichever edit is open. Files: `handoffs/<slug>/edits/<edit>/{edit,current}.json` + `steps/`; `scripts/edits_store.py` is the CLI.
 - **Three tiers: Quote Library → Timeline → Cuts.** Library = every catalogued quote (the categorize surface + rejected-quotes home; each not-used quote carries the agent's `agent_note`). Timeline = the working cut (membership `tight`). Cuts = recoverable bin (membership `loose`). Inside the Timeline view, a **Review | Edit** mode toggle — Review is a clean read with the agent's coherence **seam-flags** inline. Internal membership values stay tight/loose.
 - **Act by act, agent goes first.** Per act the agent presents its categorization (flagging low-confidence tags), builds an over-inclusive Timeline with a visible `agent_note` for every plausible quote it leaves out, then refines with Jeff. No step indicator — the views drive it.
 - **Full quote text inlined in chat on first reference.**
-- **Title-card-as-shortener** and **context-beat suggestions** as before. Title cards are authored: add/edit use one inline card, and removal is **Delete** (not Drop — there's no Library to return an authored card to).
+- **Title-card-as-shortener** and **context-beat suggestions.** Title cards are authored: add/edit use one inline card, and removal is **Delete** (not Drop — there's no Library to return an authored card to).
 
 **Inputs:**
 - `handoffs/tagged-quotes-v[N].json` (latest merged, with segments)
@@ -336,11 +328,11 @@ Once those exist, close out Cowork, open a **Claude Code session** (repo on `mai
 - `handoffs/creative-brief-summary-v[N].md`
 - `handoffs/transcript-summary-v[N].md`
 - For re-entry rounds: `handoffs/review-notes.md` (your notes from watching the previous FCPXML)
-- Reference examples in `documentary-junior-editor/reference-examples/`
+- `documentary-junior-editor/reference-examples/INDEX.md`, then in full only the reference examples of the same type as this film (`SKILL-edit.md`, "Reference Examples")
 
 **Session setup — build + serve the viewer.** Build the viewer with `build_quotes_viewer.py`, then start the app server: `python3 scripts/viewer_save_server.py --serve <handoffs/<slug>/<slug>_quotes_view.html> --root <ssd-root>`, and open `http://127.0.0.1:8765/` in Chrome. The server serves the viewer AND persists everything it writes — edits, steps, the tweak log, and the live `edits/<edit>/current.json` the agent reads each turn. The strip's **● Synced** pill confirms the channel is live (Offline = the server isn't running). Full kickoff in `EDIT-SESSION-KICKOFF.md`.
 
-**Variant: edit in the browser (hosted viewer / Storyboard Ops).** Instead of the local viewer, edit at **`https://storyboard-ops-app.vercel.app/p/<slug>`** from any browser — same contract, cloud store, files travel via `djed sync` (note: the hosted viewer still speaks the legacy v5.13 file contract — `viewer-state.json` / `editing-versions/` — until the edit/step model is ported to the app, a flagged follow-up) (agent side: `SKILL-edit.md` §"The cloud loop"; app details: `~/Desktop/storyboard-ops-app/START-HERE.md`). Proven end-to-end 2026-07-17 (§7 done-means test on epicor-rf-fager: browser edit + chat + named cut + export → synced down → verify-PASS FCPXML in FCP). Differences from the local flow:
+**Variant: edit in the browser (hosted viewer / Storyboard Ops).** Instead of the local viewer, edit at **`https://storyboard-ops-app.vercel.app/p/<slug>`** from any browser — same contract, cloud store, files travel via `djed sync` (note: the hosted viewer still speaks the legacy v5.13 file contract — `viewer-state.json` / `editing-versions/` — until the edit/step model is ported to the app, a flagged follow-up) (agent side: `SKILL-edit.md` §"The cloud loop"; app details: `~/Desktop/storyboard-ops-app/START-HERE.md`). Differences from the local flow:
 1. **Seed instead of serve.** After Synthesis, skip the local build/serve; run `~/Desktop/storyboard-ops-app/scripts/djed sync --slug <slug> --ssd-root <ssd-root>` once (full mode — assembles `viewer-data.json` from the handoffs and pushes it, plus cuts and handoff JSONs; the token comes from the app repo's `.env.local`). The project auto-creates in the cloud on first save.
 2. **Kickoff adds one clause:** tell the Edit Agent you're in the hosted viewer, so it runs the cloud loop — `djed sync --session-only` down at the top of every turn and up after writing its reply + `agent-cursor.json`, replying in `project-chat.json` (append-only) and reading `agent-feedback.json` 💬 comments as session input.
 3. **Chat lives in the viewer.** The in-viewer panel shows "Connected · reading your live edits" while the local session is attached (the viewer polls every ~4s); "Agent offline — messages will queue" when it isn't — queued messages are answered when the session next syncs.
@@ -350,15 +342,13 @@ Keep the Mac session + SSD up for the whole edit — the browser is the surface,
 **How an edit session runs, start to finish:**
 
 1. **Launch the viewer** — build + serve (commands above), open `http://127.0.0.1:8765/` in Chrome, confirm the **● Synced** pill. Keep the SSD mounted the whole session (if it unmounts, the server can't read its files — remount and restart the server).
-2. **Kick off the Edit Agent** — paste the round-1 starter prompt (below; full version in `EDIT-SESSION-KICKOFF.md`), set model to Opus 4.7. Name the first act to start on.
+2. **Kick off the Edit Agent** — paste the round-1 starter prompt (it is in `EDIT-SESSION-KICKOFF.md`; see below), set model to Opus 4.7. Name the first act to start on.
 3. **Work through the cadence — the agent goes first** (SKILL-edit "The cadence"). You set two things, and can change them at any time: whether the agent assembles **one act** before handing back (default) or roughs out **the whole film**; and who tightens — **you alone**, **the agent after a rubric check** (default), or **the agent asking about each cut**. The beats: quick categorize check → **Beat 1** agent assembles the over-inclusive Timeline (every entry with a reason, every omission with an `agent_note`) → **Beat 2** your assembly feedback (selection + order) → **Beat 3** tightening, once the whole film is arranged. When the agent tightens, it first shows you **how it intends to cut** (its rubric, with quoted examples) and asks about the calls it is least sure of; then it makes the finer cut, moving each cut to the Cuts bin with a reason and listing every one in chat — restore what you disagree with → **Beat 4** your own pass. Every sequenced proposal passes a **cold-read critic** first — a fresh-context subagent that reads the cut exactly as a viewer would (no transcripts, no rationale) and flags Rule-2 breaks; its note rides with the proposal and unresolved catches surface as seam-flags. **You direct; the agent edits.** Give a note in chat and the agent makes the change. Or change something yourself in the viewer to show it what you mean: it tells you what it thinks the change teaches and carries that through the rest of its cut. The session ends when you approve the agent's edit. In the viewer: drag to reorder within the act, **Cut → Cuts**, **Drop → Library**, **✎ Trim**, **Split/Rejoin**, **Point at this** to reference an exact quote. Beats are conversational turns, not UI gates.
-4. **Queue an Export when you want to watch a cut.** The viewer's **Export to Final Cut** writes the cut JSON + `export-request.json`; the Edit Agent picks it up on its turn and **launches the FCPXML Agent itself** (Step 4b, via the Task tool), then tells you where the `.fcpxml` landed. Import it via the **XML-Wash ritual** (standing procedure, proven ECI 2026-08-04 — never import pipeline XMLs directly into the master library): File → Import → XML into the disposable "XML Wash" library, then drag the imported *project* into the master library's edit event choosing **"Project without media"** — FCP relinks to the master multicams by uid, zero duplicates. Full ritual + rationale in `SKILL-fcpxml-params.md`.
+4. **Queue an Export when you want to watch a cut.** The viewer's **Export to Final Cut** writes the cut JSON + `export-request.json`; the Edit Agent picks it up on its turn and **launches the FCPXML Agent itself** (Step 4b, via the Task tool), then tells you where the `.fcpxml` landed. Import it via the **XML-Wash ritual** (standing procedure — never import pipeline XMLs directly into the master library): File → Import → XML into the disposable "XML Wash" library, then drag the imported *project* into the master library's edit event choosing **"Project without media"** — FCP relinks to the master multicams by uid, zero duplicates. Full ritual + rationale in `SKILL-fcpxml-params.md`.
 5. **Watch, then iterate.** Approve the cut, or append notes to `handoffs/review-notes.md` and re-enter for round N+1 (re-entry prompt below). Loop 4a ↔ 4b until you approve.
 6. **At close** — the Edit Agent writes `edit-agent-lessons-v[N].md`; proceed to Step 5a/5b.
 
-**Starter prompt — round 1 (set model to Opus 4.7; see `EDIT-SESSION-KICKOFF.md` for the full version):**
-
-> You are the Edit Agent. Read `documentary-junior-editor/SKILL-edit.md` and follow it exactly — the act-by-act live-partner flow. The viewer is built and served at http://127.0.0.1:8765/. Read the latest handoffs per `pipeline-state.json` (act structure, creative brief, transcript summary, merged tagged-quotes) plus the reference examples. Each turn: read `handoffs/<slug>/edits/<open edit>/current.json`, then write `handoffs/<slug>/agent-cursor.json`; snapshot my step when I hand off an act and land every proposal with `scripts/edits_store.py propose`. Work act by act, you first — categorize + flag low-confidence tags, build the over-inclusive Timeline with `agent_note` reasons for what you leave out, then refine with me. Preserve both Cardinal Rules. When I queue an Export (`export-request.json`), launch the FCPXML Agent yourself via the Task tool. Save `handoffs/edit-handoff-v1.md`, `handoffs/trimmed-quotes-v1.json`, and update `pipeline-state.json`. Start with the Intro act.
+**Starter prompt — round 1 (set model to Opus 4.7):** the prompt is the quoted block in `EDIT-SESSION-KICKOFF.md`, step 3. Paste it with `<slug>` and `<ssd-root>` filled in, and make its last line name the act you want to start on. A separate Intro act is opt-in, so the first act is whichever one you name.
 
 **Re-entry prompt — round 2+ (after watching FCPXML in FCP):**
 
@@ -366,11 +356,11 @@ Keep the Mac session + SSD up for the whole edit — the browser is the surface,
 
 **Outputs saved to `handoffs/` per round:**
 - `edit-handoff-v[N].md` — structured handoff for the FCPXML Agent (paper cut state, notes, key files)
-- `trimmed-quotes-v[N].json` — timeline of entries with `segments[]` and `membership`, all editorial decisions. This is the full-timeline export; the Timeline-only export of the same round writes the separate `trimmed-quotes-v[N]-tight.json` — distinct filenames, the two never overwrite each other.
+- `trimmed-quotes-v[N].json` — the round's timeline of entries with `segments[]` and `membership`, saved by the Edit Agent at round close. (The viewer's **Export to Final Cut** writes separate per-edit files, `trimmed-quotes-<edit>-tight.json` for the Timeline and `trimmed-quotes-<edit>.json` for the full timeline; those are what an export is built from.)
 - `[project-slug]_quotes_view.html` — the built viewer served as the app (rebuilt per round; same name across rounds).
 - `edits/<edit>/current.json` / `agent-cursor.json` — the live-partner channel (working state ↔ read-acknowledgement). `edits/<edit>/steps/NNN-<who>-<label>.json` — the step history; `edits/<edit>/edit.json` — the edit's name + `forked_from`.
 
-**Viewer Export behavior (redesign):** Export writes the cut JSON per edit (Timeline → `trimmed-quotes-<edit>-tight.json`, full timeline → `trimmed-quotes-<edit>.json`) and **queues** `handoffs/<slug>/export-request.json`. The **Edit Agent fulfils it** — on its turn it reads the request and launches the FCPXML Agent itself via the Task tool, then marks the request `built`. No copy-paste, no new Cowork session; the viewer does **not** build FCPXML itself.
+**Viewer Export behavior:** Export writes the cut JSON per edit (Timeline → `trimmed-quotes-<edit>-tight.json`, full timeline → `trimmed-quotes-<edit>.json`) and **queues** `handoffs/<slug>/export-request.json`. The **Edit Agent fulfils it** — on its turn it reads the request and launches the FCPXML Agent itself via the Task tool, then marks the request `built`. No copy-paste, no new Cowork session; the viewer does **not** build FCPXML itself.
 
 **At project close (once, not per round):**
 - `edit-agent-lessons-v[N].md` — the Edit Agent's own capture of editorial lessons, structural patterns, and schema/tooling gaps from the session (SKILL-edit.md Phase 7, item 5). This is the lightweight, reliable feedback path: the Editing Coach and Skill Review Agents read it as a first-class input, and it stands on its own if neither runs.
@@ -381,46 +371,42 @@ Keep the Mac session + SSD up for the whole edit — the browser is the surface,
 **Model:** Sonnet 4.6
 **Session type:** normally a sub-agent launched by the Edit Agent (Task tool, via `export-request.json`); standalone Claude Code (or Cowork) for surgical re-runs — mostly autonomous
 
-**What's new in v5.0:**
+**How generation works:**
 - **Branched generation by `clip_type`.** Multicam → `<mc-clip>` references with angle selection (existing). Single-clip → `<asset-clip>` references directly with format, tcFormat, audioRole. Captions match against direct children of `<asset-clip>` in the single-clip case. Mixed projects handled per-interview.
 - **Segment-aware clip generation.** Each timeline entry's `segments[]` produces one clip per source segment in entry order. Internal drops within an entry produce gaps in the source-clip play but stay within the entry's clip cluster.
-- **Caption-matcher TC-window optimization** promoted to standard practice (±15s buffer per quote).
-
-**What's new in v5.7 (from the Hammer NER 2026 FCPXML review):**
-- **Cut-selection confirmation (Phase 1, step 1.6).** Before generating, the agent counts timeline entries by `membership` and states both cuts — the **loose** cut (all entries) and the **tight** cut (membership-tight entries only) — with entry counts and approximate runtimes, then asks which to emit: loose, tight, or both. It does not assume the handoff's designated cut. Removes the regenerate-when-Jeff-wanted-the-other-cut round-trip.
+- **Caption-matcher TC-window optimization** is standard practice (±15s buffer per quote).
+- **No cut-selection question on an export.** The window (Timeline or full timeline) is decided when you click Export, and the build uses every entry in the file it is given. Only a by-hand run on a round file asks which file to build.
 - **Reference FCPXML required for all projects.** The Params Agent must set the reference FCPXML (`Project Sample.fcpxmld`) even on all-multicam projects — `build_fcpxml.py` needs it for the project skeleton. (See Step 2 / SKILL-fcpxml-params.md.)
-- **Speaker keys must match the timeline.** Params speaker names come from the Synthesis `speaker` field, not FCPXML media metadata. (See Troubleshooting — as of v5.10 a mismatch fails loudly instead of silently dropping clips.)
-
-**What's new in v5.10:**
+- **Speaker keys must match the timeline.** Params speaker names come from the Synthesis `speaker` field, not FCPXML media metadata. (See Troubleshooting — a mismatch fails loudly instead of silently dropping clips.)
 - **Loud failure exits.** `build_fcpxml.py` exits non-zero on verbatim truncation (a quote sentence fails caption matching — exit 4) or on speaker misses / zero-clip output (exit 6), with a prominent warning block. The output FCPXML is still written either way — non-zero means "written but incomplete," not "no file." `--allow-partial` downgrades these to warnings with exit 0; use it only when Jeff has explicitly said a partial cut is acceptable.
 - **`--verify` report (always pass it).** Emits `<output_basename>.verify.json` next to the output: per-speaker clip counts vs. expected, per-entry segment clip counts, clip_type sanity checks, truncated sentences, and act-divider count. The agent reads this report instead of hand-counting clips in the output XML.
-- **Non-spoken entries are currently dropped.** Explicit `title_card` / `interstitial` / `context_beat` timeline entries are NOT yet rendered by the script — it drops them with a stderr warning listing per-type counts (tracked as W2/C6 in `skill-review-2026-06-10.md`). Act-boundary divider cards are unaffected. The agent must tell Jeff exactly which entries won't appear in the cut.
+- **Title cards, interstitials and context beats are rendered.** Each becomes a titled gap in the timeline for its estimated duration; a context beat reads `[CONTEXT BEAT: <intent>]` until you replace it. Act-boundary divider cards are added automatically as well.
 
 **Starter prompt — round N (set model to Sonnet 4.6):**
 
-> You are the FCPXML Agent. Read `documentary-junior-editor/SKILL-fcpxml-params.md` and `documentary-junior-editor/SKILL-fcpxml.md` and follow them exactly. The project folder is mounted. Per `handoffs/pipeline-state.json`, read the latest `handoffs/fcpxml-params-v[N].md`, `handoffs/trimmed-quotes-v[N].json` (timeline entries with segments and membership; check for a `-tight` sibling export), `handoffs/edit-handoff-v[N].md`, and `handoffs/act-structure-v[N].md`. Cross-reference timecodes against the captioned FCPXMLs in `XML/exports/`, branch generation logic by per-interview `clip_type`, and emit one clip per source segment per timeline entry. **Before generating, count the entries by membership, state the loose cut (all entries) vs. tight cut (membership-tight only) with entry counts, and ask me which cut(s) to produce — loose, tight, or both — and don't generate until I confirm.** Run `build_fcpxml.py` with `--verify` and read the `.verify.json` report rather than hand-counting clips. If the script exits non-zero (truncation = exit 4, speaker miss / zero clips = exit 6 — the file is still written), report exactly what failed; do not pass `--allow-partial` without my explicit say-so. If the script warns that non-spoken entries (title_card/interstitial/context_beat) were dropped, list them for me. Save the output to `XML/imports/[project-slug]_rough_cut_v[N].fcpxml` (and/or `_tight_cut_v[N].fcpxml`, or `_reduction_v[N].fcpxml` if the round was a Reduction emission). Update `handoffs/pipeline-state.json`.
+> You are the FCPXML Agent, run by hand with no export request. Read `documentary-junior-editor/SKILL-fcpxml-params.md` and `documentary-junior-editor/SKILL-fcpxml.md` and follow them exactly (the "When run by hand" case). The project folder is mounted. Per `handoffs/pipeline-state.json`, read the latest `handoffs/fcpxml-params-v[N].md`, `handoffs/trimmed-quotes-v[N].json`, `handoffs/act-structure-v[N].md`, and `handoffs/edit-handoff-v[N].md` if it exists. Run `build_fcpxml.py` with `--verify` and read the `.verify.json` report rather than hand-counting clips. If the script exits non-zero (truncation = exit 4, speaker miss / zero clips = exit 6 — the file is still written), report exactly what failed; do not pass `--allow-partial` without my explicit say-so. Save the output to `XML/imports/[project-slug]_rough_cut_v[N].fcpxml`. Update `handoffs/pipeline-state.json`.
 
 **Output:**
-- `[project-slug]_rough_cut_v[N].fcpxml` (and/or `_tight_cut_v[N].fcpxml`, or `_reduction_v[N].fcpxml`) in `XML/imports/`, ready to import into Final Cut Pro
+- On an export: the request's output path, `XML/imports/[slug]_<edit>_<window>_cut.fcpxml`. On a by-hand run: `XML/imports/[project-slug]_rough_cut_v[N].fcpxml`. Either is ready to import into Final Cut Pro.
 - `<output_basename>.verify.json` alongside it — the `--verify` report the agent reads to confirm per-speaker/per-entry clip counts, clip_type sanity, and act-divider count
 
 **Done when:** Jeff imports the FCPXML into FCP, watches it, and either approves (proceed to Step 5a/5b) or appends notes to `handoffs/review-notes.md` and re-launches the Edit Agent for the next round.
 
 ---
 
-### Step 5a: Editing Coach Agent (at-close, v5.4+)
+### Step 5a: Editing Coach Agent (at-close)
 
 **Skill file:** `SKILL-editing-coach.md`
 **Model:** Opus 4.7
 **Session type:** Claude Code (or Cowork) — conversational
 
-**What it does:** Reads the Edit Agent's session feedback (the quote viewer's override log + Jeff's reasoning), identifies patterns where the Edit Agent's defaults diverged from Jeff's judgment, and turns those patterns into targeted updates to `SKILL-edit.md` and quote-viewer roadmap entries. Writes the Editing and Quote Viewer sections of the project's `lessons-learned.md`. Hands off to Skill Review via `skill-review-notes.md`.
+**What it does:** Reads the record of the edit session (the corrections log of Jeff's notes and the lessons the Edit Agent drew from them, the step history, the Edit Agent's lessons doc, and the viewer tweak log), identifies patterns where the Edit Agent's defaults diverged from Jeff's judgment, and turns those patterns into targeted updates to the Edit Agent's skill files (`SKILL-edit.md` and its `SKILL-edit-ref-*.md` reference files) and quote-viewer roadmap entries. Writes the Editing and Quote Viewer sections of the project's `lessons-learned.md`. Hands off to Skill Review via `skill-review-notes.md`.
 
 **Starter prompt — paste into a new session, Claude Code or Cowork (set model to Opus 4.7):**
 
-> Read `documentary-junior-editor/SKILL-editing-coach.md` and run the Editing Coach Agent for this project in **at-close mode**. Jeff has approved the final FCPXML cut. Read the saved viewer state, the tweak log (or fall back to my memory if not persisted), and the trimmed-quotes JSON variants. Walk me through the override patterns one cluster at a time, capture my reasoning per cluster, propose SKILL-edit.md diffs for my approval, file viewer roadmap entries, and write the Editing + Quote Viewer sections of `handoffs/[project-slug]/lessons-learned.md`. Leave a handoff note at `handoffs/[project-slug]/skill-review-notes.md` for the Skill Review Agent.
+> Read `documentary-junior-editor/SKILL-editing-coach.md` and run the Editing Coach Agent for this project in **at-close mode**. Jeff has approved the final FCPXML cut. Read `handoffs/[project-slug]/drafts/edit-session-corrections.md`, the step history in `handoffs/[project-slug]/edits/<edit>/steps/`, and `handoffs/[project-slug]/edit-agent-lessons-v[N].md` as your primary inputs, with the viewer tweak log (`edits/<edit>/tweak-log.json`), the saved viewer state and the exported cut files as supporting context. Walk me through the patterns one cluster at a time, capture my reasoning per cluster, propose skill-file diffs one at a time for my approval, file viewer roadmap entries, and write the Editing + Quote Viewer sections of `handoffs/[project-slug]/lessons-learned.md`. Leave a handoff note at `handoffs/[project-slug]/skill-review-notes.md` for the Skill Review Agent.
 
-Coach can also run **between-rounds** during Step 4 — invoke it after any Edit Agent round (typically between rough and tight) to course-correct the Edit Agent before the next pass. Use the same skill file, but tell it "between-rounds mode" in the prompt; output is a briefing for the next Edit Agent invocation rather than the full at-close ceremony.
+Coach can also run **between-rounds** during Step 4 — invoke it after any Edit Agent round (typically once an act's assembly is settled, or after an FCPXML round) to course-correct the Edit Agent before the next pass. Use the same skill file, but tell it "between-rounds mode" in the prompt; output is a briefing for the next Edit Agent invocation rather than the full at-close ceremony.
 
 **Coach is optional as of v5.7.** The Edit Agent now writes its own `edit-agent-lessons-v[N].md` at project close, so the feedback loop no longer depends on the tweak-log → Coach → Review chain firing. Run Coach when you want the deeper at-close conversation and SKILL-edit.md diffs; skip it when the Edit Agent's lessons doc already captures what the session taught. Skill Review (Step 5b) reads the lessons doc directly when Coach didn't run.
 
@@ -432,16 +418,16 @@ Coach can also run **between-rounds** during Step 4 — invoke it after any Edit
 **Model:** Opus 4.7
 **Session type:** Claude Code (or Cowork) — runs after Jeff approves the final cut
 
-**Scope (v5.4+): pipeline-wide concerns ONLY** — technical issues, system design observations, a Capability Audit, Jeff's forward-looking ideas, and the reference-example contribution. Editorial-pattern analysis (override patterns, rule promotion to `SKILL-edit.md`) is the Editing Coach's job; Skill Review reads Coach's `skill-review-notes.md` as an input but does not re-do that analysis. When Coach didn't run, it reads the Edit Agent's `edit-agent-lessons-v[N].md` directly and flags any editorial-philosophy items "→ Coach should fold into SKILL-edit.md."
+**Scope: pipeline-wide concerns ONLY** — technical issues, system design observations, a Capability Audit, Jeff's forward-looking ideas, and the reference-example contribution. Editorial-pattern analysis (override patterns, rule promotion to `SKILL-edit.md`) is the Editing Coach's job; Skill Review reads Coach's `skill-review-notes.md` as an input but does not re-do that analysis. When Coach didn't run, it reads the Edit Agent's `edit-agent-lessons-v[N].md` directly and flags any editorial-philosophy items "→ Coach should fold into SKILL-edit.md."
 
-**What's new in v5.9–v5.10:**
-- **Review Legibility (v5.9):** the agent opens with a "What I'm reviewing" summary (inputs read, inputs absent, checks about to run) and closes by restating what it looked at — the review is not a black box.
-- **MANDATORY approval gate (v5.10, Phase 6):** no SKILL file is written before Jeff approves the specific change. The agent presents each proposed edit in chat as a diff-style before/after, waits for approval, and applies only approved edits.
-- **Drift linter (v5.10):** `python3 scripts/lint_skill_drift.py` runs before proposing edits and again after applying them — version footers, agent counts, dead file references, retired symbols. All findings must be clean or explicitly acknowledged by Jeff.
+**How the review runs:**
+- **Review Legibility:** the agent opens with a "What I'm reviewing" summary (inputs read, inputs absent, checks about to run) and closes by restating what it looked at — the review is not a black box.
+- **MANDATORY approval gate (Phase 6):** no SKILL file is written before Jeff approves the specific change. The agent presents the proposed edits in chat one at a time, each as a diff-style before/after, waits for approval or rejection of each before showing the next, and applies only approved edits.
+- **Drift linter:** `python3 scripts/lint_skill_drift.py` runs before proposing edits and again after applying them — version footers, agent counts, dead file references, retired symbols. All findings must be clean or explicitly acknowledged by Jeff.
 
 **Starter prompt — paste into a new session, Claude Code or Cowork (set model to Opus 4.7):**
 
-> You are the Skill Review Agent. Read `documentary-junior-editor/SKILL-review.md` and follow it exactly. This project is complete and I've approved the final cut. Start with the Review Legibility summary — tell me what you're reading and which checks you'll run. Read Coach's `skill-review-notes.md` and the Coach-written `lessons-learned.md` sections if Coach ran; if not, read `handoffs/edit-agent-lessons-v[N].md` directly. Review `handoffs/pipeline-state.json` for the round-by-round trajectory plus the handoff files (all versions, not just latest). Your scope is pipeline-wide concerns only — Phase 1 technical issues, Phase 2 system design, Phase 3 Capability Audit, Phase 4 my forward-looking ideas — not Edit-Agent editorial analysis (that's Coach territory; flag anything editorial "→ Coach"). Write the System, Forward-Looking, and Reference Value sections of `lessons-learned.md`. Create `Final_Edit.txt` under `documentary-junior-editor/reference-examples/[project-name]/`, copy the raw transcripts there, and move the finished `lessons-learned.md` there. For skill-file updates: run `python3 scripts/lint_skill_drift.py` first, propose each edit to me as a diff-style before/after, wait for my approval, apply only approved edits, then re-run the linter until clean. End with the `commit-skill-changes` push block.
+> You are the Skill Review Agent. Read `documentary-junior-editor/SKILL-review.md` and follow it exactly. This project is complete and I've approved the final cut. Start with the Review Legibility summary — tell me what you're reading and which checks you'll run. Read Coach's `skill-review-notes.md` and the Coach-written `lessons-learned.md` sections if Coach ran; if not, read `handoffs/edit-agent-lessons-v[N].md` and `handoffs/drafts/edit-session-corrections.md` directly. Review `handoffs/pipeline-state.json` for the round-by-round trajectory plus the handoff files (the highest version of each, and prior versions only where `pipeline-state.json` shows meaningful re-runs). Your scope is pipeline-wide concerns only — Phase 1 technical issues, Phase 2 system design, Phase 3 Capability Audit, Phase 4 my forward-looking ideas, asked one question at a time — not Edit-Agent editorial analysis (that's Coach territory; flag anything editorial "→ Coach"). Write the System, Forward-Looking, and Reference Value sections of `lessons-learned.md`. Create `Final_Edit.txt` under `documentary-junior-editor/reference-examples/[project-name]/`, copy the raw transcripts there, move the finished `lessons-learned.md` there, and add the project's row to `reference-examples/INDEX.md`. For skill-file updates: run `python3 scripts/lint_skill_drift.py` first, propose the edits to me one at a time, each as a diff-style before/after, wait for my approval or rejection of each before showing the next, apply only approved edits, then re-run the linter until clean. End with the Push to GitHub block.
 
 **This is the self-learning loop** — every completed project makes the skill smarter for the next one. **Don't skip the commit step that follows** (see [After Session Review](#after-session-review-commit-skill-updates-back-to-github) below) — without it, the lessons stay trapped on whichever machine ran the review.
 
@@ -455,9 +441,9 @@ Coach can also run **between-rounds** during Step 4 — invoke it after any Edit
 | 1 | Creative Context | Opus 4.7 | Yes | act-structure-v[N].md (with Phase 0 Discovery) |
 | 2 | Orchestrator | Sonnet 4.6 | Light (plan confirmation only) | launches FCPXML Params + Transcript Agent (×N) as parallel sub-agents; validates 4N+1 output files |
 | 3 | Synthesis | Sonnet 4.6 | Light | merged tagged-quotes-v[N].json |
-| 4a | Edit (round N) — **Claude Code** (viewer served locally or hosted); viewer served locally | Opus 4.7 | Yes — heavy (live viewer app) | trimmed-quotes-v[N].json (+ -tight.json from Tight-window export) + edit-handoff-v[N].md |
+| 4a | Edit (round N) — **Claude Code** (viewer served locally or hosted); viewer served locally | Opus 4.7 | Yes — heavy (live viewer app) | trimmed-quotes-v[N].json + edit-handoff-v[N].md at round close; trimmed-quotes-<edit>[-tight].json on each Export |
 | ↻ | (optional) Editing Coach between rounds | Opus 4.7 | Yes (conversational) | coach-briefing-v[N].md |
-| 4b | FCPXML (round N) | Sonnet 4.6 | Light (loose/tight/both cut confirmation) | rough_cut_v[N].fcpxml (and/or tight_cut) + .verify.json report |
+| 4b | FCPXML (round N) | Sonnet 4.6 | None on an export (launched by the Edit Agent) | [slug]_<edit>_<window>_cut.fcpxml + .verify.json report |
 | ↺ | (Jeff watches; loops 4a → 4b until approved) |  |  |  |
 | 5a | Editing Coach (at-close) | Opus 4.7 | Yes (conversational) | Editing + Quote Viewer sections of lessons-learned.md; SKILL-edit.md diffs |
 | 5b | Skill Review | Opus 4.7 | Light | System + Forward-Looking + Reference Value sections of lessons-learned.md; reference-examples/[project]/ |
@@ -472,32 +458,21 @@ The Skill Review Agent (Step 5b) often produces changes to skill files, referenc
 
 If you skip this step, the lessons learned from this project stay trapped on whichever machine ran the review. The next project's agent will read stale skill files and make the same mistakes again.
 
-**Preferred path: use the `commit-skill-changes` helper.** This helper
-syncs SSD-side SKILL edits to the Desktop clone, reads a multi-line
-commit message from `.commit-message`, and pushes to GitHub in one step.
-From the project SSD's `documentary-junior-editor/` folder:
-
-```bash
-echo 'v5.2: TCCS Dr Pan & Testimonials review pass
-
-[paste full v5.2 CHANGELOG entry bullet list here, or shorter summary]' \
-  > .commit-message
-
-bash commit-skill-changes
-```
-
-If the helper is unavailable or you want fine-grained control, the manual
-`git` flow below also works.
-
 From the `documentary-junior-editor/` folder where the review ran:
 
 ```bash
 git status                                      # see what changed
-git diff CHANGELOG.md SKILL*.md                 # review the SKILL/changelog edits
-git add CHANGELOG.md SKILL*.md reference-examples/[project-name]/
+git diff CHANGELOG.md SKILL*.md editing-session-guide.md   # review the edits
+git add CHANGELOG.md SKILL*.md editing-session-guide.md \
+        reference-examples/INDEX.md reference-examples/[project-name]/
+git add <any other file the review changed: quotes-viewer-roadmap.md, a script, …>
 git commit -m "vX.Y: brief description of what changed"
 git push
 ```
+
+Compare `git status` with what you added: every file the review changed must be in the commit. List files explicitly; never `git add -A`.
+
+The `commit-skill-changes` helper at the repo root is not this path: it only works after its `SSD_DIR` line is pointed at the current project's `documentary-junior-editor/` folder, and it does not copy `reference-examples/`.
 
 If you're committing from the SSD copy and `git fetch` errors with `bad object refs/Icon?`, the SSD's `.git/` has macOS Finder icon artifacts in it. Clean them up first:
 
@@ -550,17 +525,17 @@ git pull
 
 **FCPXML Agent generates wrong clip references for a single-clip interview:** Check that `fcpxml-params-v[N].md` has `clip_type: single_clip` for that interview (FCPXML Params Agent should detect this automatically; if it didn't, re-run with explicit instruction). The FCPXML Agent branches on `clip_type` per interview.
 
-**FCPXML caption matcher times out on long interviews:** Fixed in v5.10 — TC-window narrowing shipped (`_narrow_caption_search_window` in `generate_fcpxml.py`, ±15s buffer around each segment's `startTC`/`endTC`); no manual caption pre-trimming is needed on any project. If a timeout still happens, either the fix regressed or the TCs in `tagged-quotes-v[N].json` are missing/unparseable — open the JSON and verify the source pool has populated `startTC`/`endTC` per segment. If TCs are absent, the matcher falls back to a full-range scan (the legacy behavior) and is slow accordingly; flag it to Jeff rather than hand-narrowing.
+**FCPXML caption matcher times out on long interviews:** The matcher narrows its search to a TC window (`_narrow_caption_search_window` in `generate_fcpxml.py`, ±15s buffer around each segment's `startTC`/`endTC`), so no manual caption pre-trimming is needed on any project. If a timeout happens, either that narrowing has regressed or the TCs in `tagged-quotes-v[N].json` are missing/unparseable — open the JSON and verify the source pool has populated `startTC`/`endTC` per segment. If TCs are absent, the matcher falls back to a full-range scan and is slow accordingly; flag it to Jeff rather than hand-narrowing.
 
 **Multi-speaker output FCPXML has missing or wrong-speaker clips:** Each speaker's captioned FCPXML has its own resources block, and they typically all start at `r2`. `build_fcpxml.py` resolves the collision automatically by merging per-speaker resources with dynamic ID remap (first speaker alphabetical keeps its IDs; subsequent speakers shift above the high-water mark). If you see a warning like "speaker 'X' source has no `<resources>`; skipping in merge", that speaker's source FCPXML is malformed — re-export from FCP. If clips reference the wrong speaker after import, check the FCPXML Params handoff for matching `Media Ref IDs` / `Asset Ref IDs` against the speaker filenames in `XML/exports/`.
 
-**Output FCPXML has very few clips, or zero:** The most common cause is a speaker-name mismatch between `fcpxml-params-v[N].md` and the timeline — `build_spine()` does an exact dict lookup on speaker name, so wrong/short/legacy names (e.g. params `Isiah` / `Mike & Janna Stern` vs. timeline `Isaiah Allen` / `Jana Stern` / `Mike Stern`) drop those speakers' clips. **The silent drop is fixed in v5.10:** the script now exits non-zero (exit 6) with a prominent warning block naming the zero-clip speakers, and the `--verify` report lists per-speaker clip counts — if speakers ever drop *silently* again, the fix regressed. Relatedly, an ambiguous speaker-source-file match (`find_speaker_fcpxml`'s fuzzy fallback hitting multiple files) now errors listing the candidates instead of silently binding the first sorted hit. Fix remains the same: the Params Agent must use the canonical `speaker` values from `tagged-quotes-v[N].json`, not FCPXML `<media name=...>` metadata (SKILL-fcpxml-params.md, v5.7). Re-run FCPXML Params with corrected keys, or normalize names before generating.
+**Output FCPXML has very few clips, or zero:** The most common cause is a speaker-name mismatch between `fcpxml-params-v[N].md` and the timeline — `build_spine()` does an exact dict lookup on speaker name, so wrong/short/legacy names (e.g. params `Isiah` / `Mike & Janna Stern` vs. timeline `Isaiah Allen` / `Jana Stern` / `Mike Stern`) drop those speakers' clips. The script exits non-zero (exit 6) with a prominent warning block naming the zero-clip speakers, and the `--verify` report lists per-speaker clip counts — if speakers ever drop *silently*, that is a regression to report. Relatedly, an ambiguous speaker-source-file match (`find_speaker_fcpxml`'s fuzzy fallback hitting multiple files) errors listing the candidates instead of silently binding the first sorted hit. The fix: the Params Agent must use the canonical `speaker` values from `tagged-quotes-v[N].json`, not FCPXML `<media name=...>` metadata (SKILL-fcpxml-params.md). Re-run FCPXML Params with corrected keys, or normalize names before generating.
 
-**Act-boundary title cards stack at the start of the timeline instead of at act positions:** Fixed in v5.10 — divider offsets now track cumulative spine duration, and `parse_act_structure()` also recognizes non-"Act"-prefixed headings (Intro/Opening/Epilogue etc.). Dividers land at their act boundaries; confirm the act-divider count in the `--verify` report. If you see stacking again, the fix regressed — report it, don't strip dividers by hand.
+**Act-boundary title cards stack at the start of the timeline instead of at act positions:** Divider offsets track cumulative spine duration, and `parse_act_structure()` recognizes non-"Act"-prefixed headings (Intro/Opening/Epilogue etc.), so dividers land at their act boundaries; confirm the act-divider count in the `--verify` report. If you see stacking, it is a regression — report it, don't strip dividers by hand.
 
-**Duplicate multicams appear in the FCP library after importing an FCPXML:** settled ECI 2026-08-04 — FCP *always* re-creates multicams as new browser items on direct XML import (matching uid does not make it reuse an existing multicam), so duplicates on direct import are inherent, not a regression. The fix is procedural: use the **XML-Wash import ritual** (import into a disposable Wash library, drag the project into the master library "without media" — the inter-library copy path deduplicates by uid). Also keep source exports fresh: if the editor has modified a multicam since the per-interview XMLs were exported, re-export them and re-run FCPXML Params before the next build. Full detail in `SKILL-fcpxml-params.md`.
+**Duplicate multicams appear in the FCP library after importing an FCPXML:** FCP *always* re-creates multicams as new browser items on direct XML import (matching uid does not make it reuse an existing multicam), so duplicates on direct import are inherent, not a regression. The fix is procedural: use the **XML-Wash import ritual** (import into a disposable Wash library, drag the project into the master library "without media" — the inter-library copy path deduplicates by uid). Also keep source exports fresh: if the editor has modified a multicam since the per-interview XMLs were exported, re-export them and re-run FCPXML Params before the next build. Full detail in `SKILL-fcpxml-params.md`.
 
-**`build_fcpxml.py` won't run / "no reference FCPXML" (v5.7):** The `## Reference FCPXML` field in `fcpxml-params-v[N].md` is blank or says "no single_clip interviews." The reference (`Project Sample.fcpxmld` in `XML/`) is required for *every* project — it supplies the project skeleton regardless of clip type. Re-run the Params Agent so it sets the field, or fill it in by hand from the sample XML in `XML/`.
+**`build_fcpxml.py` won't run / "no reference FCPXML":** The `## Reference FCPXML` field in `fcpxml-params-v[N].md` is blank or says "no single_clip interviews." The reference (`Project Sample.fcpxmld` in `XML/`) is required for *every* project — it supplies the project skeleton regardless of clip type. Re-run the Params Agent so it sets the field, or fill it in by hand from the sample XML in `XML/`.
 
 **FCPXML won't import into FCP:** `library_location`, `event_name`, and `event_uid` in `fcpxml-params-v[N].md` must match the destination FCP library — the FCPXML Params Agent extracts these from each speaker's source FCPXML, so a mismatch usually means the source FCPXMLs were exported from a different library than the one you're importing into. Re-export the captioned interviews from the destination library and re-run the FCPXML Params Agent. Multicam recognition on re-import relies on the `<media uid=...>` attribute being stable across exports (FCP keeps these stable on the source multicams).
 
@@ -568,11 +543,4 @@ git pull
 
 ---
 
-*v5.12 — August 2026 — see CHANGELOG.md for detailed version history.*
-
-*v5.13 (2026-08-26): checkpoint versioning + canonical editing-versions location + viewer side panel / restore-on-load — see CHANGELOG. Session flow unchanged.*
-
-*v5.15 (2026-09-17): viewer versioning redesign — one main edit + agent-written step History + Save-as alternatives (`edits/`, `scripts/edits_store.py`); replaces viewer-state.json / editing-versions / checkpoints. Session flow unchanged; the agent's proposals now land live without a rebuild.*
-
-*v5.16: one-session default with health check; Chrome as the single viewer instance; export as the natural break (Valley Outreach 2026).*
-*v5.17: no changes — the edit cadence change lives in SKILL-edit (see CHANGELOG).*
+*Editing Session Guide — documentary-junior-editor v5.17. Version history is in `CHANGELOG.md`.*

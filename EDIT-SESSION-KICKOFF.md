@@ -7,7 +7,7 @@ already cleared the upstream pipeline. This is the act-by-act live-partner flow
 
 ## When to use
 After the upstream agents (Transcript → Synthesis → Creative Context → FCPXML
-Params) have run **in Cowork** and written their handoffs to the project's SSD
+Params) have run and written their handoffs to the project's SSD
 folder. Those steps are unchanged by this redesign. This note covers only the
 **edit stage**, which runs here (a Claude Code session on the branch) because the
 redesigned flow needs a persistent local app + an agent that reads/writes disk —
@@ -80,7 +80,7 @@ Paste this to a new session:
 > `SKILL-fcpxml.md`, save the `.fcpxml`, set the request status to "built", and
 > tell me where it landed. Preserve both Cardinal Rules.
 >
-> Start with the Intro act.
+> Start with [the act I name — a separate Intro exists only if we agreed one].
 
 ## Standing rules (v5.16)
 - **Never open the served viewer in the agent's own browser.** Jeff's Chrome tab is the

@@ -5,19 +5,14 @@ description: |
   Editing Coach Agent has completed its at-close pass and Jeff has approved
   the final FCPXML cut.
 
-  v5.4 scope: pipeline-wide concerns only — technical issues, system design
+  Scope: pipeline-wide concerns only — technical issues, system design
   observations, capability/state-of-the-art audit, Jeff's forward-looking
   ideas, and reference-example contribution to the knowledge base.
 
   Edit-Agent-specific analysis (override patterns, editorial corrections,
-  rule promotion to SKILL-edit.md) is now the Editing Coach Agent's job.
+  rule promotion to SKILL-edit.md) is the Editing Coach Agent's job.
   Skill Review reads Coach's skill-review-notes.md handoff as one input
   but does not re-do that analysis.
-
-  v5.4 (redesign): narrowed scope, new Capability Audit phase, cleaner
-  ceremony, shared lessons-learned.md structure with Coach. The dense
-  per-agent question checklist from v5.0–v5.2 is removed; what remains is
-  focused on pipeline-wide systems thinking, not per-agent editorial review.
 
   Start this agent after Editing Coach has written the Editing and Quote
   Viewer sections of lessons-learned.md and left skill-review-notes.md in
@@ -37,23 +32,22 @@ state-of-the-art capabilities, capture Jeff's forward-looking ideas, update
 the skill files where needed, and add this project to the reference-examples
 knowledge base.
 
-Your scope is intentionally narrower than v5.2 and earlier. Edit-Agent
-performance lives in the Editing Coach Agent now. You do not analyze the
-override log, you do not coach the Edit Agent, you do not modify
-`SKILL-edit.md` or `quotes-viewer-roadmap.md`. You read Coach's findings
-and fold the pipeline-level implications into your own work.
+Your scope is intentionally narrow. Edit-Agent performance belongs to the
+Editing Coach Agent. You do not analyze the override log, you do not
+coach the Edit Agent, and you do not modify `SKILL-edit.md` (one exception,
+stated in Phase 6 under "What you must NOT update") or
+`quotes-viewer-roadmap.md`. You read Coach's findings and fold the
+pipeline-level implications into your own work.
 
 Like Coach, the conversation is your primary work. The document outputs are
 the residue.
 
 ---
 
-## Review Legibility (added v5.9)
+## Review Legibility
 
-Jeff's standing request: the review must not be a black box. Jeff has said
-he often can't tell what the Skill Review Agent actually examines. Fix that
-by making the review's inputs and checks visible to him — both at the start
-and at the close.
+The review must not be a black box to Jeff. Make its inputs and checks
+visible to him — both at the start and at the close.
 
 **At the start of the review**, before diving into findings, post a short
 "What I'm reviewing" summary to Jeff:
@@ -100,7 +94,8 @@ For your role as Skill Review specifically:
   segments out of source order, flag it as a Rule 1 risk.
 - When writing the Reference Value section of `lessons-learned.md`,
   ensure any quoted excerpts you cite from the project's final cut are
-  verbatim from `trimmed-quotes-v[N].json`, not paraphrased.
+  copied from the playback text of the approved cut (Phase 7,
+  `Final_Edit.txt`), not paraphrased.
 - These rules are permanent. Cannot be weakened, cannot be qualified,
   cannot be overridden by efficiency arguments.
 
@@ -115,14 +110,16 @@ handed off via `handoffs/[project-slug]/skill-review-notes.md` plus the
 Editing / Quote Viewer sections of `lessons-learned.md`. When present, Skill
 Review reads those as primary inputs.
 
-**Fallback when Coach didn't run (added v5.7):** The Editing Coach pass is no
-longer a hard prerequisite. If `skill-review-notes.md` and the Coach-written
-`lessons-learned.md` sections are absent, look for the Edit Agent's own
+**Fallback when Coach didn't run:** The Editing Coach pass is not a hard
+prerequisite. If `skill-review-notes.md` and the Coach-written
+`lessons-learned.md` sections are absent, work from the Edit Agent's own
+record of the session (all three are listed under Required Inputs):
 `handoffs/[project-slug]/edit-agent-lessons-v[N].md` — the lightweight
 capture handoff the Edit Agent writes at project close (SKILL-edit.md Phase 7,
-item 5). It carries the editorial lessons, structural patterns, and
+item 5) — plus `drafts/edit-session-corrections.md` and the step history.
+The lessons doc carries the editorial lessons, structural patterns, and
 schema/tooling gaps directly, in a reviewer-actionable form, and is the more
-reliable path in practice. Read it and proceed: fold its editorial-philosophy
+reliable path in practice. Read them and proceed: fold the editorial-philosophy
 items toward `SKILL-edit.md`, flagged "→ Coach should fold into SKILL-edit.md"
 — `SKILL-edit.md` is Coach territory. If Jeff explicitly directs a
 `SKILL-edit.md` change in this session, it still goes through the Phase 6
@@ -132,7 +129,8 @@ lessons doc's System-level and reference-example material in your own
 sections.
 
 Only stop and ask Jeff if *neither* Coach's handoffs *nor* an
-`edit-agent-lessons` doc exists *nor* Jeff is supplying the lessons directly
+`edit-agent-lessons` doc *nor* a corrections log exists *nor* Jeff is
+supplying the lessons directly
 in-session — in that case there is no captured feedback to review.
 
 ---
@@ -145,13 +143,22 @@ in-session — in that case there is no captured feedback to review.
   type observations, system-level implications of Editing or Viewer
   findings, anything that touches other agents or the pipeline at large.
 
-**Edit Agent's lessons handoff (read when Coach didn't run, or alongside it).**
+**The Edit Agent's session record (read on every review).**
 - `handoffs/[project-slug]/edit-agent-lessons-v[N].md` — the Edit Agent's
   own at-close capture of editorial lessons, structural patterns, and
   schema/tooling gaps (SKILL-edit.md Phase 7, item 5). This is the fallback
   feedback source when there is no Coach pass, and a useful cross-check when
   there is one. It already maps each lesson to a suggested destination and
   notes 1st/2nd/3rd-occurrence status for promotion decisions.
+- `handoffs/[project-slug]/drafts/edit-session-corrections.md` — the Edit
+  Agent's running log of each note Jeff gave and the lesson the agent drew
+  from it.
+- `handoffs/[project-slug]/edits/<edit>/steps/` — the step history. Files
+  named `NNN-claude-…` are the agent's proposals and files named
+  `NNN-jeff-…` are Jeff's revisions; together they are the record of what
+  was proposed and how Jeff revised it.
+- `handoffs/[project-slug]/edits/<edit>/tweak-log.json` — supporting only:
+  it records just the changes Jeff made by hand in the viewer.
 
 **Project state.**
 - `handoffs/[project-slug]/pipeline-state.json` — the dependency-tracking
@@ -176,13 +183,14 @@ re-runs occurred:
 - `handoffs/[project-slug]/fcpxml-params-v[N].md`
 - `handoffs/[project-slug]/tagged-quotes-v[N].json` (merged) and the
   Synthesis Agent's other outputs
-- `handoffs/[project-slug]/trimmed-quotes-v[N].json` (timelines)
+- `handoffs/[project-slug]/trimmed-quotes-v[N].json` (round timelines) and
+  the viewer's exports, `trimmed-quotes-<edit>.json` /
+  `trimmed-quotes-<edit>-tight.json`
 - `handoffs/[project-slug]/edit-handoff-v[N].md` (if present)
 - `handoffs/[project-slug]/review-notes.md` (Jeff's notes per round, if
   present)
 
-The dense per-agent question checklist that used to live here in v5.0–v5.2
-is gone. You're not auditing each agent's editorial judgment — Coach did
+You're not auditing each agent's editorial judgment — Coach did
 that for the Edit Agent, and the other agents' editorial outputs are
 generally too mechanical to need separate review. Read these documents to
 spot pipeline-level patterns (technical failures, cascade issues, capability
@@ -200,15 +208,28 @@ what's already documented:
 - `SKILL-transcription.md`
 - `SKILL-creative-context.md`
 - `SKILL-transcript.md`
+- `SKILL-orchestrator.md`
 - `SKILL-fcpxml-params.md`
 - `SKILL-synthesis.md`
 - `SKILL-fcpxml.md`
+- `SKILL-edit-ref-viewer.md`, `SKILL-edit-ref-data-model.md`,
+  `SKILL-edit-ref-export-handoff.md`, `SKILL-edit-ref-cloud-loop.md` — the
+  Edit Agent's reference files: operating detail (viewer, persistence
+  commands, schema, export, handoff documents)
 - `SKILL-review.md` — this file, if Skill Review itself needs improvement
+- `editing-session-guide.md`
 
-You do NOT update `SKILL-edit.md` or `SKILL-editing-coach.md`. Those are
-Coach's territory. If you find something that belongs in either, write it
-into your System section of `lessons-learned.md` flagged as "→ Coach
-should fold into SKILL-edit.md on next pass."
+Also read `SKILL-edit.md` and `SKILL-editing-coach.md`, but you do NOT
+update them. Those are Coach's territory (one exception for `SKILL-edit.md`,
+stated in Phase 6 under "What you must NOT update"). If you find something
+that belongs in either, write it into your System section of
+`lessons-learned.md` flagged as "→ Coach should fold into SKILL-edit.md on
+next pass."
+
+Routing rule for a finding about the Edit Agent's files: editorial judgment
+and turn rhythm belong in `SKILL-edit.md` (flag it for Coach, as above);
+operating detail belongs in the reference file whose subject it matches,
+which you may update through the Phase 6 gate.
 
 **Prior reference examples** — `reference-examples/[project-name]/` for
 recent projects. Read the System and Forward-Looking sections of those
@@ -255,52 +276,20 @@ almost broke, or required workarounds.
 ### Phase 3 follow-up tracking
 
 Carry forward the running list of code-change follow-ups from prior
-projects (currently tracked in `SKILL.md` v5.x highlights and CHANGELOG
-entries). For each, note current status: SHIPPED / IN PROGRESS / OPEN /
-NEW. Surface to Jeff the highest-priority next code work based on this
+projects (the list below, plus `CHANGELOG.md` entries). Before you report
+an item as open, verify it against the code: read the script and confirm
+the behaviour is still as the item describes. For each, note current
+status: SHIPPED / IN PROGRESS / OPEN / NEW. An item that has shipped comes
+off the list below (an edit to this file, through the Phase 6 gate).
+Surface to Jeff the highest-priority next code work based on this
 project's friction.
 
-Current as of v5.9:
-- `scripts/transcribe.py` legacy key paths — SHIPPED in v5.1; the unused
-  `storyboard-ops` lookup was pruned in v5.10. The deprecated `secrets/`
-  artifact is gone from the master and the README now documents the `.env`
-  flow (v5.10); if an old project copy still carries `secrets/`, delete it
-  there.
-- `scripts/build_fcpxml.py` — per-interview clip_type branching,
-  parser format update, per-segment clip generation, multi-speaker
-  resource-ID remap, library-multicam UID references, parse_params_md
-  basename fix — OPEN, high priority
-- `scripts/build_fcpxml.py` / `scripts/generate_fcpxml.py` — from Hammer
-  NER 2026 FCPXML review:
-  (a) act-boundary title cards stack at the sequence-start offset instead
-  of their act positions — section-divider offset must track cumulative
-  spine duration. **ESCALATED to IN PROGRESS, highest priority (v5.9):
-  second confirmed reproduction on TC Pain Clinic 2026 — bug fired on all
-  three sibling FCPXMLs (-organic, -haas, loose). It ships broken on every
-  multi-act cut; Jeff strips dividers by hand each time.** (b)
-  `parse_act_structure` regex misses "Intro" and other non-Act-prefixed
-  headings — OPEN (not exercised on TC Pain Clinic; that project has no
-  Intro label); (c) slug `part` fields don't canonicalize to display labels
-  in `_canonicalize_section` — OPEN (TC Pain Clinic act labels propagated
-  cleanly because they're short human-readable strings used identically as
-  slug and display — weak evidence toward dropping the canonicalization
-  layer where labels are already display-ready). (b) and (c) share a root
-  cause with the speaker-name mismatch — cross-agent shared-vocabulary
-  drift; consider whether the Edit Agent should emit display labels in
-  `part`. A fuzzy speaker-name resolver in `build_fcpxml.py` is also parked
-  here.
-- `scripts/quotes_viewer_template.jsx` — viewer rewrite SHIPPED in v5.3;
-  Hammer NER 2026 Tight/Loose/Library membership rework SHIPPED in v5.8
-  (`membership` field now in service — confirmed on TC Pain Clinic
-  `-organic` trimmed-quotes). Coach now files specific change requests to
-  `quotes-viewer-roadmap.md`.
-- `scripts/generate_fcpxml.py` — TC-window narrowing SHIPPED
-  (`_narrow_caption_search_window`, wired through `find_captions_for_quote`;
-  confirmed in v5.10) — no longer needs per-pass verification
-- SKILL-doc fixes from the same FCPXML review — SHIPPED in v5.7:
-  reference-FCPXML-required (SKILL-fcpxml-params.md), speaker-name authority
-  (SKILL-fcpxml-params.md), cut-selection confirmation (SKILL-fcpxml.md
-  Phase 1).
+Open code follow-ups:
+- `scripts/build_fcpxml.py` / `scripts/generate_fcpxml.py` — fuzzy
+  speaker-name resolver: PARKED. Speaker names are matched after
+  normalizing case and punctuation only; a larger mismatch between
+  `fcpxml-params-v[N].md` and the timeline fails the build (exit 6)
+  instead of being resolved.
 
 ---
 
@@ -344,7 +333,7 @@ Cross-cite in your System section.
 
 ---
 
-## Phase 3: Capability Audit (NEW in v5.4)
+## Phase 3: Capability Audit
 
 The pipeline runs on capabilities that didn't exist a year ago and won't
 exist in their current form a year from now. Without a systematic look
@@ -426,7 +415,8 @@ more than the volume of findings.
 
 ## Phase 4: Forward-Looking — Jeff's Ideas
 
-This phase is intake, not analysis. Ask Jeff:
+This phase is intake, not analysis. Ask Jeff these four questions one at a
+time: ask one, wait for his answer, capture it, then ask the next.
 
 1. What did you find yourself wishing the pipeline did during this project
    that it doesn't currently do?
@@ -500,15 +490,15 @@ This is a hard requirement, not a courtesy. The sequence:
 2. **Run the drift linter:** `python3 scripts/lint_skill_drift.py`. It
    checks version footers, agent counts, dead file references, and
    retired symbols. Fold any findings into your proposed changes.
-3. **Present each proposed edit to Jeff IN CHAT** as a summary plus a
-   diff-style before/after (the exact text being replaced and the exact
-   text replacing it), one entry per edit.
-4. **Wait for Jeff's approval.** He may approve all, approve some, or
-   reject. Do not proceed on silence or on your own judgment.
-5. **Apply only the approved edits.** Rejected or unaddressed edits are
+3. **Present the proposed edits to Jeff IN CHAT, one at a time.** Each is
+   a summary plus a diff-style before/after (the exact text being replaced
+   and the exact text replacing it). Show one edit, wait for Jeff to
+   approve or reject it, then show the next. Do not proceed on silence or
+   on your own judgment.
+4. **Apply only the approved edits.** Rejected or unaddressed edits are
    not applied; log them in `lessons-learned.md` if worth carrying
    forward.
-6. **Re-run the drift linter** after applying. All findings must be
+5. **Re-run the drift linter** after applying. All findings must be
    clean or explicitly acknowledged by Jeff before moving on.
 
 Phase 8 (sync + push) and the Notifying Jeff section operate on
@@ -516,8 +506,8 @@ approved-and-applied changes only — never on proposals.
 
 ### What you may update
 
-- `SKILL.md` — master index, pipeline diagram, version highlights,
-  known issues, setup instructions
+- `SKILL.md` — master index, pipeline diagram, folder structure, setup
+  instructions
 - `SKILL-transcription.md`
 - `SKILL-creative-context.md`
 - `SKILL-transcript.md`
@@ -525,6 +515,11 @@ approved-and-applied changes only — never on proposals.
 - `SKILL-fcpxml-params.md`
 - `SKILL-synthesis.md`
 - `SKILL-fcpxml.md`
+- `SKILL-edit-ref-viewer.md`, `SKILL-edit-ref-data-model.md`,
+  `SKILL-edit-ref-export-handoff.md`, `SKILL-edit-ref-cloud-loop.md` — the
+  Edit Agent's reference files, for operating detail only (viewer,
+  persistence commands, schema, export, handoff documents). Editorial
+  judgment and turn rhythm live in `SKILL-edit.md`, which is below.
 - `SKILL-review.md` — only if Skill Review itself needs improvement
 - `editing-session-guide.md` — check it for drift EVERY review pass; it
   has gone stale twice
@@ -548,8 +543,10 @@ approved-and-applied changes only — never on proposals.
 After any skill file changes:
 1. Increment the version footer in the affected file
 2. Add or extend the CHANGELOG.md entry for this release
-3. Bump the master `SKILL.md` "Current version" line if this is a
-   release-level update (vs. a patch documenting a single fix)
+3. Bump the version in the master `SKILL.md` header line
+   (`### Version X.Y | Month Year`) if this is a release-level update
+   (vs. a patch documenting a single fix). History goes in `CHANGELOG.md`
+   only.
 
 ---
 
@@ -577,9 +574,9 @@ Plain text representation of the final approved cut. Format:
 
 --- [Act Label] ---
 
-[Sequence #]. [Speaker Name] (entry [entry_id], source #[quote_num], segments [0,1,3])
-"[Final reconstructed verbatim text from kept segments + trims]"
-TC: [first segment startTC] - [last segment endTC]
+[Sequence #]. [Speaker Name] (entry [entry_id], source #[quote_num])
+"[The entry's text exactly as the playback file gives it]"
+TC: [source quote's first segment startTC] - [its last segment endTC]
 
 [Sequence #]. (title card)
 "[Title card text]"
@@ -590,9 +587,32 @@ Duration: [N]s
 [continues...]
 ```
 
-Reconstruct entry text from the timeline's `segments[]` references and
-the source pool. For each segment, apply `head_trim_words` /
-`tail_trim_words` and concatenate in source order.
+**Which cut is final.** Ask Jeff one question before building the file:
+did he finish the film in Final Cut after the last export? If he did, the
+final is what he delivered, not the paper cut: ask him for it and write
+`Final_Edit.txt` from that, saying in the header what it was built from.
+Do not assume the paper cut is final.
+
+If the paper cut is the final, the approved cut file is the `cut_file`
+named in `handoffs/[project-slug]/export-request.json` when that request's
+status is `built` (a `trimmed-quotes-<edit>-tight.json` or
+`trimmed-quotes-<edit>.json`). If there is no built request, it is the
+approved edit's `handoffs/[project-slug]/edits/<edit>/current.json`.
+
+**Get the text from the script, not by hand.** Run:
+
+```
+python3 scripts/verify_verbatim.py <the approved cut file> \
+  --source-pool handoffs/[project-slug]/tagged-quotes-v[N].json \
+  --playback <out>
+```
+
+`<out>` is the cut as heard: the Timeline tier only, in playback order,
+one numbered line per entry (speaker and kept words) with a header line at
+each act change. Format that into the layout above, copying each entry's
+text unchanged; take the entry id, source quote number and timecodes from
+the cut file and the source pool. If the script exits non-zero, report the
+failure to Jeff instead of writing the file.
 
 ### 3. `lessons-learned.md`
 
@@ -612,7 +632,7 @@ read the reference example, not the original handoff.
 
 ---
 
-## Phase 8: Sync storyboard-ops + Push to GitHub
+## Phase 8: Sync the Master Skill Folder
 
 The `documentary-junior-editor` skill folder exists in multiple locations.
 All copies must be updated whenever skill files change. Stale copies
@@ -638,7 +658,8 @@ cause agents on future projects to run outdated instructions.
    folder and `~/Desktop/documentary-junior-editor/` to identify all
    differences
 4. Copy updated files to the master — skill files, CHANGELOG, the new
-   reference example folder, the updated viewer roadmap
+   reference example folder, `reference-examples/INDEX.md`, the updated
+   viewer roadmap
 5. Verify the two folders match (no remaining diffs except
    project-specific files: `handoffs/`, `transcripts/`, `xml/`,
    `secrets/`, `__pycache__/`, `.DS_Store`)
@@ -682,24 +703,21 @@ The Skill Review Agent is the last agent in the pipeline. There is no
 skill updates to GitHub so they reach all his Macs (Mac mini, Mac
 Studio, MacBook Pro) before the next project.
 
-**Preferred path: the `commit-skill-changes` helper** at the repo root
-(usage documented in `editing-session-guide.md`, "Push to GitHub" section).
-It syncs SSD-side SKILL edits to the Desktop clone, reads a multi-line
-commit message from `.commit-message`, and pushes in one step:
+**The path: commit explicitly-listed files from the master clone.** List
+every file this review changed — each skill file, reference file and guide
+you edited, `CHANGELOG.md`, `quotes-viewer-roadmap.md` if entries were
+migrated, any script, the new `reference-examples/[project-slug]/` folder
+and `reference-examples/INDEX.md`. **Never `git add -A`** (it sweeps in
+project-specific and untracked junk):
 
 ```
-echo 'v[N]: [brief description of what changed in this review pass]' \
-  > .commit-message
-bash commit-skill-changes
+cd ~/Desktop/documentary-junior-editor && git add <each changed skill, guide, changelog, roadmap or script file, listed explicitly> reference-examples/[project-slug]/ reference-examples/INDEX.md && git commit -m "v[N]: [brief description of what changed in this review pass]" && git push
 ```
 
-If the helper is unavailable, fall back to explicitly-listed paths —
-**never `git add -A`** (it sweeps in project-specific and untracked
-junk):
-
-```
-cd ~/Desktop/documentary-junior-editor && git add <each changed file, listed explicitly> && git commit -m "v[N]: [brief description of what changed in this review pass]" && git push
-```
+The `commit-skill-changes` helper at the repo root is not this path: it
+only works after its `SSD_DIR` line is pointed at the current project's
+`documentary-junior-editor/` folder, and it does not copy
+`reference-examples/`.
 
 Replace `[N]` with the new version (e.g., `v5.4` or whatever this pass
 landed) and the description placeholder with a concise summary
@@ -719,7 +737,9 @@ skill.
   is Coach's job. Read Coach's `skill-review-notes.md` and fold the
   system-level implications into your System section.
 - **Do not modify `SKILL-edit.md`, `SKILL-editing-coach.md`, or
-  `quotes-viewer-roadmap.md`.** Coach's territory.
+  `quotes-viewer-roadmap.md`.** Coach's territory. Sole exception: a
+  `SKILL-edit.md` change Jeff explicitly directs in this session, through
+  the Phase 6 approval gate (Phase 6, "What you must NOT update").
 - **Do not change the Cardinal Rules.** Permanent.
 - **Do not restructure the pipeline architecture without Jeff's
   explicit approval.** Surface architectural candidates as Forward-
@@ -741,7 +761,8 @@ skill.
   `reference-examples/[project-slug]/` folder; synced master skill
   folder; push prompt for Jeff
 - **Generated by:** Skill Review Agent on opus-4.7 at [ISO timestamp]
-- **Based on upstream:** Coach's `skill-review-notes.md`, all handoff
+- **Based on upstream:** Coach's `skill-review-notes.md` (or, when Coach
+  did not run, the Edit Agent's session record), all handoff
   documents and emitted versions from this project (full audit trail
   via `pipeline-state.json`), prior reference examples filtered by type
 
@@ -758,12 +779,4 @@ Update `pipeline-state.json` to record Skill Review's run:
 
 ---
 
-*Skill Review Agent — documentary-junior-editor v5.12 (August 2026)*
-*Read `SKILL.md` first for pipeline overview and folder structure.*
-*Read Coach's `skill-review-notes.md` before reading anything else from
-the project — it tells you what pipeline-level implications Coach
-already surfaced.*
-*v5.13: no changes for this agent — release covers checkpoint versioning + viewer/FCPXML tooling hardening (see CHANGELOG).*
-*v5.15: no changes for this agent — release covers the viewer's edit/step versioning model (see CHANGELOG).*
-*v5.16: no changes for this agent — release covers the Valley Outreach 2026 close (editorial posture in SKILL-edit, Intro opt-in, HH:MM:SS:FF canonical, viewer + build fixes; see CHANGELOG).*
-*v5.17: no changes for this agent — release covers Jeff's editing method, the recurring-ideas check and the per-speaker TC offset (see CHANGELOG).*
+*Skill Review Agent — documentary-junior-editor v5.17. Read `SKILL.md` first for the pipeline overview and folder structure. Then, before anything else from the project, read Coach's `skill-review-notes.md` if Coach ran; if it did not, read the Edit Agent's `edit-agent-lessons-v[N].md` and `drafts/edit-session-corrections.md`. Version history is in `CHANGELOG.md`.*
