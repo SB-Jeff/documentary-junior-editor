@@ -738,13 +738,7 @@ function SplitPanel({ entry, markers, setMarkers, onSplit, onCancel }) {
       {sorted.length > 0 && (
         <div className="split-counter">
           Will create <strong>{sorted.length + 1}</strong> sub-quotes
-          {entry.source_quote_id && (
-            <>
-              {" "}(#{entry.source_quote_id}a, #{entry.source_quote_id}b
-              {sorted.length > 1 && <>, #{entry.source_quote_id}c</>}
-              {sorted.length > 2 && <>…</>})
-            </>
-          )}
+          {entry.source_quote_id && <>{" "}of #{entry.source_quote_id}, lettered in source order</>}
         </div>
       )}
       <div className="split-actions">
@@ -1788,18 +1782,51 @@ export default function QuotesView() {
         if (idx < 0) return;
         tl.splice(idx, 1, ...subEntries);
       },
-      `Split ${entry.entry_id} into ${subEntries.length} sub-quotes (#${entry.source_quote_id}a..)`,
+      `Split ${entry.entry_id} into ${subEntries.length} sub-quotes (${newIds.map((i) => "#" + i).join(", ")})`,
       {
         change_type: "split",
         entry_id: entry.entry_id,
         before: { entry_id: entry.entry_id, source_quote_id: entry.source_quote_id },
-        after: { sub_ids: subEntries.map((s) => s.entry_id) },
+        after: { sub_ids: newIds },
       }
+    // Splitting a part of an already-split quote (e.g. 1b) must not reuse a
+    // letter a sibling already holds — two cards with one entry_id make every
+    // button act on the wrong card. So after the splice, ALL parts of this
+    // source quote are re-lettered a, b, c… in source order (by where each
+    // part's kept text starts), wherever they sit in the timeline.
+    const firstKeptAt = (e) => {
+      const k = keptRangesOf(e._editCuts || [], original.length);
+      return k.length ? k[0][0] : original.length;
+    };
+    const relabelParts = (tl) => {
+      const parts = tl.filter((x) => x.source_quote_id === entry.source_quote_id && x._subLabel);
+      parts.sort((a, b) => firstKeptAt(a) - firstKeptAt(b));
+      parts.forEach((p, i) => {
+        const sub = letters[i] || `z${i}`;
+        p._subLabel = sub;
+        p.entry_id = `${entry.source_quote_id}${sub}`;
+        const base = (p.notes || "").replace(/\s*\(split [a-z0-9]+\)/gi, "").trim();
+        p.notes = (base ? base + " " : "") + `(split ${sub})`;
+      });
+    };
+    // Work out the final ids on a copy, for the log line below.
+    const preview = JSON.parse(JSON.stringify(getTimeline()));
+    const pIdx = preview.findIndex((x) => x.entry_id === entry.entry_id);
+    if (pIdx >= 0) {
+      const marked = subEntries.map((s) => ({ ...s, _justSplit: true }));
+      preview.splice(pIdx, 1, ...marked);
+      relabelParts(preview);
+      const finalIds = preview.filter((x) => x._justSplit).map((x) => x.entry_id);
+      subEntries.forEach((s, i) => { s._finalId = finalIds[i]; });
+    }
+    const newIds = subEntries.map((s) => s._finalId || s.entry_id);
+    subEntries.forEach((s) => { delete s._finalId; });
     );
     setSplittingEntryId(null);
     setSplitMarkers([]);
   }
 
+        relabelParts(tl);
   // ====== Rejoin (M3 T2 §D) — inverse of executeSplit ======
 
   // Split siblings share a source_quote_id and each carry a _subLabel ("a"/"b"/…)
