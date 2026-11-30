@@ -14,31 +14,27 @@ import { useState, useCallback, useRef, useEffect } from "react";
 //   2. REACT COMPONENT — universal, identical across projects. Bug fixes and
 //      feature changes happen here.
 //
-// Architecture (v5.0 + M2 view redesign):
-//   - Three top-level views, in workflow order: Quote Library / Timeline / Cuts
-//   - Quote Library shows every source quote + orphans (segments backend-only),
-//     a per-quote status badge (In timeline / In cuts / Not used), and any
-//     agent_note inline
-//   - Timeline view = the working cut (entries with membership "tight"); uses
-//     v4.0.1-style quote-block cards with character-range trim, scissors split,
-//     drag, ↑/↓, and per-entry Cut/Add Back membership verbs
-//   - Cuts view = entries cut from the Timeline (membership "loose"), as read
-//     cards with Restore → Timeline / Discard actions; replaces the old
-//     Tight/Loose window toggle
-//   - Internal membership values stay "tight"/"loose" (data/logic + export
-//     filename suffix); only the UI labels are Timeline/Cuts
-//   - Round dropdown loads from baked-in rounds; "Save as new round" writes
-//     directly to disk via window.cowork.callMcpTool (graceful no-op outside
-//     Cowork)
-//   - Send-to-agent panel: per-batch pending tweaks + a per-batch intent note;
-//     Send copies the batch to chat and appends it to the cumulative tweak log
-//   - "Talk to agent" sends iteratively — each Send is one batch, then the panel
-//     clears for the next while the cumulative log keeps every batch
-//   - Export is offered from the Timeline view: the default button writes the
-//     working (tight) cut to trimmed-quotes-v[N]-tight.json; a secondary "Full
-//     timeline" button writes the full cut (tight ∪ loose) to
-//     trimmed-quotes-v[N].json (so the two never overwrite each other), each
-//     with a ready-to-paste agent launch prompt naming that exact file
+// How it works (as of 2026-11-30):
+//   - The Edit Agent makes most changes; Jeff reads, reacts, and now and then
+//     shows what he means by editing a card. The viewer is the shared surface.
+//   - Three top-level views, in workflow order: Quote Library / Timeline / Cuts.
+//     Timeline has two modes: Edit (working cards) and Review (a clean read).
+//   - Every timeline entry is "tight" (plays — the Timeline) or "loose" (Cuts).
+//     Those are internal values; the UI only ever says Timeline / Cuts.
+//   - EDITS, not rounds: one Main edit that is always saved, plus "Save as"
+//     alternatives. Each edit has a working state (edits/<edit>/current.json,
+//     autosaved here and read by the agent every turn) and an append-only step
+//     History the agent writes (scripts/edits_store.py).
+//   - The agent lands a proposal as a step; this page polls, adopts it, and
+//     marks what changed against the step before (proposal review), holds it
+//     while a trim/split is open, and re-applies edits made while it arrived.
+//   - Seam flags, left-out notes, the lessons in force and the current rubric
+//     arrive live from disk; nothing needs a rebuild except new source quotes.
+//   - All writes go through the local app server (viewer_save_server.py).
+//     Export writes the cut JSON and queues a request for the agent, which
+//     launches the FCPXML Agent; the viewer never builds XML itself.
+//   - Internal names kept from the rounds era: `roundIndex` = the open edit's
+//     index, `cuts` = the list of edits, `workingByRound` = each edit's entries.
 //
 // ============================================================================
 // DATA BLOCK — Replaced per-project by build_quotes_viewer.py at build time.
@@ -49,7 +45,7 @@ const PROJECT_TITLE = "Subject Name — Project Name";
 // Project metadata (act labels, target runtime, speakers).
 const PROJECT_META = {
   slug: "project-slug",
-  ssd_root: "/Volumes/PROJECT_SSD",  // for callMcpTool save/export paths
+  ssd_root: "/Volumes/PROJECT_SSD",  // the project root the build read from
   // Header identity (option 2): eyebrow "Client · Project" over the edit name.
   // Both optional; the header falls back to PROJECT_TITLE when blank.
   client: "",
@@ -188,12 +184,6 @@ function membershipOf(entry) {
   if (!isSpoken) return "tight";
   const rec = entry.runtime_recommendation;
   return rec === "must-keep" || rec === "tight-candidate" ? "tight" : "loose";
-}
-
-// User-facing label for an internal membership value. Internal data/logic keeps
-// "tight"/"loose" everywhere; the UI shows "Timeline"/"Cuts".
-function membershipLabel(m) {
-  return m === "tight" ? "Timeline" : "Cuts";
 }
 
 // Speaker color palette — assigned in order of appearance.
@@ -703,42 +693,19 @@ function entryActOf(entry) {
 }
 
 // ============================================================================
-// callMcpTool helpers — direct write to disk for Save/Export, with graceful
-// no-op fallback when the viewer is opened outside Cowork.
-// ============================================================================
-
-function hasCallMcpTool() {
-  return typeof window !== "undefined" &&
-    window.cowork &&
-    typeof window.cowork.callMcpTool === "function";
-}
-
-async function callBash(command) {
-  if (!hasCallMcpTool()) {
-    return { ok: false, reason: "Not running in Cowork — callMcpTool unavailable" };
-  }
-  try {
-    const result = await window.cowork.callMcpTool("mcp__workspace__bash", { command });
-    return { ok: true, result };
-  } catch (e) {
-    return { ok: false, reason: String(e) };
-  }
-}
-
-// ============================================================================
-// persistFile — robust browser-first persistence (kickoff brief P1).
+// persistFile — every disk write goes through here.
 //
-// Tries three tiers, most-robust first, and reports which one wrote:
-//   1. "cowork"   — window.cowork.callMcpTool bash (inside Cowork)
-//   2. "helper"   — the local save-server (scripts/viewer_save_server.py) on
+// Two tiers, and the result says which one wrote:
+//   1. "helper"   — the local app server (scripts/viewer_save_server.py) on
 //                   localhost; writes the file to the correct path silently
-//   3. "download" — plain browser download (never-lose-data fallback)
+//   2. "download" — plain browser download (never-lose-data fallback, used for
+//                   an export when the server is not running)
 //
-// `relPath` is project-root-relative (e.g.
-// "handoffs/slug/editing-versions/v3.json"); the helper + download tiers use
-// it, while the Cowork tier prefixes PROJECT_META.ssd_root for the abs path.
-// Pass { allowDownload:false } for best-effort writes (e.g. the tweak log)
-// that should NOT spam a download on every call when no writer is available.
+// `relPath` is project-root-relative (e.g. "handoffs/slug/edits/main/current.json").
+// Pass { allowDownload:false } for best-effort writes (the autosave, the tweak
+// log) that must NOT spam a download on every call when the server is down.
+// (A third tier that wrote through the Cowork host was removed 2026-11-30:
+// the viewer is only ever served locally.)
 // ============================================================================
 
 // When the page is served over http (the app server), talk to the server that
@@ -792,22 +759,11 @@ async function persistFile(relPath, content, opts) {
   const allowDownload = !opts || opts.allowDownload !== false;
   const downloadName = (opts && opts.downloadName) || relPath.split("/").pop();
 
-  // Tier 1: Cowork.
-  if (hasCallMcpTool()) {
-    const absPath = `${PROJECT_META.ssd_root}/${relPath}`;
-    const dir = absPath.slice(0, absPath.lastIndexOf("/"));
-    const cmd = `mkdir -p "${dir}" && cat > "${absPath}" <<'__PERSIST_EOF__'\n${content}\n__PERSIST_EOF__`;
-    const { ok, reason } = await callBash(cmd);
-    if (ok) return { ok: true, method: "cowork", detail: absPath };
-    // fall through to helper/download if the Cowork write failed
-    var coworkReason = reason;
-  }
-
-  // Tier 2: local helper.
+  // Tier 1: the local app server.
   const helper = await saveViaHelper(relPath, content);
   if (helper.ok) return { ok: true, method: "helper", detail: helper.path };
 
-  // Tier 3: download.
+  // Tier 2: download.
   if (allowDownload && downloadFile(content, downloadName)) {
     return { ok: true, method: "download", detail: downloadName };
   }
@@ -815,7 +771,7 @@ async function persistFile(relPath, content, opts) {
   return {
     ok: false,
     method: "fail",
-    detail: helper.reason || coworkReason || "no writer available",
+    detail: helper.reason || "no writer available",
   };
 }
 
@@ -1279,6 +1235,7 @@ export default function QuotesView() {
     return next;
   }
 
+  const tweakLogCount = useRef({});   // edit slug -> how many edits the tweak log on disk holds
   async function readJson(rel) {
     const res = await fetch(`${SAVE_HELPER_URL}/read?path=${encodeURIComponent(rel)}`);
     if (!res.ok) return null;
@@ -1297,7 +1254,15 @@ export default function QuotesView() {
     if (st.source_act_overrides && typeof st.source_act_overrides === "object") {
       setSourceActOverrides(st.source_act_overrides);
     }
-    if (Array.isArray(st.pending_ops)) {
+    // The session's edit list is reloaded from the full tweak log (with its
+    // before/after detail); current.json only carries the recent, trimmed ones.
+    let logged = null;
+    try { logged = await readJson(`${editPathOf(cut)}/tweak-log.json`); } catch (_) { logged = null; }
+    if (logged && Array.isArray(logged.tweaks)) {
+      const ops = logged.tweaks.map((t, i) => ({ ...t, seq: t.seq || i + 1, op: t.change_type, ts: Date.parse(t.timestamp) || 0 }));
+      tweakLogCount.current[cut.slug] = ops.length;
+      setPendingOpsByRound((prev) => ({ ...prev, [idx]: ops }));
+    } else if (Array.isArray(st.pending_ops)) {
       setPendingOpsByRound((prev) => ({ ...prev, [idx]: st.pending_ops }));
     }
     takeAgentExtras(st);
@@ -1466,17 +1431,12 @@ export default function QuotesView() {
     const t = setTimeout(() => setAgentUpdate(null), 12000);
     return () => clearTimeout(t);
   }, [agentUpdate]);
-  // Per-round Talk-to-agent batch counter. Each op is tagged with the batch it
-  // was made in; Send advances the counter so the panel clears for the next
-  // batch while the cumulative log keeps every batch.
-  const [batchByRound, setBatchByRound] = useState(() => {
-    const init = {}; EDITS.forEach((_, i) => { init[i] = 1; }); return init;
-  });
-
   // applyLocalEdit records a structured op alongside the human-readable
-  // description. `meta` carries the fields the Editing Coach Agent reads from
-  // the persisted tweak log: entry_id, change_type, before/after state, and an
-  // optional free-text note. change_type defaults to opTag when not supplied.
+  // description. `meta` carries entry_id, change_type, before/after state and
+  // an optional note. The agent reads the recent ones in current.json
+  // (pending_ops); the full list is kept in tweak-log.json, which the Skill
+  // Review reads as supporting evidence at project close. change_type defaults
+  // to opTag when not supplied.
   const applyLocalEdit = useCallback((opTag, mutator, description, meta) => {
     // Kept so an edit made while a proposal is arriving can be re-applied on
     // top of it (overwrite guard).
@@ -1494,7 +1454,6 @@ export default function QuotesView() {
       const list = prev[roundIndex] || [];
       const op = {
         seq: list.length + 1,
-        batch: batchByRound[roundIndex] || 1,
         op: opTag,
         description,
         change_type: (meta && meta.change_type) || opTag,
@@ -1507,7 +1466,7 @@ export default function QuotesView() {
       };
       return { ...prev, [roundIndex]: [...list, op] };
     });
-  }, [roundIndex, batchByRound]);
+  }, [roundIndex]);
 
   // Within-act position of an entry — used to record reorder before/after.
   function actLocalIndex(tl, entryId) {
@@ -1576,7 +1535,6 @@ export default function QuotesView() {
   // Export → FCPXML Agent handoff modal. null when closed; otherwise carries the
   // written-file info + the ready-to-paste agent prompt.
   const [exportInfo, setExportInfo] = useState(null);
-  const [exportCopied, setExportCopied] = useState(false);
   // The export the viewer has queued for the Edit Agent (it launches the FCPXML
   // Agent itself — no copy-paste, no new session). Surfaced in edits/<edit>/current.json
   // and written to export-request.json; the agent owns its lifecycle.
@@ -1599,7 +1557,7 @@ export default function QuotesView() {
   // file on disk, handoffs/<slug>/edits/<edit>/current.json, autosaved
   // (debounced) on every edit. SKILL-edit reads that file at the top of each of its turns to
   // see the current cut — no copy-paste, no PDF-print. `persistState` drives the
-  // top-bar indicator: "saved" (written to disk via the app server / Cowork),
+  // top-bar indicator: "saved" (written to disk via the app server),
   // "saving", "offline" (no writer reachable — the app server isn't running), or
   // "error". It is the honest signal that disk-sharing with the agent is live.
   const [persistState, setPersistState] = useState({ state: "idle", at: null, detail: "" });
@@ -1702,9 +1660,8 @@ export default function QuotesView() {
   }
 
   // === Drag-to-reorder state (pointer-events based) ===
-  // Native HTML5 drag-and-drop is unreliable inside Cowork's sandboxed artifact
-  // iframe. Pointer events + setPointerCapture work in every context and are
-  // synthetically testable. The WHOLE card is a drag source (not just the
+  // Pointer events + setPointerCapture (not native HTML5 drag-and-drop) — they
+  // work in every context and are synthetically testable. The WHOLE card is a drag source (not just the
   // left-edge grip) — grabbing the quote is what Jeff reaches for — except over
   // buttons and the trim/text editors, which keep their normal behavior. A small
   // move threshold distinguishes a drag from a click, and text selection is
@@ -1997,6 +1954,7 @@ export default function QuotesView() {
     const cut = cuts[roundIndex];
     const tl = getTimeline();
     const ops = getPendingOps();
+    const latestStepMs = ((cut && cut.steps) || []).reduce((m, st) => Math.max(m, Date.parse(st.created_at) || 0), 0);
     return {
       schema_version: 1,
       kind: "edit-current",
@@ -2016,7 +1974,7 @@ export default function QuotesView() {
       counts: {
         timeline: tl.filter((e) => membershipOf(e) === "tight").length,
         cuts: tl.filter((e) => membershipOf(e) === "loose").length,
-        pending_ops: ops.length,
+        pending_ops: ops.filter((o) => (o.ts || 0) > latestStepMs - 1500).length,
       },
       // Jeff's LATEST SENT message (the composer clears on Send; the full
       // thread lives in the chat log below). Kept as pending_message so the
@@ -2052,9 +2010,12 @@ export default function QuotesView() {
         .map((l) => ({ id: l.id || null, text: l.text })),
       // Library recategorizations Jeff made since this build (entry-less retags).
       source_act_overrides: sourceActOverrides,
-      // Uncommitted tweaks since his last Send — the live correction signal.
-      pending_ops: ops.map((o) => ({
-        seq: o.seq, batch: o.batch, entry_id: o.entry_id,
+      // Jeff's edits SINCE THE LATEST STEP — the live correction signal. (It
+      // used to be every edit of the session, growing without end; the full
+      // record is in tweak-log.json.) 1.5 s of overlap matches the overwrite
+      // guard, so an edit re-applied on top of a proposal is still listed.
+      pending_ops: ops.filter((o) => (o.ts || 0) > latestStepMs - 1500).map((o) => ({
+        seq: o.seq, entry_id: o.entry_id,
         change_type: o.change_type, description: o.description,
       })),
       // The full working timeline (all tiers), canonical order.
@@ -2079,14 +2040,13 @@ export default function QuotesView() {
       const json = JSON.stringify(buildLiveState(), null, 2);
       const res = await persistFile(relPath, json, { allowDownload: false });
       if (seq !== autosaveSeq.current) return;  // a newer write is already queued
-      if (res.ok && (res.method === "cowork" || res.method === "helper")) {
+      if (res.ok && res.method === "helper") {
         lastLocalWriteAt.current = Date.now();
         setPersistState({ state: "saved", at: Date.now(), detail: res.detail || relPath });
       } else {
         setPersistState({ state: "offline", at: Date.now(), detail: res.detail || "app server not running" });
       }
-      // The tweak log (the Editing Coach's training record) rides the autosave
-      // so every correction + Jeff's live note still reach disk. Best-effort.
+      // The tweak log rides the autosave (written only when it has grown).
       writeTweakLog();
     }, 700);
     return () => { if (autosaveTimer.current) clearTimeout(autosaveTimer.current); };
@@ -2126,8 +2086,8 @@ export default function QuotesView() {
   // detection downstream anchors on trimmed-quotes-v(\d+).json, so -tight files
   // never count as rounds. Also hands a ready-to-paste FCPXML Agent launch
   // prompt — the viewer does NOT build the XML itself (failure-prone without
-  // the agent around it). In Cowork the file is written to disk; in a plain
-  // browser it degrades to a download. The prompt copy always works.
+  // the agent around it). The app server writes the file; with no server it
+  // degrades to a download.
   // Export is offered from the Timeline view. By default it exports the working
   // cut (tight entries only) to trimmed-quotes-v[N]-tight.json. Passing
   // `full = true` exports the full timeline (tight ∪ loose) to the non-suffixed
@@ -2683,16 +2643,19 @@ export default function QuotesView() {
     return ops.filter((o) => (o.ts || 0) > cursorReadMs);
   }
 
-  // Persist the round's tweak log to disk for the Editing Coach Agent — the
-  // durable record of every correction (before/after) plus Jeff's live note.
-  // The old clipboard Send used to trigger this; now it rides the autosave, so
-  // the Coach's training signal keeps flowing without a manual Send. Cumulative
-  // (pendingOps is never auto-cleared), best-effort, never forces a download.
+  // Persist the edit's tweak log — the full record of every edit Jeff made
+  // (with before/after), read by the Skill Review as supporting evidence at
+  // project close. It rides the autosave but is only WRITTEN when the list has
+  // grown (it used to be rewritten on every autosave). Best-effort; never
+  // forces a download.
   async function writeTweakLog() {
     const ops = getPendingOps();
-    if (ops.length === 0 && !batchNote.trim()) return { ok: false, reason: "nothing to log" };
     const cut = cuts[roundIndex];
     if (!cut) return { ok: false, reason: "no edit" };
+    if (ops.length === 0 || ops.length === (tweakLogCount.current[cut.slug] || 0)) {
+      return { ok: false, reason: "nothing new to log" };
+    }
+    tweakLogCount.current[cut.slug] = ops.length;
     const payload = {
       schema_version: 4,
       project_slug: PROJECT_META.slug,
@@ -2701,7 +2664,7 @@ export default function QuotesView() {
       round: (cut.steps || []).length || 1,
       generated_at: new Date().toISOString(),
       baseline: `edit ${cut.slug} (${(cut.steps || []).length} steps)`,
-      // Jeff's current live note + what he's pointing at (the "why" for the Coach).
+      // Jeff's unsent note + what he is pointing at, at the time of writing.
       working_note: batchNote.trim() || null,
       pointed_at: pointedAt.map((p) => ({ entry_id: p.entry_id, ref: p.label })),
       agent_last_read: agentCursor ? agentCursor.read_at : null,
@@ -4253,9 +4216,6 @@ export default function QuotesView() {
   const renderCleanCard = (entry) => {
     const isSpoken = entry.type === "spoken" || entry.source_quote_id != null;
     const mship = membershipOf(entry);
-    const showChip = false;
-    const markCls = showChip ? (mship === "loose" ? " loose-mark" : " tight-mark") : "";
-    const chip = showChip ? <span className={`mship-chip ${mship}`}>{membershipLabel(mship)}</span> : null;
     const mb = canMoveEntry(entry);
     // Reorder: drag the grip (primary, fast) OR nudge with ↑/↓ (precise single
     // step). Both work right on the collapsed card — no need to expand.
@@ -4314,7 +4274,7 @@ export default function QuotesView() {
       const typeLabel = { title_card: "Title card", interstitial: "Interstitial", context_beat: "Context beat" }[entry.type] || "Interstitial";
       const insText = entry.type === "context_beat" ? `[${entry.intent || "context needed"}]` : (entry.text || "");
       return (
-        <div className={`read-card rc-draggable${markCls}${dragCls}`} id={entry.entry_id} key={entry.entry_id}
+        <div className={`read-card rc-draggable${dragCls}`} id={entry.entry_id} key={entry.entry_id}
           data-chg={chg ? "1" : undefined}
           {...cardDragHandlers(entry)}>
           {dragHandle}
@@ -4325,7 +4285,6 @@ export default function QuotesView() {
             {chg && renderChangeMark(chg)}
             {renderSeamChip(entry.entry_id)}
             <span className="tc">~{fmtSec(entrySeconds(entry))}</span>
-            {chip}
             {tools}
           </div>
           <p className="rc-quote rc-interstitial">{insText}</p>
@@ -4342,7 +4301,7 @@ export default function QuotesView() {
     const speakerC = (src && speakerColors[src.speakerSlug]) || { bg: COLORS.surface2, fg: COLORS.textMuted };
     const speakerLabel = src?.speaker || entry.speaker || "?";
     return (
-      <div className={`read-card rc-draggable${markCls}${dragCls}`} id={entry.entry_id} key={entry.entry_id}
+      <div className={`read-card rc-draggable${dragCls}`} id={entry.entry_id} key={entry.entry_id}
         data-chg={chg ? "1" : undefined}
         {...cardDragHandlers(entry)}>
         {dragHandle}
@@ -4352,7 +4311,6 @@ export default function QuotesView() {
           <span className="speaker-tag" style={{ background: speakerC.bg, color: speakerC.fg }}>{speakerLabel}</span>
           {chg && renderChangeMark(chg)}
           <span className="tc">~{fmtSec(entrySeconds(entry))}</span>
-          {chip}
           <InteriorCutNotice affected={interiorCutSegments(entry)} compact />
           {renderSeamChip(entry.entry_id)}
           {tools}
