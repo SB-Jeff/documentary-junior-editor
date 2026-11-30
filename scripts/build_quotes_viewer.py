@@ -1903,24 +1903,11 @@ kbd { background: #fff; border: 1px solid #ddd; border-radius: 3px; padding: 0 4
 .sp-ops li::before { content: "→ "; color: var(--text-subtle); }
 .sp-ops li.empty { color: var(--text-subtle); font-style: italic; }
 .sp-ops li.empty::before { content: ""; }
-.sp-textarea {
-  width: 100%; resize: vertical; min-height: 70px; max-height: 200px;
-  font: inherit; font-size: 13px; line-height: 1.5;
-  background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
-  padding: 10px 12px; color: var(--text); margin: 0; box-sizing: border-box;
-}
-.sp-textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
 
 .sp-foot {
   padding: 10px 14px; border-top: 1px solid var(--border);
   display: flex; gap: 8px; align-items: center;
 }
-.sp-send {
-  background: var(--accent); color: white; border: 1px solid var(--accent);
-  border-radius: 6px; padding: 6px 14px; font-size: 13px; font-weight: 500;
-}
-.sp-send:hover:not(:disabled) { background: var(--accent-strong); border-color: var(--accent-strong); }
-.sp-send:disabled { background: var(--surface-2); color: var(--text-subtle); border-color: var(--border); cursor: not-allowed; }
 
 """
 

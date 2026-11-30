@@ -1500,24 +1500,11 @@ export default function QuotesView() {
   // live state from disk (edits/<edit>/current.json) on its turn; Jeff just edits and
   // talks in chat. This panel is a STATUS surface, not a send surface.
   const [sendPanelOpen, setSendPanelOpen] = useState(false);
-  // The note Jeff is composing for the agent right now ("tell me now" — it rides
-  // in edits/<edit>/current.json and is consumed when the agent next reads). NOT a queue.
-  const [batchNote, setBatchNote] = useState("");
-  // Quotes Jeff tagged with "Point at this" — { entry_id, label }. Staged as
-  // chips in the composer; they ride the next Send and clear immediately.
+  // Quotes Jeff tagged with "Point at this" — { entry_id, label, at }. They go
+  // straight into current.json (pending_message.pointed_at) for the agent's
+  // next read, and clear themselves once the agent has read after they were
+  // added. There is no chat box here: Jeff talks to the agent in Claude Code.
   const [pointedAt, setPointedAt] = useState([]);
-  // === Ongoing chat (project-chat.json) ===
-  // The durable two-way thread. Send appends {id, who, text, ts, pointed_at}
-  // to handoffs/<slug>/project-chat.json (merge-by-id, matching the hosted
-  // viewer's contract); the agent appends who:"agent" replies. Polled like
-  // agent-cursor.json so replies appear without a reload.
-  const [chatLog, setChatLog] = useState([]);
-  const [chatSending, setChatSending] = useState(false);
-  // Mirror of the LAST SENT message — edits/<edit>/current.json's pending_message keeps
-  // advertising Jeff's latest note (the skill contract) even though the
-  // composer clears on Send. The full thread is the chat log.
-  const [lastSent, setLastSent] = useState(null);
-  const chatEndRef = useRef(null);
 
   // Staleness, honest edition (M5). Instead of a flag cleared by a manual Send,
   // we compare the time of Jeff's last edit (per cut) against the time the Edit
@@ -1976,13 +1963,13 @@ export default function QuotesView() {
         cuts: tl.filter((e) => membershipOf(e) === "loose").length,
         pending_ops: ops.filter((o) => (o.ts || 0) > latestStepMs - 1500).length,
       },
-      // Jeff's LATEST SENT message (the composer clears on Send; the full
-      // thread lives in the chat log below). Kept as pending_message so the
-      // agent's read contract is unchanged: this mirrors only the newest note.
-      pending_message: lastSent,
-      // The durable two-way conversation — read every who:"jeff" message newer
-      // than your last reply, not just the pending_message mirror.
-      chat_log: `handoffs/${PROJECT_META.slug}/project-chat.json`,
+      // Quotes Jeff tagged with "Point at this" for you to look at — speaker
+      // + first words (`ref`) and the exact `entry_id` ("q-<num>" = a Library
+      // quote). What he wants done with them, he says in chat. (`note` is
+      // always null now: the viewer no longer has a message box.)
+      pending_message: pointedAt.length
+        ? { note: null, pointed_at: pointedAt.map((x) => ({ entry_id: x.entry_id, ref: x.label })) }
+        : null,
       // A Final Cut export Jeff queued — the agent launches the FCPXML Agent for
       // it (authority is export-request.json; this mirrors it for visibility).
       pending_export: pendingExport,
@@ -2051,7 +2038,7 @@ export default function QuotesView() {
     }, 700);
     return () => { if (autosaveTimer.current) clearTimeout(autosaveTimer.current); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workingByRound, pendingOpsByRound, roundIndex, view, timelineMode, actFilter, speakerFilter, lastSent, dirtySinceSend, sourceActOverrides, pendingExport, viewingStep, review, seamFlags, leftOutNotes, dismissedFlags, guidance, disputedLessons]);
+  }, [workingByRound, pendingOpsByRound, roundIndex, view, timelineMode, actFilter, speakerFilter, pointedAt, dirtySinceSend, sourceActOverrides, pendingExport, viewingStep, review, seamFlags, leftOutNotes, dismissedFlags, guidance, disputedLessons]);
 
   // Offline self-heal (v5.13): the indicator latches "offline" when a save
   // fires while the app server is down (it restarts between agent sessions),
@@ -2429,7 +2416,7 @@ export default function QuotesView() {
     const label = `${speaker}: "${words}…"`;
     setPointedAt((prev) => (prev.some((p) => p.entry_id === entry.entry_id)
       ? prev
-      : [...prev, { entry_id: entry.entry_id, label }]));
+      : [...prev, { entry_id: entry.entry_id, label, at: Date.now() }]));
     setSendPanelOpen(true);
   }
 
@@ -2449,7 +2436,7 @@ export default function QuotesView() {
     const label = `${speaker}: "${words}…"`;
     setPointedAt((prev) => (prev.some((p) => p.entry_id === id)
       ? prev
-      : [...prev, { entry_id: id, label }]));
+      : [...prev, { entry_id: id, label, at: Date.now() }]));
     setSendPanelOpen(true);
   }
 
@@ -2475,70 +2462,16 @@ export default function QuotesView() {
     return () => { cancelled = true; clearInterval(id); };
   }, []);
 
-  // ====== Ongoing chat: poll + send (project-chat.json) ======
-  // Poll the thread like agent-cursor.json so the agent's replies appear
-  // without a reload. (The old behind→caught-up auto-clear of the composer is
-  // gone — Send clears it explicitly, like any chat.)
+  // Pointed-at quotes are for the agent's NEXT read: once it has read after
+  // they were added (agent-cursor.json), they have been delivered — clear them.
   useEffect(() => {
-    if (typeof fetch !== "function") return;
-    let cancelled = false;
-    const rel = `handoffs/${PROJECT_META.slug}/project-chat.json`;
-    async function poll() {
-      try {
-        const res = await fetch(`${SAVE_HELPER_URL}/read?path=${encodeURIComponent(rel)}`);
-        if (!res.ok) return;  // 404 → no thread yet
-        const data = await res.json();
-        if (!cancelled && data && data.ok && data.data && Array.isArray(data.data.messages)) {
-          setChatLog(data.data.messages);
-        }
-      } catch (_) { /* server down — thread stays as-is */ }
-    }
-    poll();
-    const id = setInterval(poll, 4000);
-    return () => { cancelled = true; clearInterval(id); };
-  }, []);
-
-  // Auto-scroll the thread to the newest message.
-  useEffect(() => {
-    if (chatEndRef.current) chatEndRef.current.scrollIntoView({ block: "nearest" });
-  }, [chatLog.length]);
-
-  // Send = append to the thread (merge-by-id against the on-disk file so a
-  // concurrent agent append can't be clobbered), then clear the composer.
-  async function sendChatMessage() {
-    const text = batchNote.trim();
-    if ((!text && pointedAt.length === 0) || chatSending) return;
-    setChatSending(true);
-    const rel = `handoffs/${PROJECT_META.slug}/project-chat.json`;
-    let msgs = [];
-    try {
-      const res = await fetch(`${SAVE_HELPER_URL}/read?path=${encodeURIComponent(rel)}`);
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.ok && data.data && Array.isArray(data.data.messages)) msgs = data.data.messages;
-      }
-    } catch (_) { /* no thread yet — start one */ }
-    const seen = new Set(msgs.map((m) => m.id));
-    chatLog.forEach((m) => { if (m && m.id && !seen.has(m.id)) { msgs.push(m); seen.add(m.id); } });
-    const message = {
-      id: `m-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
-      who: "jeff",
-      text: text || null,
-      ts: new Date().toISOString(),
-      pointed_at: pointedAt.map((p) => ({ entry_id: p.entry_id, ref: p.label })),
-    };
-    msgs.push(message);
-    msgs.sort((a, b) => String(a.ts || "").localeCompare(String(b.ts || "")));
-    const res = await persistFile(rel, JSON.stringify({ schema_version: 1, messages: msgs }, null, 2),
-      { allowDownload: false });
-    if (res.ok) {
-      setChatLog(msgs);
-      setLastSent({ note: message.text, pointed_at: message.pointed_at });
-      setBatchNote("");
-      setPointedAt([]);
-    }
-    setChatSending(false);
-  }
+    if (!cursorReadMs) return;
+    setPointedAt((prev) => {
+      const next = prev.filter((x) => (x.at || 0) > cursorReadMs);
+      return next.length === prev.length ? prev : next;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cursorReadMs]);
 
   // ====== Add a title card ======
 
@@ -2664,8 +2597,7 @@ export default function QuotesView() {
       round: (cut.steps || []).length || 1,
       generated_at: new Date().toISOString(),
       baseline: `edit ${cut.slug} (${(cut.steps || []).length} steps)`,
-      // Jeff's unsent note + what he is pointing at, at the time of writing.
-      working_note: batchNote.trim() || null,
+      // What he was pointing at when this was written.
       pointed_at: pointedAt.map((p) => ({ entry_id: p.entry_id, ref: p.label })),
       agent_last_read: agentCursor ? agentCursor.read_at : null,
       tweaks: ops.map((o) => ({
@@ -3759,7 +3691,7 @@ export default function QuotesView() {
                 review) without typing a quote number. */}
             <button
               className="btn btn-point lib-action-right"
-              title="Reference this exact quote into your message to the agent"
+              title="Put this exact quote in front of the agent for its next turn"
               onClick={() => pointAtSource(q)}
             >⌖ Point at this</button>
           </div>
@@ -4199,7 +4131,7 @@ export default function QuotesView() {
                 from the disposition buttons — it talks to the agent). */}
             <button
               className="btn btn-point tl-action-right"
-              title="Reference this exact quote into your message to the agent"
+              title="Put this exact quote in front of the agent for its next turn"
               onClick={() => pointAtEntry(entry)}
             >⌖ Point at this</button>
           </div>
@@ -4674,11 +4606,11 @@ export default function QuotesView() {
   const syncState = !agentConnected ? "idle" : (agentBehind ? "behind" : "fresh");
   const syncMap = {
     idle:   { dot: "#6b7280", glyph: "○", title: "Agent not connected yet",
-              line: "Waiting for the agent to read your viewer. Message it in chat to start." },
+              line: "Waiting for the agent to read your viewer. Message it in Claude Code to start." },
     fresh:  { dot: "#15803d", glyph: "✓", title: "Agent is up to date",
               line: "Reading your live edits — I'm up to date." },
     behind: { dot: "#d97706", glyph: "↻", title: "You've edited since the agent last looked",
-              line: "You've changed things since I last looked — just message me and I'll catch up." },
+              line: "You've changed things since I last looked — message me in Claude Code and I'll catch up." },
   };
 
   const renderAgentPanel = () => {
@@ -4711,62 +4643,26 @@ export default function QuotesView() {
                   </ul>
                 </div>
               )}
-              <div className="sp-section sp-chat">
+              <div className="sp-section">
                 <div className="sp-section-head">
-                  <span className="sp-section-title">Chat</span>
+                  <span className="sp-section-title">Pointing at</span>
                 </div>
-                {chatLog.length > 0 ? (
-                  <div className="sp-thread">
-                    {chatLog.slice(-60).map((m) => (
-                      <div key={m.id} className={`sp-msg ${m.who === "agent" ? "theirs" : "mine"}`}>
-                        {(m.pointed_at || []).map((p) => (
-                          <span className="sp-msg-point" key={p.entry_id}>
-                            <span aria-hidden="true">⌖</span> {p.ref}
-                          </span>
-                        ))}
-                        {m.text && <span className="sp-msg-text">{m.text}</span>}
-                        <span className="sp-msg-ts">
-                          {m.who === "agent" ? "Agent · " : ""}
-                          {(() => { const t = Date.parse(m.ts); return isNaN(t) ? "" : new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); })()}
-                        </span>
-                      </div>
-                    ))}
-                    <div ref={chatEndRef} />
-                  </div>
-                ) : (
-                  <div className="sp-thread sp-thread-empty">No messages yet — say something below.</div>
-                )}
-                {pointedAt.length > 0 && (
+                {pointedAt.length > 0 ? (
                   <div className="sp-points">
-                    {pointedAt.map((p) => (
-                      <span className="sp-point-chip" key={p.entry_id}>
-                        <span className="sp-point-glyph" aria-hidden="true">⌖</span> {p.label}
-                        <button className="sp-point-x" aria-label="Remove" onClick={() => removePointedAt(p.entry_id)}>✕</button>
+                    {pointedAt.map((x) => (
+                      <span className="sp-point-chip" key={x.entry_id}>
+                        <span className="sp-point-glyph" aria-hidden="true">⌖</span> {x.label}
+                        <button className="sp-point-x" aria-label="Remove" onClick={() => removePointedAt(x.entry_id)}>✕</button>
                       </span>
                     ))}
                   </div>
+                ) : (
+                  <div className="sp-thread-empty">Nothing yet. “⌖ Point at this” on a card puts that exact quote in front of Claude.</div>
                 )}
-                <textarea
-                  id="send-textarea"
-                  className="sp-textarea"
-                  placeholder="Message the agent — Enter to send, Shift+Enter for a new line."
-                  value={batchNote}
-                  onChange={(e) => setBatchNote(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendChatMessage(); }
-                  }}
-                />
-                <div className="sp-sendrow">
-                  <button
-                    className="sp-send"
-                    disabled={chatSending || (!batchNote.trim() && pointedAt.length === 0)}
-                    onClick={sendChatMessage}
-                  >{chatSending ? "Sending…" : "Send"}</button>
-                </div>
               </div>
             </div>
             <div className="sp-foot">
-              <span className="sp-batchnote">Timeline edits autosave on their own — Send is just for messages.</span>
+              <span className="sp-batchnote">Claude sees your edits and what you point at on its next turn. Tell it what you want in Claude Code.</span>
             </div>
           </>
         )}
@@ -5006,25 +4902,19 @@ export default function QuotesView() {
     .sp-point-x { margin-left:auto; border:none; background:transparent; cursor:pointer;
       color: var(--text-subtle); font-size:11px; padding:0 4px; line-height:1; }
     .sp-point-x:hover { color: var(--text); }
-    /* Ongoing chat thread */
-    .sp-thread { display:flex; flex-direction:column; gap:6px; max-height:220px; overflow-y:auto;
-      padding:2px 2px 8px; margin-bottom:8px; }
+
     .sp-thread-empty { font-size:12px; color: var(--text-subtle); font-style:italic; padding:4px 2px 10px; }
-    .sp-msg { display:flex; flex-direction:column; gap:3px; max-width:88%; border-radius:10px;
-      padding:7px 10px; font-size:12px; line-height:1.45; }
-    .sp-msg.mine { align-self:flex-end; background: var(--surface-2); border:1px solid var(--border);
-      color: var(--text); border-bottom-right-radius:3px; }
-    .sp-msg.theirs { align-self:flex-start; background: rgba(124,58,237,.07);
-      border:1px solid rgba(124,58,237,.22); color: var(--text); border-bottom-left-radius:3px; }
-    .sp-msg-text { white-space:pre-line; }
-    .sp-msg-point { font-size:11px; color: var(--probable); }
-    .sp-msg-ts { font-size:10px; color: var(--text-subtle); align-self:flex-end; }
-    .sp-msg.theirs .sp-msg-ts { align-self:flex-start; }
-    .sp-sendrow { display:flex; justify-content:flex-end; margin-top:6px; }
-    .sp-send { border:1px solid var(--border); background: var(--surface-2); color: var(--text);
-      font-size:12px; font-weight:600; border-radius:8px; padding:5px 16px; cursor:pointer; }
-    .sp-send:hover:not(:disabled) { background: var(--surface-3, var(--surface-2)); border-color: var(--text-subtle); }
-    .sp-send:disabled { opacity:.45; cursor:default; }
+
+
+
+
+
+
+
+
+
+
+
 
     /* === v5.12 — hierarchy header (Jeff's 2026-08-05 design pass) ===
        Strip = Client · Project (renamable) · work row = Edit ▾ / version chip /
