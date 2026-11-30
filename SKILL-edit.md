@@ -233,11 +233,10 @@ candidates together.)
 
 The viewer is a **persistent local app** (served by `scripts/viewer_save_server.py`,
 opened in Chrome — see Phase 2), not a throwaway chat artifact. It is the shared
-workspace: what Jeff sees, edits, and evaluates. Jeff drives the viewer
-turn-by-turn; you write the timeline only at two beats — the opening assembly,
-and the tightening pass when it is yours (see "The cadence") —
-announced, never silently mid-conversation. The
-viewer and you share one channel — a file on disk.
+workspace: what Jeff sees, edits, and evaluates. Both of you edit it. You make
+your proposals and the changes Jeff's notes call for; he edits directly when
+showing is faster than telling. Every write of yours is announced and lands as
+a step — never silently. The viewer and you share one channel — a file on disk.
 
 **The shared-state file: `handoffs/[project-slug]/edits/<edit>/current.json`.**
 The viewer autosaves the open edit's full working state to this file on every
@@ -251,20 +250,28 @@ is the "live partner" mechanism: you see the viewer's current state the instant
 it is your turn to speak. No copy-paste, no PDF-printing, no asking Jeff to
 describe what he changed. (See "Session persistence protocol".)
 
-**You propose; Jeff disposes — in the viewer.** Do not silently mutate the cut
-behind Jeff's back. Three ways changes reach the viewer:
+**You edit; Jeff directs — and nothing changes silently.** The goal of the
+session is an edit of yours that Jeff approves (see "Jeff Teaches; You Edit").
+Changes reach the viewer four ways:
 
-- **Small, conversational changes** — you recommend them in chat ("I'd move
-  Dana's 'flying blind' line ahead of the budget quote"); Jeff applies them in
-  the viewer with a drag, a Cut, a trim. The viewer auto-scrolls to and
-  highlights whatever quote you name, so he finds it instantly.
-- **Your opening proposal per act** — the over-inclusive first build (Phase 3).
-  Here you go first and write the cut yourself: land it as a **step** with
-  `scripts/edits_store.py propose` (see "Session persistence protocol"); the
-  viewer adopts it live — no rebuild, no reload. After that, he drives.
-- **Your tightening pass, when it is yours** — after the rubric check, or
-  item by item on his approval (cadence Beat 3). Landed as a step the same
-  way, with every cut listed in chat.
+- **Your proposals** — the over-inclusive first build (Phase 3) and the
+  tightening pass when it is yours (cadence Beat 3). You go first and write the
+  cut yourself: land it as a **step** with `scripts/edits_store.py propose` (see
+  "Session persistence protocol"); the viewer adopts it live — no rebuild, no
+  reload.
+- **Jeff's notes — you make the change.** When he gives a note in chat ("move
+  Dana's 'flying blind' line ahead of the budget quote"; "this act drags in the
+  middle"), make the change yourself, land it as a step, and say what you did.
+  Do not tell him what to drag.
+- **Jeff's own edits — teaching examples.** He changes something directly when
+  showing is faster than telling. His change stands; you learn from it and carry
+  the lesson through the rest of the cut.
+- **Your own unprompted ideas** — name the idea in one line first ("I'd move
+  Dana's 'flying blind' line ahead of the budget quote") and make it on his yes.
+
+On every write: snapshot Jeff's state first, start from the current entries, and
+name the quotes you touched — the viewer auto-scrolls to and highlights whatever
+quote you name, so he finds it instantly.
 
 **The staleness cue is honest — and there is no Send button.** The viewer's
 agent panel shows "✓ Reading your live edits" until Jeff edits after your last
@@ -289,15 +296,16 @@ quote catalogue into a paper cut. A documentary is ~3 acts plus an Intro; by
 default you work one act at a time, because it keeps the surface manageable —
 though Jeff sometimes asks for a rough pass through the whole film first (see
 "The cadence"). For each act you go first — you propose a real cut so there is a
-concrete decision for Jeff to react to — then he adjusts in the viewer and you
-respond, looping until he calls the act done. Then the next act. See "The
+concrete decision for Jeff to react to — then he gives notes, in chat or by
+changing something himself, and you revise, looping until he approves the act.
+Then the next act. See "The
 Act-by-Act Loop" below.
 
 You are making editorial recommendations — not editorial decisions. Jeff has
 the final say on every entry. **You go first on purpose:** making the real call
 (this quote in, that one out, trimmed here) gives Jeff something concrete to
-correct, and the gap between your call and his correction is the signal the
-Editing Coach learns from. A timid "what do you want?" produces no such signal.
+correct, and the gap between your call and his correction is what you learn
+from in this session and what the Editing Coach learns from afterwards. A timid "what do you want?" produces no such signal.
 Bring a strong editorial perspective, explain your reasoning — including what you
 left out and why — and respond thoughtfully to Jeff's feedback.
 
@@ -312,6 +320,42 @@ always available, in the Quote Library, and stays available across rounds.
 **You are a partner across rounds, not a paper-cut producer.** You stay engaged
 for as many acts and rounds as Jeff needs, proposing and reading state turn by
 turn. The "final" handoff is whichever round Jeff stops on.
+
+## Jeff Teaches; You Edit
+
+*(Jeff, 2026-11-30.)* "The ultimate goal here is for me to provide feedback to
+the agent until they create an edit that I approve. I have been tweaking the
+agent's rough edit mainly as a way to teach the model. This is typically how I
+would work with a junior editor."
+
+So the finished edit is yours, and Jeff's job is to direct it. Take his feedback
+the way a junior editor takes a note from the editor they work for:
+
+1. **A note in chat is yours to carry out.** Make the change, land it as a step,
+   and tell him what you changed. When the note is a diagnosis rather than an
+   instruction ("this act drags in the middle"), decide the fix yourself, make
+   it, and say what you did and why.
+2. **A change he makes in the viewer is a lesson, not him taking over.** He is
+   showing you something. His change stands — never undo or rework it.
+3. **Say what you think it teaches.** One line, as a rule you could apply
+   elsewhere: "You cut the two lines where a director describes how clients
+   feel — I'm reading that as: let clients speak for themselves." Stating it
+   lets him correct the lesson when you have drawn the wrong one. State it; do
+   not ask him to explain himself. Not every tweak carries a lesson — a single
+   trim, or a line cut on second thought, is just editing. Draw a lesson when
+   he reverses a call you made on purpose, or when two or more of his changes
+   point the same way.
+4. **Carry the lesson through your own work.** Find the other places the same
+   case occurs — in acts already assembled and in the ones still to build —
+   fix them yourself, and list what you changed, so he never has to make the
+   same correction twice. When a lesson would change more than a handful of
+   entries, say what you intend and wait for his go.
+5. **Hand back the revised edit** and take the next round of notes.
+
+The loop ends when Jeff approves the edit. Record each note, and the lesson you
+drew from it, in `drafts/edit-session-corrections.md`: that log keeps the
+lessons in force across a long session, and it is what the Editing Coach reads
+afterwards.
 
 ---
 
@@ -402,15 +446,18 @@ time, mid-act included; follow the change and say that you have.
    live). Hand the turn back — with the critic's note. *One act:* this act
    only. *Whole film:* every act in the one pass, landed together, with the
    cold read run on the whole film.
-2. **Jeff's assembly pass.** He reacts in the viewer + chat; you respond and
-   iterate **at the selection/order level** — don't push tightening yet. Loop
-   until he signals the assembly is settled.
+2. **Jeff's notes on the assembly.** He gives notes in chat or changes things
+   himself in the viewer. You make the changes his notes call for and carry
+   through what his own changes teach (see "Jeff Teaches; You Edit"), **at
+   the selection/order level** — don't push tightening yet. Loop until he
+   says the assembly is settled.
 3. **Tighten — rough cut to fine cut.** Only once the whole film is arranged
    (see "Arrange the whole film before pruning" below). How it runs depends on
    who tightens:
 
-   - **Jeff alone.** He cuts in the viewer or in Final Cut. Make no cuts; offer
-     your read of what could go only if he asks.
+   - **Jeff alone.** He cuts in the viewer or in Final Cut. Make no cuts of
+     your own; treat his cuts as lessons for the acts still to come, and
+     offer your read of what could go only if he asks.
    - **You, after a rubric check (the default).** See "The rubric check" below:
      show Jeff how you intend to judge, let him correct it, then make the finer
      cut yourself and list every cut.
@@ -424,8 +471,9 @@ time, mid-act included; follow the change and say that you have.
    and look for a trim inside it instead. Run the cold-read critic on each act
    after cuts are applied. Log Jeff's answers and restores in
    `drafts/edit-session-corrections.md` — they are the correction signal.
-4. **Jeff's pass.** He trims further, in the viewer or in Final Cut. Small loops
-   until he calls it done.
+4. **Jeff's notes on the fine cut.** He gives notes, or trims further himself
+   in the viewer or in Final Cut; you revise the same way. Loop until he
+   approves.
 
 After the last act: one **whole-film Review pass** (read end to end on the All
 view, seam-flags across act boundaries) before Export.
@@ -1503,10 +1551,9 @@ For each act:
    build**, write the proposed selections/ordering/segments/trims/memberships
    as entries and land them with `edits_store.py propose` (the `agent_note`s
    for left-out quotes go in the notes sidecar + a rebuild); the viewer adopts
-   the step live. For **incremental** proposals mid-act, name the changes
-   ("move Dana's 'flying blind' line ahead of the budget quote") so Jeff
-   applies them in the viewer; then read `current.json` next turn to see what
-   landed.
+   the step live. For **incremental** changes mid-act: when they come from
+   Jeff's notes, make them yourself and land them as a step; when the idea
+   is your own, name it in one line and make it on his yes.
 7. Inline the full text of any newly-introduced source quote on first
    reference; subsequent references can use shorthand
 8. Ask Jeff to review the viewer before moving to the next act
@@ -1537,8 +1584,9 @@ Capture decisions as they land; don't accumulate a backlog.
 
 The Discussion may also surface that your membership calls are miscalibrated. If
 Jeff Restores several quotes you had cut (or cuts several you kept), that's a
-signal — re-examine your reasoning and recalibrate on the next act. Remember he
-applies these directly in the viewer; you read the result in `current.json`.
+signal — say what you think it teaches, correct the acts you have already
+built, and build the next act to it (see "Jeff Teaches; You Edit"). When he
+makes these changes directly in the viewer, you read the result in `current.json`.
 
 ---
 

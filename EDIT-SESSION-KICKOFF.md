@@ -71,7 +71,10 @@ Paste this to a new session:
 > `by_num` + `seam_flags`, then rebuild — step 1 — so they render); refine with
 > me until I call the act done. Before you tighten the rough cut yourself, show
 > me how you intend to cut and ask about the calls you're least sure of (the
-> rubric check); then list every cut you make.
+> rubric check); then list every cut you make. When I give you a note, make
+> the change yourself. When I change something in the viewer, tell me what
+> you think it teaches and apply it to the rest of your cut — the goal is an
+> edit of yours that I approve.
 > When I queue an export (`handoffs/<slug>/export-request.json`, status
 > "requested"), launch the FCPXML Agent yourself via the Task tool per
 > `SKILL-fcpxml.md`, save the `.fcpxml`, set the request status to "built", and

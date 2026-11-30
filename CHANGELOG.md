@@ -66,6 +66,17 @@ and the standing rules for each. The 30-line version footer is gone; history liv
   row with each new project. The Transcript and Creative Context agents' own reference
   reading is unchanged.
 
+- **Jeff teaches; the agent edits (new governing idea).** Jeff: "The ultimate goal here is
+  for me to provide feedback to the agent until they create an edit that I approve. I have
+  been tweaking the agent's rough edit mainly as a way to teach the model. This is typically
+  how I would work with a junior editor." New section "Jeff Teaches; You Edit" replaces "You
+  propose; Jeff disposes — in the viewer" and "after that, he drives". A note in chat is the
+  agent's to carry out (it makes the change and says what it did, instead of telling Jeff what
+  to drag). A change Jeff makes in the viewer is a lesson: the agent states in one line what
+  it thinks it teaches, carries that through the rest of its own cut, lists what it changed,
+  and hands back. Jeff's own changes always stand. The session ends when Jeff approves the
+  agent's edit. (SKILL-edit, SKILL-edit-ref-viewer, kickoff, guide Step 4.)
+
 **Still open (Jeff's call, flagged in the review):** the by-hand Rule 1 check, and the
 version history inside `SKILL.md`.
 

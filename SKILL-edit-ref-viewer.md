@@ -178,9 +178,9 @@ The viewer autosaves the open edit's full working state (debounced) to
 cut: **read it at the top of every turn.** It contains the open edit, the full
 Timeline (all tiers, with trims and splits), the pending tweaks since your last
 read, his Library recategorizations, the act/view/mode he is on, and any message
-or "Point at this" reference he is composing. You do not push changes into the
-viewer turn-by-turn (no `update_artifact`) — Jeff drives the viewer; you read it,
-and you write only at your announced proposal beats (below).
+or "Point at this" reference he is composing. You never write into the viewer
+silently: every write of yours — a proposal, a change one of Jeff's notes calls
+for, a lesson carried through — is announced and lands as a step (below).
 
 When you seed a cut yourself — the over-inclusive opening assembly (cadence
 Beat 1), your tightening pass at cadence Beat 3 (the same mechanics, with
