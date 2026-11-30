@@ -867,6 +867,8 @@ export default function QuotesView() {
   const lastAdoptedClaudeSeq = useRef(-1);
   const INSTANCE_ID = useRef(`v-${Math.random().toString(36).slice(2, 10)}`);
   const [otherViewer, setOtherViewer] = useState(null);  // { at } when another instance saved
+  const otherViewerRef = useRef(null);  // same value, readable from the poll timer
+  const pageLoadedAt = useRef(Date.now());
   const [agentUpdate, setAgentUpdate] = useState(null);  // { label, at } — toast after adopting
   const viewingStepRef = useRef(null);
   const roundIndexRef = useRef(roundIndex);
@@ -934,9 +936,17 @@ export default function QuotesView() {
     const cur = d && d.current;
     // Another viewer instance saving over this edit → warn (v5.16).
     if (cur && cur.written_by === "viewer" && cur.instance_id && cur.instance_id !== INSTANCE_ID.current
-        && (Date.parse(cur.generated_at) || 0) > lastLocalWriteAt.current) {
-      setOtherViewer({ at: Date.now(), id: cur.instance_id });
-    } else if (otherViewer && (Date.now() - otherViewer.at) > 60000) {
+        // …and newer than this page's own load: a save left on disk by a tab
+        // that has since been closed or reloaded is not "another viewer".
+        && (Date.parse(cur.generated_at) || 0) > Math.max(lastLocalWriteAt.current, pageLoadedAt.current)) {
+      // Set once per sighting of a given instance (not every poll); the ref
+      // carries the latest value into this timer-held function.
+      const prevOV = otherViewerRef.current;
+      const next = { at: Date.now(), id: cur.instance_id };
+      otherViewerRef.current = next;
+      if (!prevOV || prevOV.id !== next.id) setOtherViewer(next);
+    } else if (otherViewerRef.current && (Date.now() - otherViewerRef.current.at) > 60000) {
+      otherViewerRef.current = null;
       setOtherViewer(null);
     }
     // Step-sequence adoption (v5.16): the latest `claude` step newer than the

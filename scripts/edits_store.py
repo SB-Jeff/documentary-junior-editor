@@ -163,6 +163,9 @@ def list_edits(root: Path, slug: str):
                 "path": _rel(root, d / "current.json") if (d / "current.json").exists() else None,
                 "generated_at": cur.get("generated_at"),
                 "written_by": cur.get("written_by"),
+                # Which viewer tab saved last — the viewer's "another viewer
+                # is open" warning compares this with its own id.
+                "instance_id": cur.get("instance_id"),
                 "entry_count": len(cur.get("entries", [])),
             },
             "steps": list_steps(root, slug, d.name),
