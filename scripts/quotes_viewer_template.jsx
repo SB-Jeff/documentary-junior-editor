@@ -590,7 +590,9 @@ function diffSteps(baseEntries, afterEntries, notes) {
     c.kinds = kinds;
     // Without a change note, a cut falls back to the entry's cut reason. (An
     // added or moved card already shows its "Why here" line.)
-    c.reason = why[a.entry_id] || (kinds[0] === "cut" ? (a.notes || "") : "");
+    const n = noteParts(why[a.entry_id]);
+    c.reason = n.reason || (kinds[0] === "cut" ? (a.notes || "") : "");
+    c.rule = n.rule;
     changes.push(c);
   });
 
@@ -600,9 +602,16 @@ function diffSteps(baseEntries, afterEntries, notes) {
       A.some((x) => x.source_quote_id === b.source_quote_id && !bById.has(x.entry_id));
     if (reborn) return;  // split or rejoined — marked on the new card(s)
     changes.push({ entry_id: b.entry_id, kinds: ["removed"], base: b, prevIds: prevIdsOf(b),
-      isCard: !spoken(b), reason: why[b.entry_id] || "" });
+      isCard: !spoken(b), reason: noteParts(why[b.entry_id]).reason, rule: noteParts(why[b.entry_id]).rule });
   });
   return changes;
+}
+
+// A change note is a plain sentence, or { reason, rule } when the change came
+// from a numbered rubric rule ("R2").
+function noteParts(v) {
+  if (v && typeof v === "object") return { reason: String(v.reason || ""), rule: v.rule ? String(v.rule) : null };
+  return { reason: v ? String(v) : "", rule: null };
 }
 
 // Is a recorded change still what the Timeline shows? (Jeff may have put a cut
@@ -1126,6 +1135,57 @@ export default function QuotesView() {
     if (j.by_num && typeof j.by_num === "object") setLeftOutNotes(j.by_num);
   }
   const noteOf = (q) => leftOutNotes[String(q.num)] || q.agent_note || "";
+
+  // ====== Lessons in force + current rubric (V5) ======
+  // The agent keeps handoffs/<slug>/edit-guidance.json: the lessons it has
+  // drawn from Jeff's corrections and the rules it is cutting by. The viewer
+  // only READS that file (polled); what Jeff does here — marking a lesson
+  // "Not what I meant" — goes out in current.json, never into the agent's file.
+  const [guidance, setGuidance] = useState({ lessons: [], rubric: null });
+  const guidanceRaw = useRef("");
+  const lessonKey = (l) => `${l.id || ""}|${l.text || ""}`;
+  const lsGet = (k, fallback) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? fallback : v; } catch (_) { return fallback; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
+  const seenLessonsKey = "odv-lessons-seen-" + PROJECT_META.slug;
+  const disputedKey = "odv-lessons-disputed-" + PROJECT_META.slug;
+  const [seenLessons, setSeenLessons] = useState(() => lsGet(seenLessonsKey, []));
+  const [newAtOpen, setNewAtOpen] = useState([]);          // lessons that were new when the tab was opened
+  const [disputedLessons, setDisputedLessons] = useState(() => lsGet(disputedKey, []));
+  const [sideTab, setSideTab] = useState(() => lsGet("odv-side-tab", "context"));
+  const [litRule, setLitRule] = useState(null);
+  function chooseSideTab(t) { setSideTab(t); lsSet("odv-side-tab", t); if (t !== "rubric") setLitRule(null); }
+  function toggleDispute(l) {
+    setDisputedLessons((prev) => {
+      const k = lessonKey(l);
+      const next = prev.includes(k) ? prev.filter((x) => x !== k) : [...prev, k];
+      lsSet(disputedKey, next);
+      return next;
+    });
+  }
+  useEffect(() => {
+    if (typeof fetch !== "function") return;
+    let cancelled = false;
+    const rel = `handoffs/${PROJECT_META.slug}/edit-guidance.json`;
+    async function poll() {
+      try {
+        const res = await fetch(`${SAVE_HELPER_URL}/read?path=${encodeURIComponent(rel)}`);
+        if (!res.ok) return;  // no file yet
+        const data = await res.json();
+        if (cancelled || !data || !data.ok || !data.data) return;
+        const raw = JSON.stringify(data.data);
+        if (raw === guidanceRaw.current) return;  // unchanged — no redraw
+        guidanceRaw.current = raw;
+        const g = data.data;
+        setGuidance({
+          lessons: Array.isArray(g.lessons) ? g.lessons.filter((l) => l && l.text) : [],
+          rubric: (g.rubric && Array.isArray(g.rubric.rules)) ? g.rubric : null,
+        });
+      } catch (_) { /* server down — keep what we have */ }
+    }
+    poll();
+    const id = setInterval(poll, 4000);
+    return () => { cancelled = true; clearInterval(id); };
+  }, []);
 
   // ====== Overwrite guard (V2) ======
   // A proposal never lands underneath a trim or split Jeff has open: it is
@@ -1935,6 +1995,11 @@ export default function QuotesView() {
       ...(Object.keys(leftOutNotes).length ? { by_num: leftOutNotes } : {}),
       seam_flags_dismissed: seamFlags.filter((f) => dismissedFlags.includes(flagKey(f)))
         .map((f) => ({ before_entry_id: f.before_entry_id, message: f.message })),
+      // Lessons Jeff marked "Not what I meant" in the side panel. Ask him what
+      // he did mean, stop applying the lesson meanwhile, then correct or
+      // remove it in edit-guidance.json (which clears it here).
+      lessons_disputed: guidance.lessons.filter((l) => disputedLessons.includes(lessonKey(l)))
+        .map((l) => ({ id: l.id || null, text: l.text })),
       // Library recategorizations Jeff made since this build (entry-less retags).
       source_act_overrides: sourceActOverrides,
       // Uncommitted tweaks since his last Send — the live correction signal.
@@ -1976,7 +2041,7 @@ export default function QuotesView() {
     }, 700);
     return () => { if (autosaveTimer.current) clearTimeout(autosaveTimer.current); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workingByRound, pendingOpsByRound, roundIndex, view, timelineMode, actFilter, speakerFilter, lastSent, dirtySinceSend, sourceActOverrides, pendingExport, viewingStep, review, seamFlags, leftOutNotes, dismissedFlags]);
+  }, [workingByRound, pendingOpsByRound, roundIndex, view, timelineMode, actFilter, speakerFilter, lastSent, dirtySinceSend, sourceActOverrides, pendingExport, viewingStep, review, seamFlags, leftOutNotes, dismissedFlags, guidance, disputedLessons]);
 
   // Offline self-heal (v5.13): the indicator latches "offline" when a save
   // fires while the app server is down (it restarts between agent sessions),
@@ -2664,6 +2729,146 @@ export default function QuotesView() {
   const reviewWho = review ? whoName(review.who) : "Claude";
   const undoneCount = review ? review.changes.filter((c) => review.status[c.entry_id] === "undone").length : 0;
 
+  // ====== Lessons + rubric — derived values and the side panel ======
+  const unseenLessons = guidance.lessons.filter((l) => !seenLessons.includes(lessonKey(l)));
+  const hasGuidance = guidance.lessons.length > 0 || !!guidance.rubric;
+  // The first time the agent sends lessons or a rubric, open the side panel
+  // (unless Jeff has already chosen pinned / unpinned himself).
+  useEffect(() => {
+    if (!hasGuidance) return;
+    let chosen = null;
+    try { chosen = localStorage.getItem("cc-pinned"); } catch (_) {}
+    if (chosen === null) { setCcPinned(true); try { localStorage.setItem("cc-pinned", "1"); } catch (_) {} }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasGuidance]);
+  // Looking at the Lessons tab marks its lessons seen (the "New" tag stays on
+  // them for the rest of this visit).
+  const lessonsTabShowing = sideTab === "lessons" && (ccPinned || creativeOpen);
+  useEffect(() => {
+    if (!lessonsTabShowing || unseenLessons.length === 0) return;
+    const keys = unseenLessons.map(lessonKey);
+    setNewAtOpen((prev) => [...new Set([...prev, ...keys])]);
+    setSeenLessons((prev) => { const next = [...new Set([...prev, ...keys])].slice(-500); lsSet(seenLessonsKey, next); return next; });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lessonsTabShowing, unseenLessons.length]);
+
+  // The pinned panel sticks below the page header, whatever height the header
+  // wraps to (it used to slide under it, hiding its top — now its tabs).
+  useEffect(() => {
+    const hdr = document.querySelector(".hdr");
+    const root = document.querySelector(".viewer");
+    if (!hdr || !root) return;
+    const apply = () => root.style.setProperty("--hdr-h", `${Math.round(hdr.getBoundingClientRect().height)}px`);
+    apply();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(apply);
+    ro.observe(hdr);
+    return () => ro.disconnect();
+  }, []);
+
+  // What each rubric rule produced in the proposal under review.
+  const ruleTally = (ruleId) => {
+    const by = {};
+    reviewChanges.filter((c) => c.rule === ruleId).forEach((c) => { const g = changeGroup(c); by[g] = (by[g] || 0) + 1; });
+    return ["cut", "trimmed", "moved", "added", "changed"].filter((g) => by[g]).map((g) => `${by[g]} ${g}`).join(" · ");
+  };
+  function lightRule(ruleId) {
+    const next = litRule === ruleId ? null : ruleId;
+    setLitRule(next);
+    if (!next) return;
+    if (view !== "timeline" || timelineMode !== "edit") { setView("timeline"); setTimelineMode("edit"); }
+    setTimeout(() => {
+      const el = document.querySelector(".chg-lit");
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 80);
+  }
+  const scopeChip = (scope) => {
+    if (scope === "film") return <span className="gd-scope film">This film</span>;
+    if (scope === "universal") return <span className="gd-scope all">Every film</span>;
+    return <span className="gd-scope ask">Scope not answered</span>;
+  };
+  // The side panel's three tabs. Used by the pinned panel and by the "?" popup.
+  const renderGuidancePanel = (pinned) => (
+    <div className="gd">
+      <div className="gd-tabs" role="tablist">
+        {[["context", "Context"], ["lessons", "Lessons"], ["rubric", "Rubric"]].map(([t, label]) => (
+          <button key={t} role="tab" aria-selected={sideTab === t} onClick={() => chooseSideTab(t)}>
+            {label}
+            {t === "lessons" && guidance.lessons.length > 0 && (
+              <span className={`gd-badge${unseenLessons.length > 0 ? " new" : ""}`}>{guidance.lessons.length}</span>
+            )}
+          </button>
+        ))}
+        {pinned && <button className="gd-close" onClick={toggleCcPinned} title="Unpin the side panel">✕</button>}
+      </div>
+      {sideTab === "context" && (
+        <div className="gd-body">
+          <span className="cc-side-title">Creative context — {activeActLabel}</span>
+          {renderCreativeContext()}
+          <div className="cc-source">from Creative Context agent</div>
+        </div>
+      )}
+      {sideTab === "lessons" && (
+        <div className="gd-body">
+          {guidance.lessons.length === 0 ? (
+            <p className="cc-empty">No lessons yet. When you correct something, Claude writes what it took from it here.</p>
+          ) : (
+            <>
+              <span className="gd-meta">What Claude has taken from your corrections on this film. It re-reads these before every proposal.</span>
+              {guidance.lessons.map((l) => {
+                const k = lessonKey(l);
+                const disputed = disputedLessons.includes(k);
+                const isNew = !disputed && (newAtOpen.includes(k) || !seenLessons.includes(k));
+                return (
+                  <div key={k} className={`gd-lesson${disputed ? " wrong" : isNew ? " is-new" : ""}`}>
+                    <div className="gd-row">
+                      {isNew && <span className="gd-new">New</span>}
+                      {scopeChip(l.scope)}
+                    </div>
+                    <div className="gd-text">{l.text}</div>
+                    {l.source && <div className="gd-from">From: {l.source}</div>}
+                    {disputed && (
+                      <div className="gd-flag">Marked wrong. Claude will ask you about it and will not apply it meanwhile.</div>
+                    )}
+                    <button className="gd-link" onClick={() => toggleDispute(l)}>{disputed ? "Undo" : "Not what I meant"}</button>
+                  </div>
+                );
+              })}
+            </>
+          )}
+        </div>
+      )}
+      {sideTab === "rubric" && (
+        <div className="gd-body">
+          {!guidance.rubric ? (
+            <p className="cc-empty">No rubric yet. Before it tightens, Claude shows the rules it will cut by here.</p>
+          ) : (
+            <>
+              {(guidance.rubric.label || guidance.rubric.status) && (
+                <div className="gd-status">{[guidance.rubric.label, guidance.rubric.status].filter(Boolean).join(" · ")}</div>
+              )}
+              <span className="gd-meta">How Claude is deciding what to cut in this pass. Click a rule to see what it produced.</span>
+              {guidance.rubric.rules.filter((r) => r && r.text).map((r, i) => {
+                const id = r.id || `R${i + 1}`;
+                const tally = ruleTally(id);
+                const sub = [tally && `${tally} in this proposal`, r.note, r.unsure && "Claude's least-sure call.", r.answer && `You said: ${r.answer}`]
+                  .filter(Boolean).join(" ");
+                return (
+                  <button key={id} className={`gd-rule${r.unsure ? " unsure" : ""}`} aria-pressed={litRule === id}
+                    onClick={() => lightRule(id)}>
+                    <span className="gd-n">{r.unsure ? "?" : id}</span>
+                    <span className="gd-t">{r.text}</span>
+                    {sub && <span className="gd-u">{sub}</span>}
+                  </button>
+                );
+              })}
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
   // Reverse ONE change. Logged like any edit of Jeff's, so the agent reads it
   // in pending_ops (and in proposal_review.undone) on its next turn.
   function undoChange(c) {
@@ -2714,7 +2919,10 @@ export default function QuotesView() {
 
   // The label chip, and the reason + OK / undo row, for one change.
   const renderChangeMark = (c) => (
-    <span className="chg-mark">{reviewWho} {changePhrases(c).join(", ")}</span>
+    <>
+      <span className="chg-mark">{reviewWho} {changePhrases(c).join(", ")}</span>
+      {c.rule && <span className="chg-rule" title="The rubric rule that produced this change">{c.rule}</span>}
+    </>
   );
   const renderChangeFoot = (c, withMark) => (
     <div className="chg-foot" onPointerDown={(e) => e.stopPropagation()}>
@@ -2743,7 +2951,7 @@ export default function QuotesView() {
     const typeLabel = { title_card: "Title card", interstitial: "Interstitial", context_beat: "Context beat" }[entry.type] || "Interstitial";
     const text = spoken ? `"${trimmedQuoteText(entry)}"` : (entry.type === "context_beat" ? `[${entry.intent || "context needed"}]` : (entry.text || ""));
     return (
-      <div className="chg-ghost" id={`ghost-${c.entry_id}`} key={`ghost-${c.entry_id}`} data-chg="1">
+      <div className={`chg-ghost${c.rule && c.rule === litRule ? " chg-lit" : ""}`} id={`ghost-${c.entry_id}`} key={`ghost-${c.entry_id}`} data-chg="1">
         <div className="rc-head">
           {spoken
             ? <span className="speaker-tag" style={{ background: speakerC.bg, color: speakerC.fg }}>{src?.speaker || entry.speaker || "?"}</span>
@@ -3278,8 +3486,8 @@ export default function QuotesView() {
                   className={`cc-help-btn${creativeOpen ? " active" : ""}`}
                   onClick={() => setCreativeOpen((v) => !v)}
                   aria-label={`Creative context — ${activeActLabel}`}
-                  title={`Creative context — ${activeActLabel}`}
-                >?</button>
+                  title={`Creative context, lessons and rubric — ${activeActLabel}${unseenLessons.length ? ` · ${unseenLessons.length} new lesson${unseenLessons.length === 1 ? "" : "s"}` : ""}`}
+                >?{unseenLessons.length > 0 && <span className="gd-dot" aria-hidden="true"></span>}</button>
                 {creativeOpen && (
                   <div className="cc-panel">
                     <button
@@ -3287,8 +3495,7 @@ export default function QuotesView() {
                       onClick={() => { toggleCcPinned(); setCreativeOpen(false); }}
                       title="Keep the creative context visible beside the editor"
                     >{ccPinned ? "Unpin side panel" : "⇥ Pin as side panel"}</button>
-                    {renderCreativeContext()}
-                    <div className="cc-source">from Creative Context agent</div>
+                    {renderGuidancePanel(false)}
                   </div>
                 )}
               </div>
@@ -4015,7 +4222,7 @@ export default function QuotesView() {
       </div>
     );
     const chg = pendingById.get(entry.entry_id) || null;
-    const dragCls = `${dragId === entry.entry_id ? " dragging" : ""}${dragOverId === entry.entry_id && dragId !== entry.entry_id ? " drag-over" : ""}${chg ? " chg-card" : ""}`;
+    const dragCls = `${dragId === entry.entry_id ? " dragging" : ""}${dragOverId === entry.entry_id && dragId !== entry.entry_id ? " drag-over" : ""}${chg ? " chg-card" : ""}${chg && chg.rule && chg.rule === litRule ? " chg-lit" : ""}`;
     // All three quick actions sit compact in the upper-right (Cut · Drop · Trim)
     // so the card stays short — no separate action row. Cut keeps the entry
     // recoverable in Cuts; Drop removes the timeline entry (source stays in the
@@ -4924,7 +5131,54 @@ export default function QuotesView() {
       font-weight:600; padding:3px 9px; border:1px solid var(--border-strong);
       background:none; border-radius:7px; cursor:pointer; color: var(--accent); }
     .cc-pin-btn:hover { background: var(--accent-soft); }
-    @media (max-width: 1100px) { .cc-side { display:none; } }
+    @media (max-width: 1100px) { .cc-side { flex-basis:260px; } }
+    @media (max-width: 820px) { .cc-side { display:none; } }
+
+    /* === Lessons + rubric side panel (V5) === */
+    .cc-side.cc-side-tabs { padding:0 0 24px; top: var(--hdr-h, 0px); max-height: calc(100vh - var(--hdr-h, 0px)); }
+    .gd-tabs { display:flex; border-bottom:1px solid var(--border-strong); background: var(--surface-2); }
+    .gd-tabs button[role="tab"] { flex:1; font-family:inherit; border:none; background:none; padding:9px 6px 8px; font-size:12px;
+      font-weight:650; color: var(--text-muted); border-bottom:2px solid transparent; cursor:pointer;
+      display:inline-flex; gap:5px; justify-content:center; align-items:center; }
+    .gd-tabs button[role="tab"][aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); background:#fff; }
+    .gd-close { border:none; background:none; cursor:pointer; font-size:13px; opacity:.55; padding:0 10px; }
+    .gd-close:hover { opacity:1; }
+    .gd-badge { min-width:17px; padding:0 5px; border-radius:9px; font-size:11px; font-weight:700; line-height:17px;
+      background: var(--border-strong); color: var(--text); }
+    .gd-badge.new { background:#6d28d9; color:#fff; }
+    .gd-body { padding:14px 16px 4px; display:flex; flex-direction:column; gap:11px; }
+    .cc-panel .gd-body { padding:12px 2px 2px; }
+    .cc-panel .gd-tabs { margin:0 -4px; border-radius:6px 6px 0 0; }
+    .gd-meta { font-size:12px; line-height:1.45; color: var(--text-subtle); }
+    .gd-lesson { border:1px solid var(--border); border-radius:9px; padding:10px 11px; display:flex; flex-direction:column; gap:6px; }
+    .gd-lesson.is-new { border-color:#c4b5fd; background:#ede9fe; }
+    .gd-lesson.wrong { border-color:#b45309; background:#fef3c7; }
+    .gd-row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+    .gd-new { font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:#6d28d9; }
+    .gd-scope { font-size:11px; font-weight:700; border-radius:999px; padding:1px 8px; border:1px solid var(--border-strong);
+      color: var(--text-muted); background:#fff; }
+    .gd-scope.film { border-color: var(--accent); color: var(--accent); }
+    .gd-scope.all { border-color:#15803d; color:#15803d; }
+    .gd-scope.ask { border-color:#b45309; color:#b45309; }
+    .gd-text { font-size:13.5px; font-weight:600; line-height:1.45; color: var(--text); }
+    .gd-from { font-size:12px; line-height:1.45; color: var(--text-muted); }
+    .gd-flag { font-size:12px; font-weight:600; color:#b45309; }
+    .gd-link { align-self:flex-start; font-family:inherit; border:none; background:none; padding:0; font-size:12px; font-weight:600;
+      color: var(--text-muted); text-decoration:underline; cursor:pointer; }
+    .gd-link:hover { color: var(--text); }
+    .gd-status { font-size:12.5px; line-height:1.45; border-radius:8px; padding:8px 10px; background:#dcfce7; color:#15803d; font-weight:600; }
+    .gd-rule { display:grid; grid-template-columns:30px 1fr; gap:2px 8px; border:1px solid var(--border); border-radius:9px;
+      padding:9px 10px; background:#fff; text-align:left; width:100%; font-family:inherit; color: var(--text); cursor:pointer; }
+    .gd-rule:hover { border-color:#c4b5fd; }
+    .gd-rule[aria-pressed="true"] { border-color:#6d28d9; background:#ede9fe; }
+    .gd-rule.unsure { border-style:dashed; }
+    .gd-n { font-size:11px; font-weight:800; color:#fff; background:#6d28d9; border-radius:5px; text-align:center; align-self:start; margin-top:2px; }
+    .gd-rule.unsure .gd-n { background:#b45309; }
+    .gd-t { font-size:13px; line-height:1.45; font-weight:600; }
+    .gd-u { grid-column:2; font-size:12px; line-height:1.45; color: var(--text-muted); }
+    .gd-dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:#6d28d9; margin-left:3px; vertical-align:top; }
+    .chg-rule { font-size:11px; font-weight:700; color:#fff; background:#6d28d9; border-radius:5px; padding:1px 6px; }
+    .chg-lit { outline:2px solid #6d28d9; outline-offset:-2px; }
 
     /* === Proposal review (V1) — what a step changed === */
     .chg-banner { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:flex-start; padding:11px 18px;
@@ -5031,15 +5285,8 @@ export default function QuotesView() {
           {view === "cuts" && renderCuts()}
         </main>
         {ccPinned && (
-          <aside className="cc-side">
-            <div className="cc-side-head">
-              <span className="cc-side-title">Creative context — {activeActLabel}</span>
-              <button className="cc-side-close" onClick={toggleCcPinned} title="Unpin">✕</button>
-            </div>
-            <div className="cc-side-body">
-              {renderCreativeContext()}
-              <div className="cc-source">from Creative Context agent</div>
-            </div>
+          <aside className="cc-side cc-side-tabs">
+            {renderGuidancePanel(true)}
           </aside>
         )}
       </div>

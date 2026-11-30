@@ -1,0 +1,373 @@
+<meta charset="utf-8">
+<title>Lessons and Rubric Mockup</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+  /* Layout: a dark explainer strip, then one framed copy of the viewer with its
+     real header and filter rows, the Timeline on the left and the pinned side
+     panel on the right. Only the side panel is new. Viewer colours, light only. */
+  :root {
+    --bg:#e7e5e4; --surface:#ffffff; --surface-2:#f5f5f4;
+    --border:#e7e5e4; --border-strong:#d6d3d1;
+    --text:#1c1917; --text-muted:#57534e; --text-subtle:#78716c;
+    --accent:#0369a1; --accent-soft:#e0f2fe;
+    --ok:#15803d; --ok-soft:#dcfce7;
+    --warn:#b45309; --warn-soft:#fef3c7;
+    --claude:#6d28d9; --claude-soft:#ede9fe; --claude-line:#c4b5fd;
+    --ink:#1c1917; --ink-text:#fafaf9; --ink-hi:#fde68a;
+    --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
+    --mono:ui-monospace,Menlo,monospace;
+    color-scheme:light;
+  }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { background:var(--bg); color:var(--text); font:14px/1.5 var(--sans); }
+  button { font:inherit; cursor:pointer; }
+  button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+
+  .strip { background:var(--ink); color:var(--ink-text); }
+  .strip-in, .wrap { max-width:1120px; margin:0 auto;
+    padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); }
+  .strip-in { padding-block:16px; display:flex; flex-direction:column; gap:6px; }
+  .tag { align-self:flex-start; background:var(--ink-hi); color:var(--ink); font-weight:700; font-size:11px;
+    text-transform:uppercase; letter-spacing:.06em; padding:2px 8px; border-radius:4px; }
+  .strip h1 { margin:0; font-size:20px; line-height:1.25; text-wrap:balance; }
+  .strip p { margin:0; font-size:13.5px; max-width:70ch; opacity:.88; }
+
+  .wrap { padding-block:18px 40px; display:flex; flex-direction:column; gap:22px; }
+  .controls { display:flex; flex-wrap:wrap; gap:12px 18px; align-items:center; }
+  .seg { display:inline-flex; border:1px solid var(--border-strong); border-radius:9px; overflow:hidden; background:var(--surface); }
+  .seg button { border:0; background:none; padding:7px 16px; font-size:13px; font-weight:600; color:var(--text-muted); }
+  .seg button + button { border-left:1px solid var(--border-strong); }
+  .seg button[aria-pressed="true"] { background:var(--text); color:var(--surface); }
+  .hint { font-size:12.5px; color:var(--text-muted); }
+
+  /* ---- viewer frame ---- */
+  .frame { background:var(--surface); border:1px solid var(--border-strong); border-radius:12px; overflow:hidden;
+    box-shadow:0 1px 2px rgba(0,0,0,.05), 0 8px 24px rgba(0,0,0,.07); }
+  .v-strip { background:var(--surface-2); border-bottom:1px solid var(--border); padding:5px 18px; display:flex; gap:10px;
+    font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--text-subtle); font-weight:600; }
+  .v-strip .synced { margin-left:auto; color:var(--ok); text-transform:none; letter-spacing:0; }
+  .v-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; padding:10px 18px; border-bottom:1px solid var(--border-strong); }
+  .v-name { font-size:18px; font-weight:750; }
+  .v-chip { border:1px solid var(--border-strong); border-radius:999px; padding:3px 11px; font-size:12.5px; font-weight:650; color:var(--text-muted); }
+  .v-tabs { margin-left:auto; display:flex; flex-wrap:wrap; gap:4px 14px; font-size:13px; color:var(--text-muted); font-weight:500; align-items:center; }
+  .v-tabs .on { color:var(--accent); box-shadow:0 2px 0 var(--accent); padding-bottom:3px; }
+  .v-btn { border:1px solid var(--border-strong); border-radius:6px; padding:4px 10px; font-size:12px; color:var(--text); background:var(--surface); }
+  .v-filters { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; padding:9px 18px; background:var(--surface-2); border-bottom:1px solid var(--border); }
+  .v-pillrow { display:inline-flex; flex-wrap:wrap; gap:5px; align-items:center; }
+  .v-lbl { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--text-subtle); margin-right:3px; }
+  .v-pill { font-size:12px; padding:3px 10px; border-radius:7px; border:1px solid var(--border-strong); background:var(--surface); color:var(--text-muted); }
+  .v-pill.on { background:var(--text); color:var(--surface); border-color:var(--text); }
+  .v-q { width:22px; height:22px; border-radius:6px; border:1px solid var(--border-strong); background:var(--text); color:var(--surface);
+    font-size:12px; font-weight:700; display:inline-flex; align-items:center; justify-content:center; }
+  .v-modes { display:inline-flex; border:1px solid var(--border-strong); border-radius:9px; overflow:hidden; background:var(--surface); font-size:12px; font-weight:600; color:var(--text-muted); }
+  .v-modes span { padding:4px 13px; }
+  .v-modes span + span { border-left:1px solid var(--border-strong); }
+  .v-modes .on { background:var(--accent); color:var(--surface); }
+  .unchanged { font-size:12px; color:var(--text-subtle); }
+
+  .body-row { display:grid; grid-template-columns:minmax(0, 1fr) minmax(250px, 310px); align-items:start; }
+  .narrow-note { display:none; }
+  /* In a narrow window the panel cannot sit beside the cut, so it goes ABOVE
+     it (it is the point of this mockup) with a note saying so. */
+  @media (max-width: 640px) {
+    .body-row { grid-template-columns:1fr; }
+    .side { order:-1; border-left:0 !important; border-bottom:2px solid var(--border-strong); }
+    .narrow-note { display:block; padding:8px 16px; font-size:12.5px; font-weight:600; background:var(--warn-soft); color:var(--warn); }
+  }
+  .v-main { padding:16px 18px 22px; min-width:0; }
+  .act-h { display:flex; flex-wrap:wrap; align-items:baseline; gap:10px; border-bottom:1px solid var(--border-strong); padding-bottom:6px; }
+  .act-h h2 { margin:0; font-size:18px; font-weight:600; }
+  .act-h span { font-size:13px; color:var(--text-muted); font-variant-numeric:tabular-nums; }
+  .card { padding:11px 12px 13px 16px; border-bottom:1px solid var(--border); border-left:3px solid transparent; display:flex; flex-direction:column; gap:5px; }
+  .card.changed { border-left-color:var(--claude); background:linear-gradient(90deg, var(--claude-soft), var(--surface) 38%); }
+  .card.ghost { border-left:3px dashed var(--claude-line); background:var(--surface-2); }
+  .card.lit { outline:2px solid var(--claude); outline-offset:-2px; }
+  .c-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+  .who { font-size:11px; font-weight:600; padding:2px 9px; border-radius:999px; }
+  .who.maria { background:#fef3c7; color:#7c2d12; } .who.david { background:#dbeafe; color:#1e3a8a; }
+  .tc { font:11px var(--mono); color:var(--text-subtle); }
+  .mark { font-size:11.5px; font-weight:700; color:var(--claude); background:var(--surface); border:1px solid var(--claude-line); border-radius:5px; padding:1px 7px; }
+  .rule-ref { font-size:11px; font-weight:700; color:var(--surface); background:var(--claude); border-radius:5px; padding:1px 6px; }
+  .q { margin:0; font-size:15px; line-height:1.6; max-width:62ch; }
+  .card.ghost .q { font-size:13.5px; color:var(--text-muted); text-decoration:line-through; text-decoration-color:var(--text-subtle); }
+  .q del { color:#b91c1c; background:#fee2e2; border-radius:3px; padding:0 2px; }
+  .why { font-size:12.5px; color:var(--text-muted); max-width:62ch; }
+  .why b { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--claude); margin-right:4px; }
+
+  /* ---- side panel ---- */
+  .side { border-left:1px solid var(--border-strong); background:var(--surface); min-width:0; align-self:stretch; }
+  .s-tabs { display:flex; border-bottom:1px solid var(--border-strong); background:var(--surface-2); }
+  .s-tabs button { flex:1; border:0; background:none; padding:9px 6px 8px; font-size:12px; font-weight:650; color:var(--text-muted);
+    border-bottom:2px solid transparent; display:inline-flex; gap:5px; justify-content:center; align-items:center; }
+  .s-tabs button[aria-selected="true"] { color:var(--accent); border-bottom-color:var(--accent); background:var(--surface); }
+  .badge { min-width:17px; padding:0 5px; border-radius:9px; font-size:11px; font-weight:700; line-height:17px; background:var(--border-strong); color:var(--text); }
+  .badge.new { background:var(--claude); color:var(--surface); }
+  .s-body { padding:14px 16px 20px; display:flex; flex-direction:column; gap:12px; }
+  .s-meta { font-size:12px; color:var(--text-subtle); }
+  .cc-label { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--text-subtle); }
+  .cc-text { margin:2px 0 0; font-size:13px; line-height:1.55; }
+  .lesson { border:1px solid var(--border); border-radius:9px; padding:10px 11px; display:flex; flex-direction:column; gap:6px; }
+  .lesson.is-new { border-color:var(--claude-line); background:var(--claude-soft); }
+  .lesson.wrong { border-color:var(--warn); background:var(--warn-soft); }
+  .l-text { font-size:13.5px; font-weight:600; line-height:1.45; }
+  .l-row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .scope { font-size:11px; font-weight:700; border-radius:999px; padding:1px 8px; border:1px solid var(--border-strong); color:var(--text-muted); background:var(--surface); }
+  .scope.film { border-color:var(--accent); color:var(--accent); }
+  .scope.all { border-color:var(--ok); color:var(--ok); }
+  .scope.ask { border-color:var(--warn); color:var(--warn); }
+  .new-pill { font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--claude); }
+  .l-from { font-size:12px; color:var(--text-muted); }
+  .l-btn { align-self:flex-start; border:0; background:none; padding:0; font-size:12px; font-weight:600; color:var(--text-muted); text-decoration:underline; }
+  .l-flag { font-size:12px; font-weight:600; color:var(--warn); }
+  .rule { display:grid; grid-template-columns:30px 1fr; gap:2px 8px; border:1px solid var(--border); border-radius:9px; padding:9px 10px; background:var(--surface);
+    text-align:left; width:100%; color:var(--text); }
+  button.rule:hover { border-color:var(--claude-line); }
+  .rule[aria-pressed="true"] { border-color:var(--claude); background:var(--claude-soft); }
+  .rule .n { font-size:11px; font-weight:800; color:var(--surface); background:var(--claude); border-radius:5px; padding:1px 0; text-align:center; align-self:start; margin-top:2px; }
+  .rule .t { font-size:13px; line-height:1.45; font-weight:600; }
+  .rule .u { grid-column:2; font-size:12px; color:var(--text-muted); font-weight:400; }
+  .rule.unsure { border-style:dashed; }
+  .rule.unsure .n { background:var(--warn); }
+  .status { font-size:12.5px; border-radius:8px; padding:8px 10px; background:var(--ok-soft); color:var(--ok); font-weight:600; }
+
+  .cols { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:18px; }
+  .panel { background:var(--surface); border:1px solid var(--border-strong); border-radius:12px; padding:14px 16px; display:flex; flex-direction:column; gap:10px; min-width:0; }
+  .panel h3 { margin:0; font-size:14px; }
+  .panel li { font-size:13.5px; color:var(--text-muted); max-width:64ch; }
+  .panel ul { margin:0; padding-left:18px; display:flex; flex-direction:column; gap:6px; }
+</style>
+
+<div class="strip"><div class="strip-in">
+  <span class="tag">Mockup · nothing here is built</span>
+  <h1>Lessons in force and the current rubric, on screen</h1>
+  <p>Finding V5 from the viewer review. Today the lessons the agent has drawn from your corrections, and the rules it says it will cut by, exist only as chat text that scrolls away. This puts both in the side panel that already pins beside the cut. Everything outside the side panel is unchanged. The quotes are the test fixture's.</p>
+</div></div>
+
+<div class="wrap" id="app" data-mode="new">
+
+  <div class="controls">
+    <div class="seg" role="group" aria-label="Which version to show">
+      <button id="mode-today" aria-pressed="false">How it is today</button>
+      <button id="mode-new" aria-pressed="true">Proposed</button>
+    </div>
+    <span class="hint">In Proposed, the three tabs in the side panel work. Click a rubric rule to light up the cards it produced.</span>
+  </div>
+
+  <div class="frame">
+    <div class="v-strip"><span>Open Door Shelter · 15 Year Story</span><span class="synced">● Synced</span></div>
+    <div class="v-head">
+      <span class="v-name">open-door</span><span class="v-chip">Main edit ▾</span>
+      <div class="v-tabs">
+        <span>Quote Library</span><span class="on">Timeline</span><span>Cuts</span>
+        <span class="tc">14 entries · 2:06</span>
+        <span class="v-btn">History ▾</span><span class="v-btn">Save as ▾</span><span class="v-btn">Export to Final Cut</span>
+      </div>
+    </div>
+    <div class="v-filters">
+      <span class="v-pillrow"><span class="v-lbl">Act</span><span class="v-pill">All</span><span class="v-pill">Act 1</span><span class="v-pill on">Act 2</span><span class="v-pill">Act 3</span><span class="v-q" title="Opens the side panel, as now">?</span></span>
+      <span class="v-pillrow"><span class="v-lbl">Speaker</span><span class="v-pill">All ▾</span></span>
+      <span class="v-modes"><span>Review</span><span class="on">Edit</span></span>
+      <span class="unchanged">Header, filters and Review | Edit are unchanged.</span>
+    </div>
+
+    <div class="body-row">
+      <div class="v-main">
+        <div class="act-h"><h2>Act 2</h2><span>4 entries · ~0:36</span></div>
+
+        <div class="card">
+          <div class="c-head"><span class="who maria">Maria Lopez</span><span class="tc">~8s</span></div>
+          <p class="q">“Every family that walks through our doors gets a hot meal, a safe place to sleep, and someone who actually listens.”</p>
+        </div>
+
+        <div class="card ghost" data-rule="1">
+          <div class="c-head"><span class="who maria">Maria Lopez</span><span class="mark">Claude cut this → Cuts</span><span class="rule-ref only-new">R1</span><span class="tc">−6s</span></div>
+          <p class="q">“We don't ask people how they ended up here. We ask them what they need next.”</p>
+          <div class="why"><b>Because</b>David makes the same point two cards down, first-hand.</div>
+        </div>
+
+        <div class="card changed" data-rule="2">
+          <div class="c-head"><span class="who david">David Chen</span><span class="mark">Claude trimmed the start</span><span class="rule-ref only-new">R2</span><span class="tc">~7s</span></div>
+          <p class="q">“<del>So, I mean, when I first came in,</del> nobody asked me to prove anything. They handed me a plate and a key.”</p>
+          <div class="why"><b>Because</b>Opens on the claim; the wind-up is under three seconds.</div>
+        </div>
+
+        <div class="card" data-rule="3">
+          <div class="c-head"><span class="who maria">Maria Lopez</span><span class="tc">~9s</span></div>
+          <p class="q">“The waiting list went from ninety families to eleven in one winter.”</p>
+        </div>
+
+        <div class="card changed" data-rule="2">
+          <div class="c-head"><span class="who david">David Chen</span><span class="mark">Claude trimmed the start</span><span class="rule-ref only-new">R2</span><span class="tc">~5s</span></div>
+          <p class="q">“<del>And, you know,</del> I've been volunteering Tuesdays ever since. Seven years.”</p>
+        </div>
+      </div>
+
+      <aside class="side">
+        <div class="narrow-note">This is the side panel. In the real viewer it sits to the right of the cut; this window is too narrow to show it there.</div>
+        <!-- TODAY: creative context only -->
+        <div class="only-old">
+          <div class="s-body">
+            <span class="cc-label" style="color:var(--accent)">Creative context — Act 2</span>
+            <div><div class="cc-label">Act 2</div><p class="cc-text">What the shelter actually does, told by the people inside it. Maria sets the promise; David proves it from the receiving end.</p></div>
+            <span class="s-meta">from Creative Context agent</span>
+          </div>
+        </div>
+
+        <!-- PROPOSED: three tabs -->
+        <div class="only-new">
+          <div class="s-tabs" role="tablist">
+            <button role="tab" id="tab-context" aria-selected="false">Context</button>
+            <button role="tab" id="tab-lessons" aria-selected="true">Lessons <span class="badge new" id="lessons-badge">4</span></button>
+            <button role="tab" id="tab-rubric" aria-selected="false">Rubric</button>
+          </div>
+
+          <div class="s-body" id="pane-context" hidden>
+            <div><div class="cc-label">Act 2</div><p class="cc-text">What the shelter actually does, told by the people inside it. Maria sets the promise; David proves it from the receiving end.</p></div>
+            <span class="s-meta">from Creative Context agent · same as today</span>
+          </div>
+
+          <div class="s-body" id="pane-lessons">
+            <span class="s-meta">What Claude has taken from your corrections on this film. It re-reads these before every proposal.</span>
+
+            <div class="lesson is-new" id="l1">
+              <div class="l-row"><span class="new-pill">New</span><span class="scope film">This film</span></div>
+              <div class="l-text">Leave the end of Maria's “someone who actually listens” line alone. The last clause is the point.</div>
+              <div class="l-from">From: you undid Claude's trim on that line in Act 2, 1:48 PM.</div>
+              <button class="l-btn" data-wrong="l1">Not what I meant</button>
+            </div>
+
+            <div class="lesson" id="l2">
+              <div class="l-row"><span class="scope ask">Scope not answered</span></div>
+              <div class="l-text">Don't end an act on a number. End on a person.</div>
+              <div class="l-from">From: you moved the twelve-thousand line off the end of Act 3. Claude asked whether this is for every film; no answer yet.</div>
+              <button class="l-btn" data-wrong="l2">Not what I meant</button>
+            </div>
+
+            <div class="lesson" id="l3">
+              <div class="l-row"><span class="scope film">This film</span></div>
+              <div class="l-text">Bring David into every act. Don't hold him for Act 2.</div>
+              <div class="l-from">From: your note in chat, 1:20 PM.</div>
+              <button class="l-btn" data-wrong="l3">Not what I meant</button>
+            </div>
+
+            <div class="lesson" id="l4">
+              <div class="l-row"><span class="scope all">Every film</span></div>
+              <div class="l-text">No spoken self-introductions. Names ride on lower-thirds.</div>
+              <div class="l-from">Already a rule in the skill; listed because it applied here twice.</div>
+            </div>
+          </div>
+
+          <div class="s-body" id="pane-rubric" hidden>
+            <div class="status">Act 2 tightening · shown to you before cutting · you answered 1 question, 1:52 PM</div>
+            <span class="s-meta">How Claude is deciding what to cut in this pass. Click a rule to see what it produced.</span>
+
+            <button class="rule" data-rule="1" aria-pressed="false">
+              <span class="n">R1</span><span class="t">Cut a quote when a later one makes the same point first-hand.</span>
+              <span class="u">1 cut in this proposal</span>
+            </button>
+            <button class="rule" data-rule="2" aria-pressed="false">
+              <span class="n">R2</span><span class="t">Start each quote on its claim. Trim a wind-up of under three seconds.</span>
+              <span class="u">2 trims in this proposal</span>
+            </button>
+            <button class="rule" data-rule="3" aria-pressed="false">
+              <span class="n">R3</span><span class="t">Keep every line that names a number or a year.</span>
+              <span class="u">Protected 1 quote</span>
+            </button>
+            <div class="rule unsure">
+              <span class="n">?</span><span class="t">When Maria and David say the same thing, keep David.</span>
+              <span class="u">Claude's least-sure call. You said: keep David unless Maria's line opens the act.</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <div class="cols">
+    <div class="panel">
+      <h3>What is new</h3>
+      <ul>
+        <li>The pinned side panel gets three tabs. Context is what it shows today.</li>
+        <li>Lessons lists each lesson in one sentence, whether it is for this film or every film, and what you did that it came from.</li>
+        <li>A new lesson is marked New and counted on the tab, so you see it the moment Claude writes it.</li>
+        <li>“Not what I meant” marks a lesson as wrong. Claude asks you about it in chat and does not apply it meanwhile. (Decided with Jeff, 2026-11-30: keep this link.)</li>
+        <li>Rubric shows the rules for the current pass, the question Claude was least sure of, and your answer.</li>
+        <li>Each change mark carries the rule that produced it (R1, R2). Clicking a rule lights up its cards.</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>What it would take</h3>
+      <ul>
+        <li>Claude keeps one small file per project with the lessons and the current rubric. The viewer reads it every few seconds, like the proposals.</li>
+        <li>Claude already logs your corrections in a text file; this is the same content in a form the viewer can show.</li>
+        <li>To tag a change with a rule, Claude adds the rule number to the reason it already writes for each change.</li>
+        <li>Review mode stays clean. The panel is beside the cut, not in it.</li>
+        <li>Size: medium to large, about two working sessions.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<style>
+  [data-mode="today"] .only-new, [data-mode="new"] .only-old { display:none !important; }
+</style>
+
+<script>
+(function () {
+  var app = document.getElementById('app');
+  function setMode(m) {
+    app.dataset.mode = m;
+    document.getElementById('mode-today').setAttribute('aria-pressed', String(m === 'today'));
+    document.getElementById('mode-new').setAttribute('aria-pressed', String(m === 'new'));
+    if (m === 'today') light(null);
+  }
+  document.getElementById('mode-today').addEventListener('click', function () { setMode('today'); });
+  document.getElementById('mode-new').addEventListener('click', function () { setMode('new'); });
+
+  var tabs = ['context', 'lessons', 'rubric'];
+  function showTab(name) {
+    tabs.forEach(function (t) {
+      document.getElementById('tab-' + t).setAttribute('aria-selected', String(t === name));
+      document.getElementById('pane-' + t).hidden = t !== name;
+    });
+    if (name !== 'rubric') light(null);
+    if (name === 'lessons') {
+      // Looking at the list clears the "new" colour on the count.
+      document.getElementById('lessons-badge').classList.remove('new');
+    }
+  }
+  tabs.forEach(function (t) {
+    document.getElementById('tab-' + t).addEventListener('click', function () { showTab(t); });
+  });
+
+  function light(rule) {
+    document.querySelectorAll('button.rule').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(rule !== null && b.dataset.rule === rule));
+    });
+    document.querySelectorAll('.card[data-rule]').forEach(function (c) {
+      c.classList.toggle('lit', rule !== null && c.dataset.rule === rule);
+    });
+  }
+  document.querySelectorAll('button.rule').forEach(function (b) {
+    b.addEventListener('click', function () {
+      light(b.getAttribute('aria-pressed') === 'true' ? null : b.dataset.rule);
+    });
+  });
+
+  document.querySelectorAll('[data-wrong]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var l = document.getElementById(b.dataset.wrong);
+      var on = l.classList.toggle('wrong');
+      l.classList.remove('is-new');
+      b.textContent = on ? 'Undo' : 'Not what I meant';
+      var flag = l.querySelector('.l-flag');
+      if (on && !flag) {
+        flag = document.createElement('div'); flag.className = 'l-flag';
+        flag.textContent = 'Marked wrong. Claude will ask you about it and will not apply it meanwhile.';
+        l.insertBefore(flag, b);
+      } else if (!on && flag) { flag.remove(); }
+    });
+  });
+})();
+</script>
