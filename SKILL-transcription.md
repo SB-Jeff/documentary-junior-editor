@@ -401,6 +401,14 @@ This is the filename convention every downstream agent expects. If a file landed
 under any other name, the `names.json` entry for it was missing or wrong — report it
 to Jeff rather than renaming silently.
 
+Beside each `.txt` the script also writes `transcripts/words/[full-speaker-name].json`:
+every utterance with its start and end time and a timestamp for every word. The
+Transcript Agent's timecodes are computed from this file, so it matters as much as the
+`.txt`. The script prints `Saved: words/<name>.json (N word timings)` for each one. A
+transcript that was skipped because its `.txt` already existed gets no words file from
+this run; if it has none from an earlier run, list it in the handoff under validation
+results as "no words file — timecodes will be estimates unless re-transcribed".
+
 ---
 
 ## Phase 6: Handoff Document
@@ -511,15 +519,19 @@ Before reporting completion, verify:
    `transcripts/text/`** — by full speaker name. Read each `.txt` to confirm
    it exists and is non-empty. An empty or missing file means the script did
    not complete for that audio file — list it under "Failed files".
-2. **No `.txt` was replaced without confirmation.** If a previous-run
+2. **Every transcript made in this run has a words file** at
+   `transcripts/words/[full-speaker-name].json`, and the script reported a
+   non-zero number of word timings for it. A transcript with no words file, or
+   with zero word timings, is named in the handoff.
+3. **No `.txt` was replaced without confirmation.** If a previous-run
    transcript existed and Jeff did not explicitly approve re-running it,
    the file should still be there unchanged.
-3. **The handoff document
+4. **The handoff document
    `handoffs/[project-slug]/transcription-summary-v[N].md` exists and
    contains all sections** — audio files detected, format conversion,
    AssemblyAI processing, validation results (with a "Subject label" line for
    every transcript), failed files, output files, Pipeline state, Next step.
-4. **`handoffs/[project-slug]/pipeline-state.json` is updated** with this
+5. **`handoffs/[project-slug]/pipeline-state.json` is updated** with this
    agent's `current_version`, `outputs`, and `last_run`.
 
 (Legacy flat layout: the same two files sit directly in `handoffs/`.)

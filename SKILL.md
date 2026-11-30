@@ -270,7 +270,8 @@ documentary-junior-editor/
 │       ├── lessons-learned.md
 │       └── transcripts/            ← present for most projects
 └── scripts/
-    ├── transcribe.py               ← audio → transcripts (AssemblyAI; run on the host via start-editing)
+    ├── transcribe.py               ← audio → transcripts + word timings (AssemblyAI; run on the host via start-editing)
+    ├── fill_timecodes.py           ← writes segment + quote timecodes from the word timings
     ├── validate_timecodes.py       ← timecode-sanity gate on tagged quotes
     ├── generate_quotes.py
     ├── build_quotes_viewer.py      ← builds the self-contained viewer HTML
@@ -299,6 +300,7 @@ reads from and writes to this folder.
 [Project Name]/
 ├── documentary-junior-editor/      ← copy of skill folder for this project
 ├── transcripts/text/               ← raw interview transcripts (one per interview)
+├── transcripts/words/              ← word-level timings for each transcript (segment timecodes are computed from these)
 ├── xml/                            ← source FCPXMLs with captions + generated paper cuts
 ├── graphics/                       ← titles, lower thirds, logos
 ├── handoffs/                       ← agent handoff documents (created during pipeline)

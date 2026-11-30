@@ -7,6 +7,12 @@ AssemblyAI for transcription with speaker diarization, and saves formatted
 .txt transcripts to transcripts/text/. Skips any audio file that already
 has a matching .txt in the text folder.
 
+Alongside each .txt it saves transcripts/words/<same name>.json: every
+utterance with its start AND end time and a timestamp for every word, in
+milliseconds from the start of the audio file. The .txt keeps only a
+whole-second start time per utterance; scripts/fill_timecodes.py reads the
+words file to give each tagged segment its exact timecodes.
+
 Usage:
     python3 transcribe.py /path/to/project
 
@@ -42,7 +48,6 @@ try:
 except ImportError:
     pass  # python-dotenv not installed — rely on env vars being set directly
 
-import assemblyai as aai
 
 # ---------------------------------------------------------------------------
 # Config
@@ -68,7 +73,42 @@ def format_transcript(filename: str, utterances: list) -> str:
     return "\n".join(lines) + "\n"
 
 
+def words_payload(transcript_name: str, audio_name: str, utterances: list) -> dict:
+    """Everything the .txt drops: per-utterance end times and per-word times.
+
+    Times are integer milliseconds from the start of the audio file, exactly
+    as AssemblyAI returns them. Read by scripts/fill_timecodes.py.
+    """
+    out = []
+    for u in utterances:
+        words = []
+        for w in (getattr(u, "words", None) or []):
+            words.append({
+                "text": getattr(w, "text", ""),
+                "start": int(getattr(w, "start", 0) or 0),
+                "end": int(getattr(w, "end", 0) or 0),
+            })
+        out.append({
+            "speaker": str(getattr(u, "speaker", "")),
+            "start": int(getattr(u, "start", 0) or 0),
+            "end": int(getattr(u, "end", 0) or 0),
+            "text": getattr(u, "text", ""),
+            "words": words,
+        })
+    return {
+        "schema_version": 1,
+        "kind": "transcript-words",
+        "transcript": transcript_name,
+        "audio_file": audio_name,
+        "time_unit": "ms",
+        "utterances": out,
+    }
+
+
 def main():
+    import json
+    import assemblyai as aai  # imported here so the helpers above load without the SDK
+
     # -----------------------------------------------------------------------
     # Parse arguments
     # -----------------------------------------------------------------------
@@ -81,6 +121,7 @@ def main():
     project_path = Path(sys.argv[1]).resolve()
     audio_dir = project_path / "transcripts" / "audio"
     text_dir = project_path / "transcripts" / "text"
+    words_dir = project_path / "transcripts" / "words"
 
     # -----------------------------------------------------------------------
     # Validate paths
@@ -96,6 +137,7 @@ def main():
 
     # Create text output folder if it doesn't exist
     text_dir.mkdir(parents=True, exist_ok=True)
+    words_dir.mkdir(parents=True, exist_ok=True)
 
     # -----------------------------------------------------------------------
     # Check API key
@@ -189,8 +231,18 @@ def main():
             out_path = text_dir / f"{out_stem(af)}.txt"
             out_path.write_text(formatted, encoding="utf-8")
 
+            payload = words_payload(out_stem(af), af.name, utterances)
+            word_count = sum(len(u["words"]) for u in payload["utterances"])
+            words_path = words_dir / f"{out_stem(af)}.json"
+            words_path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+
             speakers = len({u.speaker for u in utterances})
             print(f"    Saved: {out_stem(af)}.txt ({len(utterances)} utterances, {speakers} speaker(s))")
+            if word_count:
+                print(f"    Saved: words/{out_stem(af)}.json ({word_count} word timings)")
+            else:
+                print(f"    Warning: words/{out_stem(af)}.json has NO word timings — "
+                      "segment timecodes cannot be computed for this transcript")
             results["transcribed"].append(af.name)
 
         except Exception as e:

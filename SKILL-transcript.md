@@ -316,8 +316,9 @@ Each segment carries:
 
 - `idx` — zero-based index within the quote (0, 1, 2, ...)
 - `text` — verbatim text of the segment, exactly as it appears in the transcript
-- `startTC` — start timecode of the segment (read from the transcript's timecodes)
-- `endTC` — end timecode of the segment
+- `startTC` / `endTC` — the segment's start and end timecode. **You do not work these
+  out.** Leave them as empty strings when you write the file; `scripts/fill_timecodes.py`
+  fills them from the transcript's word timings (Step 3 of the Completeness Check).
 
 The Edit Agent will reference segments by `(source_quote_id, source_segment_idx)`.
 Trims (head_trim_words / tail_trim_words) operate on individual segments. The Edit
@@ -396,9 +397,10 @@ that section.
 
 - **Timecodes are `HH:MM:SS:FF` at 23.976 fps — canonical for every stage.** Captions
   carry frames, the FCPXML build parses four parts, and the viewer does too. Do
-  not emit `HH:MM:SS` or `MM:SS`; when a transcript only has `M:SS` utterance times,
-  convert and interpolate within the utterance by word position (never a zero-length
-  span).
+  not emit `HH:MM:SS` or `MM:SS`, and do not convert or estimate timecodes yourself:
+  the transcript's `M:SS` times are whole seconds at the start of each utterance, which
+  is not enough to time a segment. `scripts/fill_timecodes.py` writes every segment and
+  quote timecode from the word timings (Step 3 of the Completeness Check).
 - **`num` is an integer.** The Cardinal Rule's "82a / 82b" split convention describes what
   the EDIT stage does with timeline entries; in the tagged-quotes catalogue every quote
   gets its own integer `num` (the validator sorts by it). Record any split-from-the-same-
@@ -494,8 +496,9 @@ For each orphan quote include all of the following (the Synthesis Agent never
 sees the transcript, so what is not in this file cannot reach the merged pool):
 - The speaker's full name
 - The verbatim quote
-- Its start and end timecode, `HH:MM:SS:FF`, obtained the same way as for a
-  tagged quote
+- Its start and end timecode, `HH:MM:SS:FF`, looked up with
+  `python3 scripts/fill_timecodes.py --words "transcripts/words/<Speaker Name>.json" --find "<the quote's words>"`
+  (it prints the start and end; if it prints more than one place, choose by context)
 - Why it didn't fit any act
 - Whether you think it has value worth discussing with Jeff
 
@@ -567,18 +570,45 @@ are not done — save the missing file immediately.
 
 **Do not report completion until every file has been verified.**
 
-### Step 3: Timecode-sanity self-check (run before you emit)
+### Step 3: Fill the timecodes, then run the sanity check (before you emit)
 
-This is where degenerate timecodes are born, so this is where they must be
-caught. On epicor-rf-fager, this stage emitted `startTC == endTC` on 86 of
-Doug Duvall's 87 quotes; nothing downstream noticed until the FCPXML export
-verify failed five stages later. A zero-duration or out-of-order TC makes the
-Edit and FCPXML stages unusable — never emit one.
+Timecodes are computed, not estimated. `scripts/transcribe.py` saves the start and
+end time of every word to `transcripts/words/<Speaker Name>.json`; this script finds
+each of your segments in that file and writes its exact `startTC` / `endTC`, then sets
+each quote's `startTC` / `endTC` to span its segments:
 
-Run the shared deterministic gate against your tagged-quotes file before
-reporting completion. Because at this stage your quote numbering is pure
-transcript order (no promoted orphans yet), run it `--strict`, which also
-catches a corrupt/non-monotonic TC track:
+```bash
+python3 scripts/fill_timecodes.py \
+  handoffs/<project-slug>/<speaker-slug>-tagged-quotes-v<N>.json \
+  --words "transcripts/words/<Speaker Name>.json" \
+  --speaker-label <the Subject label from the transcription summary> \
+  --in-place
+```
+
+- [ ] It prints `FILL TIMECODES: OK` and exits `0`.
+- [ ] **`FAIL  quote N: … not found`** means the segment's words are not in the
+      transcript in that order: the text is not verbatim, it was tagged from the
+      interviewer's lines, or the segments are split in the wrong place. This is a
+      Cardinal Rule 1 failure caught by machine. Correct the text from the transcript
+      and run the script again. Never type a timecode in to get past it.
+- [ ] **`WARN … occurs in N places`** — a short passage the speaker said more than
+      once. The script used the earliest. Check that against the transcript; if it
+      is a later occurrence, widen the segment text until it is unique and run again.
+- [ ] **`WARN … segments are N words apart`** — check the quote is one thought and
+      not two passages joined.
+- [ ] **If the words file does not exist** (the transcript was made before the
+      script saved word timings), say so to Jeff: the transcription needs re-running
+      for this speaker — move the existing `.txt` out of `transcripts/text/` and run
+      the transcription again. If Jeff decides not to re-run, estimate each segment's
+      times from the utterance's `M:SS` start and the segment's position among the
+      utterance's words, never a zero-length span, and state in your summary that
+      this speaker's timecodes are estimates.
+
+Then run the shared sanity gate. On epicor-rf-fager this stage emitted
+`startTC == endTC` on 86 of one speaker's 87 quotes, and nothing downstream noticed
+until the FCPXML export failed five stages later. At this stage your quote numbering
+is pure transcript order (no promoted orphans yet), so run it `--strict`, which also
+catches a non-monotonic timecode track:
 
 ```bash
 python3 scripts/validate_timecodes.py --strict \
@@ -588,11 +618,10 @@ python3 scripts/validate_timecodes.py --strict \
 - [ ] The gate exits `0`. It checks, per speaker: runs of `startTC == endTC`
       at quote AND segment level, non-monotonic `startTC`, and segment TCs
       outside their quote's `[startTC, endTC]` window.
-- [ ] If it exits `2`, **do not emit**. The TCs come from the transcript's
-      timecodes — re-read them from the source, fix the quotes/segments it
-      named, and re-run the gate until clean. If the transcript itself lacks
-      usable timecodes, stop and flag it to Jeff (the Transcription stage owes
-      populated per-line TCs); do not paper over it with placeholder values.
+- [ ] If it exits `2`, **do not emit**. Run `fill_timecodes.py` again on the file
+      and re-run the gate. If it still fails on script-filled timecodes, the words
+      file itself is wrong: report the named quotes to Jeff rather than adjusting
+      values by hand.
 
 In orchestrated mode the Orchestrator runs this same gate again over all
 per-speaker files as a hard pre-handoff check (SKILL-orchestrator.md Phase 3,

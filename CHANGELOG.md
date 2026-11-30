@@ -142,7 +142,23 @@ still open; C1–C11 were noticed while fixing and are not fixed). No new editor
   with the Intro act".
 - **Every agent file:** version history, "new in vX" tags and multi-line version footers
   removed from the instruction text; one footer line each.
-- Deliberately untouched, pending B-decisions: how segment timecodes are obtained, the
+- **B1 decided and built — segment timecodes are computed, not estimated.**
+  `scripts/transcribe.py` now also writes `transcripts/words/<Speaker Name>.json` (every
+  utterance's start and end, and a timestamp for every word; previously it kept one
+  whole-second start per utterance and discarded the rest). New `scripts/fill_timecodes.py`
+  (+ `scripts/test_fill_timecodes.py`, 7 checks) finds each tagged segment's words in that
+  file and writes `startTC` / `endTC` as `HH:MM:SS:FF`, sets each quote to span its
+  segments, makes back-to-back segments abut, and never writes a zero-length span. A
+  segment whose words are not in the transcript, in order, is reported and left untouched —
+  so it is also the first machine check of tagged quotes against the transcript. `--find`
+  looks up one passage (for orphans); `--check` writes nothing; `--speaker-label` restricts
+  to the subject. SKILL-transcript Step 3 is now "fill the timecodes, then run the sanity
+  check"; the by-hand interpolation survives only as the fallback when a transcript has no
+  words file and Jeff declines to re-transcribe. `transcribe.py` imports the SDK inside
+  `main()` so its helpers can be tested. **Tested on synthetic data only**: the words-file
+  shape follows the AssemblyAI SDK's Utterance / UtteranceWord fields (0.61.0), not a live
+  response. Existing transcripts have no words file until re-transcribed.
+- Deliberately untouched, pending B-decisions: the
   softened-language rule and client runtime in the brief, Recurring Ideas, lesson-to-rule
   thresholds, version-footer bumps and the linter rule, the Coach's role, the multicam import
   text, the Cowork premise of the Transcription file, and the guide's session model.
