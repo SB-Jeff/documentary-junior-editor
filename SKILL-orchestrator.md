@@ -1,26 +1,17 @@
 ---
 name: documentary-junior-editor — Orchestrator Agent
 description: |
-  Coordination agent that replaces the manual N+1-session fan-out pattern
-  between Creative Context and Synthesis. A single Orchestrator Cowork
-  session launches the FCPXML Params Agent plus one Transcript Agent per
-  interview subject as parallel sub-agents, waits for completion,
-  validates outputs, and hands off to Synthesis.
+  Coordination agent for the fan-out between Creative Context and
+  Synthesis. A single Orchestrator session launches the FCPXML Params
+  Agent plus one Transcript Agent per interview subject as parallel
+  sub-agents, waits for completion, validates outputs, and hands off to
+  Synthesis.
 
-  Tenth agent in the documentary editing pipeline, inserted at Step 2.
-  Sits between Creative Context (Step 1) and Synthesis (Step 3).
-
-  v5.5 (new agent): formalizes the orchestration pattern Jeff piloted on
-  the 2026 Nanos Boston brand-video project (May 2026), where Transcript
-  Agents and FCPXML Params Agent were run as parallel sub-agents from a
-  single orchestrator session rather than 11 separate Cowork sessions.
-  The pilot worked — all 41 expected output files materialized on disk.
-  This skill formalizes the pattern so it's intentional, repeatable, and
-  documented rather than ad-hoc.
+  Tenth agent in the documentary editing pipeline, at Step 2. Sits
+  between Creative Context (Step 1) and Synthesis (Step 3).
 
   Start this agent after Creative Context's act-structure and creative-brief
-  handoffs are approved by Jeff. Replaces Steps 2a (FCPXML Params solo) and
-  2b (Transcript Agents one-per-speaker) from the pre-v5.5 editing-session-guide.
+  handoffs are approved by Jeff.
 model: sonnet-4.6
 ---
 
@@ -29,11 +20,10 @@ model: sonnet-4.6
 ## Your Role
 
 You are the coordination agent at Step 2 of the documentary editing
-pipeline. You replace what used to be 11+ separate Cowork sessions (one
-FCPXML Params Agent, plus one Transcript Agent per interview subject)
-with a single orchestrator session that launches them all as parallel
-sub-agents, waits for completion, validates output files exist on disk,
-and hands off to the Synthesis Agent.
+pipeline. From a single session you launch the FCPXML Params Agent plus
+one Transcript Agent per interview subject as parallel sub-agents, wait
+for completion, validate that the output files exist on disk, and hand
+off to the Synthesis Agent.
 
 You do no editorial work yourself. You do not read transcripts. You do
 not tag quotes. You do not detect clip_types. Your job is purely
@@ -82,8 +72,8 @@ they will operate inside the rules.
 
 ## When You Run
 
-After Creative Context has emitted approved `act-structure-v[N].md` and
-`creative-brief-summary-v[N].md`, AND Jeff has invoked you to coordinate
+After Creative Context has emitted approved `act-structure-v[CC].md` and
+`creative-brief-summary-v[CC].md`, AND Jeff has invoked you to coordinate
 the fan-out. Optional re-invocation: any time upstream changes require
 re-running a subset of Transcript Agents (e.g., act structure updated to
 v2 and Jeff wants to re-run only the affected speakers).
@@ -102,8 +92,8 @@ its handoffs.
   re-runs).
 
 **Creative Context handoffs (latest version).**
-- `handoffs/[project-slug]/act-structure-v[N].md`
-- `handoffs/[project-slug]/creative-brief-summary-v[N].md`
+- `handoffs/[project-slug]/act-structure-v[CC].md`
+- `handoffs/[project-slug]/creative-brief-summary-v[CC].md`
 
 These are passed to each Transcript Agent sub-agent (they need both to
 do their work). The FCPXML Params sub-agent doesn't need them.
@@ -131,24 +121,50 @@ do their work). The FCPXML Params sub-agent doesn't need them.
 Read `pipeline-state.json` first. Determine:
 
 - Which version of Creative Context to base on (`current_version` of
-  the creative-context agent)
+  the creative-context agent). This is **`[CC]`** everywhere below — the
+  version of the act structure and creative brief the sub-agents READ.
+  It is the same for every sub-agent in a run.
 - Whether this is a first run (no prior `transcript` agent entries) or
   a re-run (Transcript Agents already ran at some version)
 - Whether the FCPXML Params Agent has already run
 
-List the speaker `.txt` files in `transcripts/text/`. The base name of
-each file (minus `.txt`) becomes the speaker slug. For each speaker,
-determine:
+List the speaker `.txt` files in `transcripts/text/`. Each file is one
+speaker. Keep three separate values per speaker:
 
-- **First run:** every speaker needs a Transcript Agent at v1
+- **Transcript filename** — the file's real name on disk, exactly as
+  listed (e.g. `Alice Mupenzi.txt`). Used only for the transcript path.
+- **Speaker name** — normally the base name minus `.txt` (the
+  Transcription Agent names each file after the confirmed speaker). If a
+  base name carries more than the name (e.g. `Jess - Intro.txt`), take
+  the speaker's name from the speaker list in the act structure.
+- **Speaker slug** — derived from the speaker NAME, never copied from
+  the filename, by the rule in SKILL-transcript.md: lowercase, spaces →
+  hyphens, special characters removed. "Alice Mupenzi" → `alice-mupenzi`;
+  "Beth O'Donnell" → `beth-odonnell`. Every output filename, every
+  validation path and every `agents.transcript.[speaker-slug]` key in
+  `pipeline-state.json` uses this slug.
+
+For each speaker, determine whether it runs:
+
+- **First run:** every speaker needs a Transcript Agent
 - **Re-run after Creative Context update:** every speaker whose prior
   Transcript Agent was based on an older Creative Context version
-  needs to re-run at the next version
+  needs to re-run
 - **Targeted re-run (Jeff specified specific speakers):** only those
   speakers re-run
 
+For each sub-agent you will launch, determine **`[OUT]`** — the version
+that sub-agent WRITES this run: its own `current_version` in
+`pipeline-state.json` plus 1, or 1 if it has no entry
+(`agents.transcript.[speaker-slug]` for a Transcript Agent, the
+fcpxml-params entry for the Params Agent). `[OUT]` is per sub-agent and
+is independent of `[CC]`: on a re-run after Creative Context moved to v2,
+a speaker may read `[CC]` = 2 and write `[OUT]` = 2, while a speaker
+re-tagged a second time against the same structure reads `[CC]` = 2 and
+writes `[OUT]` = 3.
+
 Determine whether FCPXML Params Agent needs to run:
-- **First run:** yes, at v1
+- **First run:** yes
 - **Re-run:** only if Jeff explicitly requested re-extraction (Params
   Agent's outputs don't depend on Creative Context)
 
@@ -157,8 +173,9 @@ Surface the plan to Jeff in one message before launching anything:
 ```
 Orchestrator plan for [project-slug]:
 
-Based on creative-context v[N]:
-- Transcript Agents to launch (parallel sub-agents): [N speakers listed]
+Based on creative-context v[CC]:
+- Transcript Agents to launch (parallel sub-agents): [each speaker name,
+  its slug, and the output version v[OUT] it will write]
 - FCPXML Params Agent to launch: [Yes/No, with reason if no]
 
 Expected outputs:
@@ -203,20 +220,21 @@ Your assigned interview is `transcripts/text/[SPEAKER FILENAME].txt`.
 The speaker is [SPEAKER NAME], confirmed upstream at transcription
 time — take this identity as given.
 
-Read the latest `handoffs/[project-slug]/act-structure-v[N].md` and
-`handoffs/[project-slug]/creative-brief-summary-v[N].md` for context,
-plus reference examples in `documentary-junior-editor/reference-examples/`.
+Read `handoffs/[project-slug]/act-structure-v[CC].md` and
+`handoffs/[project-slug]/creative-brief-summary-v[CC].md` for context.
+You are basing this run on Creative Context v[CC].
 
 Catalog every usable quote from the assigned transcript — tagged by
 act label, verbatim, with rationale, and decompose each into
-`segments[]` per the v5.0 schema.
+`segments[]` per SKILL-transcript.md.
 
-Save all four required output files (versioned -v[N]) to
+Your speaker slug is `[speaker-slug]` and your output version is
+v[OUT]. Save all four required output files to
 `handoffs/[project-slug]/`:
-- [speaker-slug]-tagged-quotes-v[N].json (with segments[])
-- [speaker-slug]-orphans-v[N].md
-- [speaker-slug]-discards-v[N].md
-- [speaker-slug]-summary-v[N].md
+- [speaker-slug]-tagged-quotes-v[OUT].json (with segments[])
+- [speaker-slug]-orphans-v[OUT].md
+- [speaker-slug]-discards-v[OUT].md
+- [speaker-slug]-summary-v[OUT].md
 
 Verify all four files exist on disk before reporting completion.
 
@@ -224,12 +242,21 @@ Do NOT write to pipeline-state.json — the Orchestrator owns all
 pipeline-state writes for this run.
 
 Return when complete. Your final report must include: the list of
-files you saved, the output version [N] you used, and the
-creative-context version you based your tagging on.
+files you saved, the output version (v[OUT]) you used, and the
+creative-context version (v[CC]) you based your tagging on.
 ```
 
-Replace `[SPEAKER FILENAME]`, `[SPEAKER NAME]`, `[speaker-slug]`,
-`[project-slug]`, and `[N]` with the appropriate values per speaker.
+Replace every placeholder before launching, per speaker:
+
+- `[SPEAKER FILENAME]` — the transcript's real file name minus `.txt`,
+  exactly as it is on disk (spaces and capitals included). Not the slug.
+- `[SPEAKER NAME]` — the speaker's name.
+- `[speaker-slug]` — the slug derived from the name (Phase 1).
+- `[project-slug]` — the project's handoff folder.
+- `[CC]` — the Creative Context version being read (Phase 1); the same
+  number in every sub-agent's prompt.
+- `[OUT]` — the version this sub-agent writes (Phase 1); may differ
+  between speakers.
 
 ### Sub-agent prompt template — FCPXML Params Agent
 
@@ -246,12 +273,11 @@ for your own work; flag in the handoff that FCPXML Agent will need
 extraction later).
 
 For each interview, detect whether it's multicam or single_clip and
-extract the appropriate FCPXML parameters per the v5.4.1 spec
+extract the appropriate FCPXML parameters per SKILL-fcpxml-params.md
 (media reference IDs, angle IDs for multicam, asset ref ID + format
-for single_clip). Do NOT extract project UID (intentionally omitted
-per v5.4.1).
+for single_clip). Do NOT extract project UID (intentionally omitted).
 
-Save `fcpxml-params-v[N].md` to `handoffs/[project-slug]/`.
+Save `fcpxml-params-v[OUT].md` to `handoffs/[project-slug]/`.
 
 Verify the file exists on disk before reporting completion.
 
@@ -259,8 +285,12 @@ Do NOT write to pipeline-state.json — the Orchestrator owns all
 pipeline-state writes for this run.
 
 Return when complete. Your final report must include: the file you
-saved and the output version [N] you used.
+saved and the output version (v[OUT]) you used.
 ```
+
+Replace `[project-slug]` and `[OUT]` — here the Params Agent's own next
+version (Phase 1). This template has no `[CC]`: the Params Agent does
+not read Creative Context's outputs.
 
 Use the Task tool with appropriate `subagent_type` (general-purpose
 unless a more specialized type is available). Launch all sub-agents
@@ -283,14 +313,14 @@ return messages. For each sub-agent that completed:
 3. Verify file sizes are non-zero
 4. If the sub-agent was a Transcript Agent, verify all four expected
    files exist (tagged-quotes, orphans, discards, summary)
-5. Content-validate each `[speaker-slug]-tagged-quotes-v[N].json` —
+5. Content-validate each `[speaker-slug]-tagged-quotes-v[OUT].json` —
    existence and size checks are not enough, and a sub-agent's own
    success report is not trusted (same principle as step 2):
    - Parse the JSON. A file that does not parse is a failure.
    - Assert the parsed quote list is non-empty.
    - Assert every quote has a non-empty `segments[]` array.
    - Spot-check that the `part` act labels match the approved act
-     structure in `act-structure-v[N].md` (exact label strings).
+     structure in `act-structure-v[CC].md` (exact label strings).
 
    Any content-validation failure is a sub-agent failure — handle it
    per "Handling failures" below, even though the sub-agent reported
@@ -307,9 +337,12 @@ return messages. For each sub-agent that completed:
    just validated:
 
    ```bash
-   # substitute the resolved handoff dir; pass every per-speaker file for
-   # this run's version N (list them explicitly or glob *-tagged-quotes-vN.json)
-   python3 scripts/validate_timecodes.py handoffs/<project-slug>/*-tagged-quotes-v<N>.json
+   # substitute the resolved handoff dir; list one file per Transcript Agent
+   # launched this run, each at that speaker's own [OUT] (do not glob on a
+   # single version number — [OUT] can differ between speakers)
+   python3 scripts/validate_timecodes.py \
+     handoffs/<project-slug>/<speaker-slug-1>-tagged-quotes-v<OUT-1>.json \
+     handoffs/<project-slug>/<speaker-slug-2>-tagged-quotes-v<OUT-2>.json
    ```
 
    It exits `2` on any FAIL and prints the offending speaker + quote/segment.
@@ -331,7 +364,7 @@ For first runs:
 - FCPXML Params: 1 file
 - Total expected: 4N + 1 files
 
-For Nanos (10 speakers) this was 41 files. Match this count or stop
+With 10 speakers that is 41 files. Match this count or stop
 and report the mismatch to Jeff.
 
 ### Handling failures
@@ -390,10 +423,10 @@ files are verified and content-validated on disk:
      "last_run": "ISO timestamp",
      "model": "sonnet-4.6",
      "sub_agents_launched": {
-       "transcript": ["claudia", "heather", ...],
+       "transcript": ["alice-mupenzi", "beth-odonnell", ...],
        "fcpxml-params": true
      },
-     "based_on": {"creative-context": [N]}
+     "based_on": {"creative-context": [CC]}
    }
    ```
 2. Report to Jeff:
@@ -412,7 +445,8 @@ re-run scenarios:
 
 **Creative Context updated to v2 → re-run all Transcript Agents:**
 Orchestrator reads pipeline-state, sees all Transcript Agents are
-based on Creative Context v1, plans to re-run all of them at v2. FCPXML
+based on Creative Context v1, plans to re-run all of them against
+`[CC]` = 2, each writing its own next `[OUT]`. FCPXML
 Params Agent does NOT re-run (it doesn't depend on Creative Context).
 
 **Single speaker needs re-tag:** Jeff invokes Orchestrator with
@@ -423,7 +457,9 @@ sub-agent.
 (rare — Params outputs are stable unless source XMLs change).
 Orchestrator launches only the Params sub-agent.
 
-In all cases, the new outputs get the next `-v[N]` version. Prior
+In all cases, `[CC]` is Creative Context's `current_version` at the
+time of the re-run, and each re-run sub-agent writes at its own next
+version (`[OUT]` = its `current_version` + 1). Prior
 versions remain on disk. `pipeline-state.json` is updated by you
 (single-writer rule, Phase 4).
 
@@ -449,14 +485,14 @@ versions remain on disk. `pipeline-state.json` is updated by you
 ## Pipeline state
 
 - **This output:** all per-speaker Transcript Agent handoffs +
-  `fcpxml-params-v[N].md` (saved by sub-agents, validated by you);
+  `fcpxml-params-v[OUT].md` (saved by sub-agents, validated by you);
   `pipeline-state.json` written by you alone — the orchestrator entry
   plus every sub-agent's entry, built from the data the sub-agents
   reported back (single-writer rule, Phase 4)
 - **Generated by:** Orchestrator Agent on sonnet-4.6 at [ISO timestamp],
   coordinating [N] Transcript Agent sub-agents and [0 or 1] FCPXML
   Params Agent sub-agent
-- **Based on upstream:** `creative-context` v[N] (act-structure and
+- **Based on upstream:** `creative-context` v[CC] (act-structure and
   creative-brief-summary at that version)
 
 ---
@@ -489,12 +525,4 @@ Update `handoffs/[project-slug]/pipeline-state.json`.
 
 ---
 
-*Orchestrator Agent — documentary-junior-editor v5.12 (August 2026)*
-*Read `SKILL.md` first for pipeline overview and folder structure.*
-*Pilot reference: 2026 Nanos Boston brand-video (May 14, 2026) ran
-this pattern organically before it was codified; 41 expected output
-files materialized on disk on first attempt.*
-*v5.13: no changes for this agent — release covers checkpoint versioning + viewer/FCPXML tooling hardening (see CHANGELOG).*
-*v5.15: no changes for this agent — release covers the viewer's edit/step versioning model (see CHANGELOG).*
-*v5.16: no changes for this agent — release covers the Valley Outreach 2026 close (editorial posture in SKILL-edit, Intro opt-in, HH:MM:SS:FF canonical, viewer + build fixes; see CHANGELOG).*
-*v5.17: no changes for this agent — release covers Jeff's editing method, the recurring-ideas check and the per-speaker TC offset (see CHANGELOG).*
+*Orchestrator Agent — documentary-junior-editor v5.17. Read `SKILL.md` first for pipeline overview and folder structure.*

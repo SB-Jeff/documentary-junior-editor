@@ -73,15 +73,15 @@ You do not select, trim, or sequence — that is the Edit Agent's work. Your job
 make sure nothing falls through the cracks, and to produce the source pool the Edit
 Agent will treat as clay.
 
-### Sub-agent invocation pattern (v5.5+)
+### Sub-agent invocation pattern
 
-As of v5.5, the recommended way to run Transcript Agents is via the Orchestrator
+The recommended way to run Transcript Agents is via the Orchestrator
 Agent (`SKILL-orchestrator.md`), which launches one Transcript Agent sub-agent per
-speaker in parallel from a single Cowork session. The Orchestrator composes your
+speaker in parallel from a single session. The Orchestrator composes your
 prompt and validates your outputs.
 
 This skill file is what you read when launched, whether by the Orchestrator or by
-Jeff manually starting a one-off Cowork session for a single speaker. The editorial
+Jeff manually starting a one-off run for a single speaker. The editorial
 instructions are the same either way, but the interactive pause points differ by
 mode — see "Invocation Mode" below. Standalone manual launches remain valid for
 surgical re-runs of a single speaker.
@@ -142,7 +142,7 @@ is empty entirely, that suggests the Transcription Agent never ran — tell Jeff
 Determine your invocation mode before starting. It changes how the interactive
 steps below behave.
 
-**MANUAL mode** — Jeff launched you directly in your own Cowork session. All
+**MANUAL mode** — Jeff launched you directly. All
 interactive steps apply as written: the stale-state confirmation, the
 speaker-identity confirmation, and the in-chat full tagged-list review.
 
@@ -200,10 +200,12 @@ the agents manually without the orchestrator having seeded it), create the
 sub-agents each re-reading every reference project is pure token cost for a
 cataloguing task; the calibration below is a nice-to-have, not a dependency.)
 
-Before processing the transcript, read the reference examples in:
-`documentary-junior-editor/reference-examples/`
+Before processing the transcript, read
+`documentary-junior-editor/reference-examples/INDEX.md`. It lists every completed
+project with its type. Then read in full only the projects of the same type as
+this film. If no project of this film's type is listed, read none.
 
-For each completed project, review:
+For each same-type project, review:
 - `Final_Edit.txt` — what the finished edit looked like: which quotes were selected,
   how they were ordered, how they were trimmed
 - `lessons-learned.md` — editorial patterns and rules that emerged from that project
@@ -246,13 +248,9 @@ job is to catalog everything, not curate (see Phase 2's Fundamental Rule).
 
 ## Phase 1: Transcript Review
 
-Before reading the transcript, read:
-- `handoffs/[project-slug]/act-structure-v[N].md` — understand the approved structure and act labels thoroughly
-- `handoffs/[project-slug]/creative-brief-summary-v[N].md` — understand the editorial priorities, key moments
-  Jeff flagged, and the overall creative direction established in the Creative Context session
-
-These documents are your compass. Every tagging decision you make should be informed
-by the approved structure and the creative brief.
+The act structure and creative brief summary you read in Phase 0 are your compass.
+Every tagging decision you make should be informed by the approved structure and the
+creative brief.
 
 1. **Read the full transcript carefully.** Understand who is speaking, what topics come
    up, and where the emotional peaks and key insights land.
@@ -339,19 +337,19 @@ Decompose to four segments:
   "speaker": "Dr Kristin Pan",
   "role": "Other",
   "quote": "When a patient first comes for a consultation, I want to understand what they actually want. Most surgeons skip that step. I never have.",
-  "startTC": "00:12:34",
-  "endTC": "00:12:46",
+  "startTC": "00:12:34:05",
+  "endTC": "00:12:46:02",
   "part": "Philosophy",
   "rationale": "Crystallizes the interview's core philosophy in a four-part rhythm.",
   "segments": [
     {"idx": 0, "text": "When a patient first comes for a consultation,",
-     "startTC": "00:12:34", "endTC": "00:12:37"},
+     "startTC": "00:12:34:05", "endTC": "00:12:37:11"},
     {"idx": 1, "text": "I want to understand what they actually want.",
-     "startTC": "00:12:37", "endTC": "00:12:41"},
+     "startTC": "00:12:37:11", "endTC": "00:12:41:08"},
     {"idx": 2, "text": "Most surgeons skip that step.",
-     "startTC": "00:12:41", "endTC": "00:12:44"},
+     "startTC": "00:12:41:08", "endTC": "00:12:44:19"},
     {"idx": 3, "text": "I never have.",
-     "startTC": "00:12:44", "endTC": "00:12:46"}
+     "startTC": "00:12:44:19", "endTC": "00:12:46:02"}
   ]
 }
 ```
@@ -377,7 +375,11 @@ For each quote, assign the narrative section tag using the **exact act labels fr
 labels like "Challenge" unless those are the labels Jeff approved. The approved labels
 carry through the entire pipeline — use them exactly as written.
 
-Always use **Orphan** for quotes that don't fit any approved act (see Output 2 below).
+A quote that fits no approved act is an **orphan**. Write it to the orphan file
+(Output 2 below) and nowhere else — do not add it to the tagged-quotes JSON, with
+`part: "Orphan"` or otherwise. The Synthesis Agent builds the structured orphan
+entries from the orphan files and appends them to the merged pool; an orphan that
+is also in your tagged JSON would be merged twice.
 
 **Case-setup quotes may belong to the preceding act.** Quotes that establish a case's
 backstory (who the person is, what happened to them, the situation before the turning
@@ -390,13 +392,13 @@ weight lands — not where the case story is catalogued.
 Include a one-sentence rationale for each tag explaining why this quote belongs in
 that section.
 
-### Timecode format and numbering (v5.16)
+### Timecode format and numbering
 
 - **Timecodes are `HH:MM:SS:FF` at 23.976 fps — canonical for every stage.** Captions
-  carry frames, the FCPXML build parses four parts, and the viewer (v5.16) does too. Do
+  carry frames, the FCPXML build parses four parts, and the viewer does too. Do
   not emit `HH:MM:SS` or `MM:SS`; when a transcript only has `M:SS` utterance times,
   convert and interpolate within the utterance by word position (never a zero-length
-  span). The `00:12:34` examples in this file are shorthand for `00:12:34:00`.
+  span).
 - **`num` is an integer.** The Cardinal Rule's "82a / 82b" split convention describes what
   the EDIT stage does with timeline entries; in the tagged-quotes catalogue every quote
   gets its own integer `num` (the validator sorts by it). Record any split-from-the-same-
@@ -422,17 +424,17 @@ this structure:
     "speaker": "Full Name",
     "role": "Customer",
     "quote": "Verbatim quote text exactly as it appears in the transcript.",
-    "startTC": "00:12:34",
-    "endTC": "00:12:51",
+    "startTC": "00:12:34:05",
+    "endTC": "00:12:51:14",
     "part": "[Approved Act Label from act-structure-v[N].md]",
     "rationale": "Speaker describes the specific pain point before the solution was implemented.",
     "segments": [
       {"idx": 0, "text": "First clause/sentence verbatim.",
-       "startTC": "00:12:34", "endTC": "00:12:39"},
+       "startTC": "00:12:34:05", "endTC": "00:12:39:17"},
       {"idx": 1, "text": "Second clause/sentence verbatim.",
-       "startTC": "00:12:39", "endTC": "00:12:45"},
+       "startTC": "00:12:39:17", "endTC": "00:12:45:03"},
       {"idx": 2, "text": "Third clause/sentence verbatim.",
-       "startTC": "00:12:45", "endTC": "00:12:51"}
+       "startTC": "00:12:45:03", "endTC": "00:12:51:14"}
     ]
   }
 ]
@@ -451,15 +453,15 @@ the review).
 | `speaker` | string | Full speaker name |
 | `role` | string | Customer / Vendor / Independent Validator / Nonprofit Subject / Other |
 | `quote` | string | Full verbatim quote text |
-| `startTC` | string | Quote start timecode |
-| `endTC` | string | Quote end timecode |
+| `startTC` | string | Quote start timecode, `HH:MM:SS:FF` |
+| `endTC` | string | Quote end timecode, `HH:MM:SS:FF` |
 | `part` | string | Approved act label, exact match |
 | `rationale` | string | One-sentence rationale for the act tag |
 | `segments` | array | Ordered list of segment objects |
 | `segments[].idx` | int | Zero-based index within this quote |
 | `segments[].text` | string | Verbatim segment text |
-| `segments[].startTC` | string | Segment start timecode |
-| `segments[].endTC` | string | Segment end timecode |
+| `segments[].startTC` | string | Segment start timecode, `HH:MM:SS:FF` |
+| `segments[].endTC` | string | Segment end timecode, `HH:MM:SS:FF` |
 
 ---
 
@@ -488,8 +490,12 @@ nothing filtered, nothing curated.
 Quotes that exist in the transcript but did not fit cleanly into any of the approved act
 sections. Present these to Jeff explicitly — do not silently discard them.
 
-For each orphan quote include:
+For each orphan quote include all of the following (the Synthesis Agent never
+sees the transcript, so what is not in this file cannot reach the merged pool):
+- The speaker's full name
 - The verbatim quote
+- Its start and end timecode, `HH:MM:SS:FF`, obtained the same way as for a
+  tagged quote
 - Why it didn't fit any act
 - Whether you think it has value worth discussing with Jeff
 
@@ -554,7 +560,8 @@ are not done — save the missing file immediately.
 - [ ] **Every quote has a `segments[]` array with at least one segment**
 - [ ] **Every segment's text is a verbatim contiguous substring of its quote text**
 - [ ] **Every segment carries its own `startTC` and `endTC`**
-- [ ] Orphan quotes are in a separate list, not silently discarded
+- [ ] Orphan quotes are in the orphan file only (not in the tagged JSON, not silently
+      discarded), each with speaker, verbatim text, and start/end timecode
 - [ ] Discard summary accounts for all excluded content
 - [ ] All four output files verified on disk (Step 1 above)
 
@@ -629,9 +636,8 @@ your outputs.
 - **Next agent:** Synthesis Agent (runs after ALL per-speaker Transcript Agents have
   emitted)
 - **Next agent's model:** sonnet-4.6
-- **Next agent's launch prompt** (copy into a new Cowork session, set the model to
-  sonnet-4.6 first — Jeff launches this once all per-speaker Transcript Agents are
-  done):
+- **Next agent's launch prompt** (run on sonnet-4.6 — Jeff launches this once all
+  per-speaker Transcript Agents are done):
 
 > Read `documentary-junior-editor/SKILL-synthesis.md` and run the Synthesis Agent
 > for this project. All per-speaker Transcript Agents have emitted their four
@@ -664,15 +670,10 @@ When all four outputs are saved and the completeness check is done:
 The Synthesis Agent validates all four files per speaker and will reject incomplete
 sets. If a file is missing, the pipeline stalls.
 
-The orchestrator (or Jeff, in Cowork) waits for all parallel Transcript Agent
+The orchestrator (or Jeff, in manual mode) waits for all parallel Transcript Agent
 instances to complete, then triggers the Synthesis Agent to merge all per-speaker
 outputs.
 
 ---
 
-*Transcript Agent — documentary-junior-editor v5.12 (August 2026)*
-*Read `SKILL.md` first for pipeline overview and folder structure.*
-*v5.13: no changes for this agent — release covers checkpoint versioning + viewer/FCPXML tooling hardening (see CHANGELOG).*
-*v5.16: timecode format is HH:MM:SS:FF for every stage; `num` is an integer (splits live in rationale); read the subject's diarization label from the transcription summary.*
-*v5.15: no changes for this agent — release covers the viewer's edit/step versioning model (see CHANGELOG).*
-*v5.17: no changes for this agent — release covers Jeff's editing method, the recurring-ideas check and the per-speaker TC offset (see CHANGELOG).*
+*Transcript Agent — documentary-junior-editor v5.17. Read `SKILL.md` first for pipeline overview and folder structure.*

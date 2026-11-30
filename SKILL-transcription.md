@@ -15,7 +15,7 @@ description: |
   after the user reports back.
 
   API key lives in `documentary-junior-editor/.env` as
-  `ASSEMBLYAI_API_KEY=...` (no git-crypt). The launcher reads it via
+  `ASSEMBLYAI_API_KEY=...`. The launcher reads it via
   python-dotenv. The `.env` file is gitignored.
 model: sonnet-4.6
 ---
@@ -107,8 +107,17 @@ the missing path.
 
 ## Pipeline State on Launch
 
-Read `handoffs/pipeline-state.json` (or
-`handoffs/[project-slug]/pipeline-state.json` for multi-project SSDs) if it exists.
+The handoff document and `pipeline-state.json` both live in
+`handoffs/[project-slug]/`. Look for an existing state file in this order:
+
+1. Glob `handoffs/*/pipeline-state.json`. If exactly one is found, that folder is
+   the handoff directory and its `project_slug` field is the slug. If more than one
+   is found, ask Jeff which project this audio belongs to. Do not guess.
+2. **Legacy fallback:** if no slugged subfolder is present but a flat
+   `handoffs/pipeline-state.json` exists, this is a legacy single-project layout —
+   use `handoffs/` as the handoff directory for every path below.
+3. If neither exists, this is the first run: the slug is set in Phase 0.5 and the
+   state file is created at `handoffs/[project-slug]/pipeline-state.json`.
 
 - **First run on this project:** the file does not exist. The Transcription Agent
   creates it on first emit (or contributes to its creation if Creative Context Agent
@@ -133,17 +142,17 @@ different path and the project state will fragment.
 
 **On first run for this project:**
 
-- If `handoffs/pipeline-state.json` already exists with a `project_slug`
-  field, use that. Confirm with Jeff: "I'll write the transcription
-  handoff to `handoffs/[slug]/transcription-summary-v1.md`. OK?"
-- If `pipeline-state.json` does not exist, derive a candidate slug from
+- If "Pipeline State on Launch" found a `pipeline-state.json` with a
+  `project_slug` field, use that. Confirm with Jeff: "I'll write the
+  transcription handoff to `handoffs/[slug]/transcription-summary-v[N].md`. OK?"
+- If no `pipeline-state.json` was found, derive a candidate slug from
   the project folder name (lowercase, spaces → hyphens, strip special
   chars). Present to Jeff and ask: "I'll use `[derived-slug]` as the
   project slug for handoff paths. Confirm or correct."
 
 Wait for Jeff's response. Apply any correction. Use the confirmed slug
 in `handoffs/[slug]/transcription-summary-v[N].md` (Phase 6) and in
-the `project_slug` field of `pipeline-state.json` (which the Creative
+the `project_slug` field of `handoffs/[slug]/pipeline-state.json` (which the Creative
 Context Agent and all downstream agents will read).
 
 **Slugs are sticky.** Once set, every downstream agent reads from the
@@ -167,8 +176,10 @@ audio_files = [f for f in transcripts/audio/ if f.suffix in audio_extensions]
 Also list `transcripts/text/` and check which audio files already have a matching
 `.txt` (by full speaker name — see Phase 2). If a transcript already exists, skip
 that file by default. Tell Jeff which files were skipped and offer the option to
-re-run any of them ("force-retranscribe Alice.mp3 because the previous run was
-truncated").
+re-run any of them (e.g. because the previous run was truncated). The script has no
+force option — it skips any audio file whose `.txt` exists — so to re-run a file,
+and only after Jeff approves it, move its existing `.txt` out of `transcripts/text/`
+before the launcher runs; the script then regenerates it.
 
 ---
 
@@ -276,17 +287,35 @@ itself does not need to read the key — only verify the file exists.
 - Does NOT prompt Jeff for the API key in chat (the launcher reads `.env`).
 - Does NOT echo the key into chat or any output file.
 - Does NOT git-add the `.env` file (it's gitignored — verify before committing).
-- Does NOT fall back to the legacy `secrets/assembly_ai.key` git-crypt path.
-  That path is deprecated as of v5.1 and the file should be deleted from the
-  repo when convenient.
+- Does NOT look for the key anywhere but `.env` (ignore any `secrets/` folder
+  in an old project copy).
 
 ---
 
 ## Phase 4: One-Command Launcher
 
-Once Jeff has confirmed the speaker names (Phase 2) and any video containers
-have been converted (Phase 3), the agent presents a single bash command for
-Jeff to run in Terminal:
+### Before the run: `names.json`
+
+`transcribe.py` names each transcript after the audio file's stem unless
+`transcripts/audio/names.json` maps that stem to another name. Whenever a confirmed
+speaker name (Phase 2) differs from the stem of the audio file being transcribed —
+including the `.mp3` extracted in Phase 3 — write the map before presenting the
+command, one entry per differing file:
+
+```json
+{"Jess - Intro": "Jess", "Dr_Kristin_Pan_interview": "Dr Kristin Pan"}
+```
+
+The key is the audio file's stem (filename without extension); the value is the
+confirmed speaker name. The script then names the `.txt` — and makes its
+skip-if-exists check — by the confirmed name. A stem with no entry keeps its own
+name, so files whose stem already equals the confirmed name need no entry.
+
+### The command
+
+Once Jeff has confirmed the speaker names (Phase 2), any video containers
+have been converted (Phase 3) and `names.json` is written where needed, the
+agent presents a single bash command for Jeff to run in Terminal:
 
 ```
 bash <PROJECT_ROOT>/documentary-junior-editor/start-editing
@@ -336,53 +365,53 @@ no copy-paste hazards. The path is short and stable across projects:
 
 ## Phase 5: Output Validation
 
-After each transcription completes, before saving, run a validation pass on the
-formatted transcript text:
+After Jeff reports the launcher has finished, read each new `.txt` in
+`transcripts/text/` and run a validation pass on it. The script writes a
+`Transcript: [name] ([audio filename])` header line, then one line per utterance in
+the form `M:SS Speaker A: text` (e.g. `0:05 Speaker A: ...`; minutes are not
+zero-padded and keep counting past 59 — there is no hours field).
 
-1. **Non-empty.** Word count > 50. A two-line transcript almost always means
-   AssemblyAI processed an empty or corrupted upload.
-2. **Has timecodes.** At least one `[mm:ss]` or `[hh:mm:ss]` style timecode
-   marker. The downstream Transcript Agent depends on these for `startTC` /
-   `endTC` extraction.
-3. **Has speaker labels.** At least one `Speaker A:` / `Speaker B:` (or named
-   speaker) marker. Diarization should produce at least one labeled turn.
-4. **Subject label (v5.16).** Record which diarization label is the interview SUBJECT
+1. **Non-empty.** The file exists and its word count is > 50. A two-line
+   transcript almost always means AssemblyAI processed an empty or corrupted upload.
+2. **Has timecodes.** Every utterance line starts with an `M:SS` timestamp. The
+   downstream Transcript Agent depends on these for `startTC` / `endTC` extraction.
+3. **Has speaker labels.** At least one `Speaker A:` / `Speaker B:` marker.
+   Diarization should produce at least one labeled turn. Count the utterance lines
+   and the distinct speaker labels — both go in the handoff document.
+4. **Subject label.** Record which diarization label is the interview SUBJECT
    in each file (e.g. "Speaker A = Jess; B = interviewer"). It is not stable across
    files — Mia was Speaker B on valley-outreach-2026 — and the Transcript Agent reads it
    from this summary instead of assuming A.
-5. **Word count plausible for audio duration.** Compute expected word count as
-   `audio_duration_seconds × 2.5` (typical interview speech rate). Flag if
-   actual is < 50% or > 200% of expected. Doesn't fail the file — surfaces it
-   for Jeff's attention.
 
-If validation flags anomalies, save the transcript anyway (it may still be
-usable) but include the flags in the per-file section of the handoff document.
+If validation flags anomalies, leave the transcript in place (it may still be
+usable) and include the flags in the per-file section of the handoff document.
 
-### Naming (v5.16)
+### Where the transcripts land
 
-`transcribe.py` names each transcript after the audio file's stem. When the audio
-filenames carry extra tokens (`Jess - Intro.mp3`), write the confirmed names to
-`transcripts/audio/names.json` — `{"Jess - Intro": "Jess", ...}` — before running; the
-script then names the `.txt` (and the skip check) by the confirmed speaker name.
-
-### Saving the transcript
-
-Save to `transcripts/text/[full-speaker-name].txt`. Use the confirmed full
-speaker name from Phase 2, with spaces preserved. Examples:
+The script writes the `.txt` files itself — do not write or rewrite a transcript.
+Each lands at `transcripts/text/[full-speaker-name].txt`, named by the confirmed
+full speaker name from Phase 2 (via `names.json` where the audio stem differs), with
+spaces preserved. Examples:
 
 - `transcripts/text/Alice Mupenzi.txt`
 - `transcripts/text/Dr Kristin Pan.txt`
 - `transcripts/text/Blaine Joseph.txt`
 
-This is the filename convention every downstream agent expects.
+This is the filename convention every downstream agent expects. If a file landed
+under any other name, the `names.json` entry for it was missing or wrong — report it
+to Jeff rather than renaming silently.
 
 ---
 
 ## Phase 6: Handoff Document
 
-Save `handoffs/transcription-summary-v[N].md` (or
-`handoffs/[project-slug]/transcription-summary-v[N].md` for multi-project SSDs).
+Save `handoffs/[project-slug]/transcription-summary-v[N].md`, using the slug
+confirmed in Phase 0.5 (legacy flat layout: `handoffs/transcription-summary-v[N].md`).
 Increment N from `pipeline-state.json` — first run is v1.
+
+Every value in the document must come from something you observed: the audio
+folder listing, the `.txt` files, or launcher output Jeff pasted. The script does
+not report audio duration, processing time or retries — do not include them.
 
 ```markdown
 # Transcription Summary
@@ -404,34 +433,35 @@ Increment N from `pipeline-state.json` — first run is v1.
 
 ## AssemblyAI processing
 
-| Speaker | Audio duration | Processing time | Status | Retries |
-|---------|----------------|-----------------|--------|---------|
-| Alice Mupenzi | 32:14 | 2m 41s | success | 0 |
-| Blaine Joseph | 51:08 | 4m 12s | success | 1 (one transient 503) |
-| Dr Kristin Pan | 47:55 | 3m 56s | success | 0 |
+| Speaker | Transcript file | Status | Utterances | Speaker labels |
+|---------|-----------------|--------|------------|----------------|
+| Alice Mupenzi | `Alice Mupenzi.txt` | success | 212 | 2 |
+| Blaine Joseph | `Blaine Joseph.txt` | success | 340 | 2 |
+| Dr Kristin Pan | `Dr Kristin Pan.txt` | success | 187 | 3 |
 
 ## Validation results
 
 ### Alice Mupenzi
-- Word count: 5,420 (expected ~4,830 — within range)
+- Word count: 5,420
 - Timecodes: present
 - Speaker labels: present (Speaker A, Speaker B)
+- Subject label: Speaker A = Alice Mupenzi; Speaker B = interviewer
 - Notes: clean transcript
 
 ### Blaine Joseph
-- Word count: 7,890 (expected ~7,670 — within range)
+- Word count: 7,890
 - Timecodes: present
-- Speaker labels: present
-- Notes: one minor anomaly — gap of ~90s with no speech detected mid-interview;
-  reviewed and confirmed silence/pause in original audio
+- Speaker labels: present (Speaker A, Speaker B)
+- Subject label: Speaker B = Blaine Joseph; Speaker A = interviewer
+- Notes: clean transcript
 
 ### Dr Kristin Pan
-- Word count: 6,210 (expected ~7,190 — under by 14%, flagged)
+- Word count: 6,210
 - Timecodes: present
-- Speaker labels: present
-- Notes: word count under expected — possible audio quality issue in second
-  half of interview. Recommend Jeff spot-check the transcript before the
-  Transcript Agent runs.
+- Speaker labels: present (Speaker A, Speaker B, Speaker C)
+- Subject label: Speaker A = Dr Kristin Pan; Speaker B = interviewer
+- Notes: a third label (Speaker C) appears on 4 short utterances — flagged.
+  Recommend Jeff spot-check the transcript before the Transcript Agent runs.
 
 ## Failed files
 
@@ -443,21 +473,11 @@ Increment N from `pipeline-state.json` — first run is v1.
 - `transcripts/text/Blaine Joseph.txt`
 - `transcripts/text/Dr Kristin Pan.txt`
 
-## Notes for the next Skill Review pass
-
-- ~~Legacy `secrets/` cleanup + README git-crypt removal~~ — DONE in v5.10:
-  `secrets/` is gone from the master and the README now documents the `.env`
-  flow. If an old project copy still carries `secrets/`, delete it there.
-- Sandbox-side transcription is currently blocked by Cowork's outbound
-  network allowlist. If/when AssemblyAI is added to the allowlist, this SKILL
-  can be revised to run `transcribe.py` from the sandbox directly and drop
-  the host-side launcher step.
-
 ---
 
 ## Pipeline state
 
-- **This output:** `handoffs/transcription-summary-v[N].md`
+- **This output:** `handoffs/[project-slug]/transcription-summary-v[N].md`
 - **Generated by:** Transcription Agent on sonnet-4.6 at [ISO timestamp]
 - **Based on upstream:** none (Transcription Agent has no upstream dependencies)
 
@@ -476,7 +496,8 @@ Increment N from `pipeline-state.json` — first run is v1.
 
 ### Update `pipeline-state.json`
 
-Increment Transcription Agent's `current_version` to N, set `outputs` to the
+In `handoffs/[project-slug]/pipeline-state.json` (create it, with the
+`project_slug` field, if this is the first run): increment Transcription Agent's `current_version` to N, set `outputs` to the
 list of saved transcript files plus the handoff doc, set `last_run` to the ISO
 timestamp.
 
@@ -487,17 +508,21 @@ timestamp.
 Before reporting completion, verify:
 
 1. **Every audio file in the input list has a matching `.txt` in
-   `transcripts/text/`** — by full speaker name. Read each `.txt` back to
-   confirm it was written. Empty/missing files mean the save did not complete.
-2. **No `.txt` was overwritten without confirmation.** If a previous-run
-   transcript existed and Jeff did not explicitly approve a force-retranscribe,
+   `transcripts/text/`** — by full speaker name. Read each `.txt` to confirm
+   it exists and is non-empty. An empty or missing file means the script did
+   not complete for that audio file — list it under "Failed files".
+2. **No `.txt` was replaced without confirmation.** If a previous-run
+   transcript existed and Jeff did not explicitly approve re-running it,
    the file should still be there unchanged.
-3. **The handoff document `handoffs/transcription-summary-v[N].md` exists and
-   contains all sections** — audio files detected, AssemblyAI processing,
-   validation results, failed files, output files, Skill Review notes,
-   Pipeline state, Next step.
-4. **`pipeline-state.json` is updated** with this agent's `current_version`,
-   `outputs`, and `last_run`.
+3. **The handoff document
+   `handoffs/[project-slug]/transcription-summary-v[N].md` exists and
+   contains all sections** — audio files detected, format conversion,
+   AssemblyAI processing, validation results (with a "Subject label" line for
+   every transcript), failed files, output files, Pipeline state, Next step.
+4. **`handoffs/[project-slug]/pipeline-state.json` is updated** with this
+   agent's `current_version`, `outputs`, and `last_run`.
+
+(Legacy flat layout: the same two files sit directly in `handoffs/`.)
 
 If any failed file blocked the entire run (auth error), the handoff document
 still saves with the partial results plus the auth-failure note.
@@ -537,11 +562,4 @@ transcribe, validate, save, emit handoff, update state.
 
 ---
 
-*Transcription Agent — documentary-junior-editor v5.12 (August 2026)*
-*Read `SKILL.md` first for pipeline overview and folder structure.*
-*AssemblyAI calls delegated to `scripts/transcribe.py` (key path resolved in
-v5.1 — the script reads `ASSEMBLYAI_API_KEY` from `documentary-junior-editor/.env`).*
-*v5.13: no changes for this agent — release covers checkpoint versioning + viewer/FCPXML tooling hardening (see CHANGELOG).*
-*v5.16: record the subject's diarization label per file; `names.json` maps audio stems to confirmed speaker names.*
-*v5.15: no changes for this agent — release covers the viewer's edit/step versioning model (see CHANGELOG).*
-*v5.17: no changes for this agent — release covers Jeff's editing method, the recurring-ideas check and the per-speaker TC offset (see CHANGELOG).*
+*Transcription Agent — documentary-junior-editor v5.17. Read `SKILL.md` first for pipeline overview and folder structure.*
