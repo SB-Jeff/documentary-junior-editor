@@ -204,7 +204,7 @@ is named.
 
 ## C. Built for a workflow that no longer exists
 
-### V14. The "Editing agent" panel and its chat — medium (decide, then small)
+### V14. The "Editing agent" panel and its chat — medium (decide, then small) — **DONE 2026-11-30 (Jeff: remove the chat).** Chat thread and Send removed; the panel keeps the up-to-date light, the edits-since-last-read list and the Point-at-this chips, which now go straight into `current.json`. The panel still floats bottom-right
 
 - **Where:** state 1072–1100; polling 1944–1987; send 1996–2029; panel
   3773–3864.

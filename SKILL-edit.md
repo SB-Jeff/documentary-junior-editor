@@ -247,7 +247,7 @@ a step — never silently. The viewer and you share one channel — a file on di
 **The shared-state file: `handoffs/[project-slug]/edits/<edit>/current.json`.**
 The viewer autosaves the open edit's full working state to this file on every
 edit (the cut, what is in the Timeline vs. Cuts, trims, splits, the act/view/mode
-Jeff is looking at, and any tweaks or message he is composing). **Read it at the
+Jeff is looking at, his edits since the latest step, and any quotes he has pointed at). **Read it at the
 top of every one of your turns.** That file — not the chat scrollback — is the
 current truth of the cut. `main` is the Main edit; Jeff may have forked an
 alternative with **Save as** (`tighter-cut`, `social-30s`) — **you assist on
@@ -604,12 +604,14 @@ setup. The standing rules, every session:
 
 - **Top of every turn: read `handoffs/[project-slug]/edits/<open edit>/current.json`**
   (`main` unless Jeff has opened an alternative — check the chip / `edit`). It
-  carries the current Timeline (all tiers, with trims and splits), the pending
-  tweaks since your last read, his Library recategorizations, the act/view/mode
-  he is on, and — under `pending_message` — the note he's telling you right now
-  plus any quotes he tagged with `Point at this` (each with its `ref` text and
-  exact `entry_id`). Reason from this file, not from memory of an earlier turn.
-  `pending_message` is "tell me now," not a queue — act on it this turn.
+  carries the current Timeline (all tiers, with trims and splits), his edits
+  since the latest step (`pending_ops`), his Library recategorizations, the
+  act/view/mode he is on, and — under `pending_message.pointed_at` — any quotes
+  he tagged with `Point at this` (each with its `ref` text and exact
+  `entry_id`). The viewer has no message box: what he wants done with those
+  quotes he says in chat (`pending_message.note` is always null). Reason from
+  this file, not from memory of an earlier turn. Pointed-at quotes are for this
+  turn — they clear once you write your read-acknowledgement.
 - **Then drop your read-acknowledgement: write
   `handoffs/[project-slug]/agent-cursor.json`** = `{ "read_at": "<ISO now>",
   "message": "<one line on what you just did>" }`. The viewer polls this file and
@@ -621,8 +623,9 @@ setup. The standing rules, every session:
   quote makes the viewer auto-scroll to and highlight that card. Numeric ids stay
   under the hood (hover fallback).
 - **Jeff referring to a quote (Jeff → agent):** he uses the per-card **"Point at
-  this"** action, which tags the exact quote (speaker + first words + hidden id)
-  into his message; `current.json` carries it under `pending_message`.
+  this"** action, which tags the exact quote (speaker + first words + hidden id);
+  `current.json` carries it under `pending_message.pointed_at`, and he says what
+  he wants done with it in chat.
 
 ### The cloud loop — when Jeff is in the hosted viewer
 
