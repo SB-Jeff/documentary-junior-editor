@@ -1094,6 +1094,39 @@ export default function QuotesView() {
     });
   }
 
+  // ====== Live seam flags + left-out notes (V3) ======
+  // Both used to be frozen into the page at build time, so they lagged every
+  // live proposal. They now arrive WITH the proposal (in the step file and
+  // current.json) and are carried in this page's autosave. The baked values
+  // are only the fallback for a project that has never sent live ones.
+  const [seamFlags, setSeamFlags] = useState(typeof SEAM_FLAGS !== "undefined" ? SEAM_FLAGS : []);
+  const [leftOutNotes, setLeftOutNotes] = useState({});   // { "<quote num>": why it was left out }
+  const flagsLive = useRef(false);
+  const flagKey = (f) => `${f.before_entry_id}|${f.message || ""}`;
+  const dismissedStoreKey = "odv-flags-dismissed-" + PROJECT_META.slug;
+  const [dismissedFlags, setDismissedFlags] = useState(() => {
+    try { const v = JSON.parse(localStorage.getItem(dismissedStoreKey) || "[]"); return Array.isArray(v) ? v : []; }
+    catch (_) { return []; }
+  });
+  function dismissFlag(f) {
+    setDismissedFlags((prev) => {
+      const next = [...prev, flagKey(f)].slice(-300);
+      try { localStorage.setItem(dismissedStoreKey, JSON.stringify(next)); } catch (_) {}
+      return next;
+    });
+  }
+  // Take flags + notes from a step file or current.json. Setters and refs only
+  // (the poll timer calls it).
+  function takeAgentExtras(j) {
+    if (!j) return;
+    if (Array.isArray(j.seam_flags)) {
+      flagsLive.current = true;
+      setSeamFlags(j.seam_flags.filter((f) => f && f.before_entry_id != null));
+    }
+    if (j.by_num && typeof j.by_num === "object") setLeftOutNotes(j.by_num);
+  }
+  const noteOf = (q) => leftOutNotes[String(q.num)] || q.agent_note || "";
+
   // ====== Overwrite guard (V2) ======
   // A proposal never lands underneath a trim or split Jeff has open: it is
   // HELD (a bar says so) until he saves or cancels. And any edit he made
@@ -1198,6 +1231,7 @@ export default function QuotesView() {
     if (Array.isArray(st.pending_ops)) {
       setPendingOpsByRound((prev) => ({ ...prev, [idx]: st.pending_ops }));
     }
+    takeAgentExtras(st);
     return st;
   }
 
@@ -1261,6 +1295,7 @@ export default function QuotesView() {
           setKeptEdits(mine.length);
           setHeldProposal(null);
           setWorkingByRound((prev) => ({ ...prev, [idx]: entries }));
+          takeAgentExtras(stepJson);   // the flags that belong to THIS cut
           // Mark what changed (V1). The plain one-line toast is the fallback
           // when there is nothing to compare against.
           const marked = await loadReview(open, d.steps, newest, { stepJson });
@@ -1893,6 +1928,13 @@ export default function QuotesView() {
         undone: review.changes.filter((c) => review.status[c.entry_id] === "undone")
           .map((c) => ({ entry_id: c.entry_id, kinds: c.kinds })),
       } : null,
+      // Your seam flags and left-out notes, carried through so a viewer save
+      // never drops them; plus the flags Jeff dismissed (he judged them fixed
+      // or not a problem — don't raise the same one again).
+      ...(flagsLive.current ? { seam_flags: seamFlags } : {}),
+      ...(Object.keys(leftOutNotes).length ? { by_num: leftOutNotes } : {}),
+      seam_flags_dismissed: seamFlags.filter((f) => dismissedFlags.includes(flagKey(f)))
+        .map((f) => ({ before_entry_id: f.before_entry_id, message: f.message })),
       // Library recategorizations Jeff made since this build (entry-less retags).
       source_act_overrides: sourceActOverrides,
       // Uncommitted tweaks since his last Send — the live correction signal.
@@ -1934,7 +1976,7 @@ export default function QuotesView() {
     }, 700);
     return () => { if (autosaveTimer.current) clearTimeout(autosaveTimer.current); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workingByRound, pendingOpsByRound, roundIndex, view, timelineMode, actFilter, speakerFilter, lastSent, dirtySinceSend, sourceActOverrides, pendingExport, viewingStep, review]);
+  }, [workingByRound, pendingOpsByRound, roundIndex, view, timelineMode, actFilter, speakerFilter, lastSent, dirtySinceSend, sourceActOverrides, pendingExport, viewingStep, review, seamFlags, leftOutNotes, dismissedFlags]);
 
   // Offline self-heal (v5.13): the indicator latches "offline" when a save
   // fires while the app server is down (it restarts between agent sessions),
@@ -3304,9 +3346,11 @@ export default function QuotesView() {
                       className={timelineMode === m ? "active" : ""}
                       onClick={() => setTimelineMode(m)}
                       title={m === "review"
-                        ? "Read the cut as it plays — kept text only, no controls"
+                        ? `Read the cut as it plays — kept text only, no controls${activeFlags.length ? ` · ${activeFlags.length} flag${activeFlags.length === 1 ? "" : "s"} from the agent` : ""}`
                         : "Working cards — trim, split, cut, reorder"}
-                    >{label}</button>
+                    >{label}{m === "review" && activeFlags.length > 0 && (
+                      <span className="seam-count">{activeFlags.length}</span>
+                    )}</button>
                   ))}
                 </div>
                 {timelineMode === "edit" && (
@@ -3341,7 +3385,7 @@ export default function QuotesView() {
     const terms = allTerms.filter((t) => t.length >= 2 && !SEARCH_STOPWORDS.has(t));
     const matchesSearch = (q) => {
       if (!rawNeedle) return true;
-      const hay = `${q.quote || ""} ${q.rationale || ""} ${q.agent_note || ""}`.toLowerCase();
+      const hay = `${q.quote || ""} ${q.rationale || ""} ${noteOf(q)}`.toLowerCase();
       if (terms.length === 0) return hay.includes(rawNeedle);  // all-stopword query
       return terms.some((t) => hay.includes(t));
     };
@@ -3414,9 +3458,9 @@ export default function QuotesView() {
             {q.is_orphan && <span className="orphan-pill">orphan</span>}
           </div>
           <p className="quote-text">{q.quote}</p>
-          {q.agent_note && (
+          {noteOf(q) && (
             <div className="agent-note">
-              <span className="agent-note-glyph" aria-hidden="true">🤖</span> {q.agent_note}
+              <span className="agent-note-glyph" aria-hidden="true">🤖</span> {noteOf(q)}
             </div>
           )}
           {status === "cuts" && (() => {
@@ -4006,6 +4050,7 @@ export default function QuotesView() {
             {toolsLeft}
             <span className="ins-type-badge">{typeLabel}</span>
             {chg && renderChangeMark(chg)}
+            {renderSeamChip(entry.entry_id)}
             <span className="tc">~{fmtSec(entrySeconds(entry))}</span>
             {chip}
             {tools}
@@ -4036,6 +4081,7 @@ export default function QuotesView() {
           <span className="tc">~{fmtSec(entrySeconds(entry))}</span>
           {chip}
           <InteriorCutNotice affected={interiorCutSegments(entry)} compact />
+          {renderSeamChip(entry.entry_id)}
           {tools}
         </div>
         {chg && chg.struck ? (
@@ -4084,23 +4130,48 @@ export default function QuotesView() {
   // Seam-flags (M5 / SPEC §6.6): the Edit Agent's narrative-coherence flags,
   // keyed by the entry they sit BEFORE. Rendered inline in Review mode only, so
   // they appear exactly where the read breaks — not as an always-on panel.
+  // Only flags that still have a playing quote to sit before, and that Jeff
+  // has not dismissed, count or render.
+  const tightIdSet = new Set(tightEntries.map((e) => String(e.entry_id)));
+  const activeFlags = seamFlags.filter((f) => f && tightIdSet.has(String(f.before_entry_id))
+    && !dismissedFlags.includes(flagKey(f)));
   const seamFlagsByEntry = (() => {
     const m = {};
-    (typeof SEAM_FLAGS !== "undefined" ? SEAM_FLAGS : []).forEach((f) => {
-      if (!f || !f.before_entry_id) return;
-      (m[f.before_entry_id] = m[f.before_entry_id] || []).push(f);
-    });
+    activeFlags.forEach((f) => { (m[f.before_entry_id] = m[f.before_entry_id] || []).push(f); });
     return m;
   })();
+  // Edit mode: a small mark on the card; click it to read the flag in Review.
+  function goToSeam(entryId) {
+    setTimelineMode("review");
+    setTimeout(() => {
+      const el = document.getElementById(`seam-${entryId}`);
+      if (!el) return;
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.classList.add("chg-flash");
+      setTimeout(() => el.classList.remove("chg-flash"), 1400);
+    }, 60);
+  }
+  const renderSeamChip = (entryId) => {
+    const flags = seamFlagsByEntry[entryId];
+    if (!flags || flags.length === 0) return null;
+    return (
+      <button className="seam-chip" onClick={() => goToSeam(entryId)}
+        title={`${flags.map((f) => f.message).join(" · ")} — click to read it in Review`}>
+        ⚑ {flags.length > 1 ? `${flags.length} flags` : "flag"}
+      </button>
+    );
+  };
 
   const renderSeamFlags = (entryId) => {
     const flags = seamFlagsByEntry[entryId];
     if (!flags || flags.length === 0) return null;
     return flags.map((f, i) => (
-      <div className="seam-flag" key={`${entryId}-seam-${i}`}>
+      <div className="seam-flag" key={`${entryId}-seam-${i}`} id={i === 0 ? `seam-${entryId}` : undefined}>
         <div className="seam-flag-head">
           <span className="seam-flag-glyph" aria-hidden="true">⚑</span>
           <span className="seam-flag-kind">{(f.kind || "seam").replace(/[-_]/g, " ")}</span>
+          <button className="seam-flag-x" onClick={() => dismissFlag(f)}
+            title="Hide this flag — the agent is told you dismissed it">Dismiss</button>
         </div>
         <div className="seam-flag-msg">{f.message}</div>
         {f.suggestion && <div className="seam-flag-fix"><span className="seam-flag-fix-label">Try:</span> {f.suggestion}</div>}
@@ -4885,6 +4956,14 @@ export default function QuotesView() {
       background: var(--surface-2); }
     .chg-ghost-q { margin:2px 0 0; font-size:13.5px; line-height:1.55; color: var(--text-muted);
       text-decoration:line-through; text-decoration-color: var(--text-subtle); max-width:80ch; }
+    .seam-count { display:inline-block; margin-left:6px; min-width:17px; padding:0 5px; border-radius:9px;
+      font-size:11px; font-weight:700; line-height:17px; text-align:center; background:#d97706; color:#fff; }
+    .seam-chip { font-family:inherit; font-size:11px; font-weight:700; color:#b45309; background:rgba(217,119,6,.12);
+      border:1px solid rgba(217,119,6,.45); border-radius:5px; padding:1px 7px; cursor:pointer; white-space:nowrap; }
+    .seam-chip:hover { background:rgba(217,119,6,.22); }
+    .seam-flag-x { margin-left:auto; font-family:inherit; font-size:11px; font-weight:600; color: var(--text-muted);
+      background:none; border:none; text-decoration:underline; cursor:pointer; padding:0 2px; }
+    .seam-flag-x:hover { color: var(--text); }
     .chg-b-kept { font-size:12.5px; font-weight:600; color:#15803d; }
     .chg-held { position:fixed; left:50%; transform:translateX(-50%); bottom:18px; z-index:80; max-width:min(720px, calc(100vw - 32px));
       display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; padding:10px 14px; font-size:13px; line-height:1.45;
