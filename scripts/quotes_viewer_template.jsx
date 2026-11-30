@@ -469,6 +469,210 @@ function clipRanges(ranges, a, b) {
   return out;
 }
 
+// ============================================================================
+// Proposal review — what did a step change, compared with the step before it?
+// Pure helpers. The viewer never trusts the agent's own account of what it
+// changed: it compares the two step files and marks the cards itself.
+// ============================================================================
+
+function normCuts(cuts) {
+  return normalizeRanges((cuts || []).map((r) => [r[0], r[1]]));
+}
+
+// The parts of ranges `a` that ranges `b` do not cover (both normalised).
+function rangesMinus(a, b) {
+  const out = [];
+  for (const [s0, e0] of a) {
+    let s = s0;
+    for (const [bs, be] of b) {
+      if (be <= s || bs >= e0) continue;
+      if (bs > s) out.push([s, bs]);
+      s = Math.max(s, be);
+      if (s >= e0) break;
+    }
+    if (s < e0) out.push([s, e0]);
+  }
+  return out;
+}
+
+// Ids that keep their relative order between two orderings (longest common
+// subsequence). Everything else in the lists is what actually moved.
+function lcsIds(a, b) {
+  const n = a.length, m = b.length;
+  const dp = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+  const keep = new Set();
+  let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (a[i] === b[j]) { keep.add(a[i]); i++; j++; }
+    else if (dp[i + 1][j] >= dp[i][j + 1]) i++;
+    else j++;
+  }
+  return keep;
+}
+
+// One change record per entry a step touched:
+//   { entry_id, kinds: ["cut" | "removed" | "added" | "restored" | "trimmed" |
+//     "untrimmed" | "moved" | "act" | "text" | "split" | "rejoined"],
+//     reason, base (the entry as it was), prevIds (what sat before it, nearest
+//     first — where an undo puts it back), struck (newly cut char ranges),
+//     trimWhere, delta (places moved; positive = up), isCard }
+// `notes` is the step's optional change_notes map ({entry_id: reason}).
+function diffSteps(baseEntries, afterEntries, notes) {
+  const B = baseEntries || [], A = afterEntries || [];
+  const bById = new Map(B.map((e) => [e.entry_id, e]));
+  const aById = new Map(A.map((e) => [e.entry_id, e]));
+  const tight = (e) => membershipOf(e) === "tight";
+  const spoken = (e) => e.type === "spoken" || e.source_quote_id != null;
+  const why = notes || {};
+  const changes = [];
+
+  // Where each base entry sat: the ids before it in the same act, nearest first.
+  const prevIdsOf = (b) => {
+    const act = entryActOf(b), out = [];
+    for (let k = B.indexOf(b) - 1; k >= 0; k--) if (entryActOf(B[k]) === act) out.push(B[k].entry_id);
+    return out;
+  };
+
+  // Moves: per act, among entries that play in both steps and stayed in the act.
+  const moved = new Map();
+  new Set(A.map(entryActOf)).forEach((act) => {
+    const stays = (e, other) => {
+      const o = other.get(e.entry_id);
+      return tight(e) && o && tight(o) && entryActOf(e) === act && entryActOf(o) === act;
+    };
+    const bl = B.filter((e) => stays(e, aById)).map((e) => e.entry_id);
+    const al = A.filter((e) => stays(e, bById)).map((e) => e.entry_id);
+    const keep = lcsIds(bl, al);
+    al.forEach((id, i) => { if (!keep.has(id)) moved.set(id, bl.indexOf(id) - i); });
+  });
+
+  A.forEach((a) => {
+    const b = bById.get(a.entry_id);
+    const kinds = [];
+    const c = { entry_id: a.entry_id, isCard: !spoken(a) };
+    if (!b) {
+      if (!tight(a)) return;
+      const sibling = a.source_quote_id != null &&
+        B.some((x) => x.source_quote_id === a.source_quote_id && !aById.has(x.entry_id));
+      kinds.push(sibling ? (a._subLabel ? "split" : "rejoined") : "added");
+    } else {
+      c.base = b;
+      c.prevIds = prevIdsOf(b);
+      if (tight(b) && !tight(a)) kinds.push("cut");
+      else if (!tight(b) && tight(a)) kinds.push("restored");
+      if (tight(a) && tight(b)) {
+        if (spoken(a)) {
+          const bc = normCuts(b._editCuts), ac = normCuts(a._editCuts);
+          const struck = rangesMinus(ac, bc);
+          if (struck.length) {
+            kinds.push("trimmed");
+            c.struck = struck;
+            const kept = keptRangesOf(bc, fullQuoteText(a).length);
+            if (struck.length === 1 && kept.length) {
+              if (struck[0][0] <= kept[0][0]) c.trimWhere = "start";
+              else if (struck[0][1] >= kept[kept.length - 1][1]) c.trimWhere = "end";
+            }
+          }
+          if (rangesMinus(bc, ac).length) kinds.push("untrimmed");
+        } else if ((a.text || "") !== (b.text || "") || (a.intent || "") !== (b.intent || "")) {
+          kinds.push("text");
+        }
+        if (entryActOf(a) !== entryActOf(b)) kinds.push("act");
+        else if (moved.has(a.entry_id)) { kinds.push("moved"); c.delta = moved.get(a.entry_id); }
+      }
+    }
+    if (kinds.length === 0) return;
+    c.kinds = kinds;
+    // Without a change note, a cut falls back to the entry's cut reason. (An
+    // added or moved card already shows its "Why here" line.)
+    c.reason = why[a.entry_id] || (kinds[0] === "cut" ? (a.notes || "") : "");
+    changes.push(c);
+  });
+
+  B.forEach((b) => {
+    if (aById.has(b.entry_id) || !tight(b)) return;
+    const reborn = b.source_quote_id != null &&
+      A.some((x) => x.source_quote_id === b.source_quote_id && !bById.has(x.entry_id));
+    if (reborn) return;  // split or rejoined — marked on the new card(s)
+    changes.push({ entry_id: b.entry_id, kinds: ["removed"], base: b, prevIds: prevIdsOf(b),
+      isCard: !spoken(b), reason: why[b.entry_id] || "" });
+  });
+  return changes;
+}
+
+// Is a recorded change still what the Timeline shows? (Jeff may have put a cut
+// back or re-trimmed by hand since; those marks quietly go away.)
+function changeApplies(c, tl) {
+  const e = tl.find((x) => x.entry_id === c.entry_id);
+  if (c.kinds.includes("removed")) return !e;
+  if (!e) return false;
+  const tight = membershipOf(e) === "tight";
+  if (c.kinds.includes("cut")) return !tight;
+  if (!tight) return false;
+  if (c.struck && rangesMinus(c.struck, normCuts(e._editCuts)).length) return false;
+  return true;
+}
+
+function changePhrases(c) {
+  return c.kinds.map((k) => {
+    if (k === "cut") return "cut this → Cuts";
+    if (k === "removed") return "removed this → Library";
+    if (k === "added") return c.isCard ? "added this card" : "added this from the Library";
+    if (k === "restored") return "brought this back from Cuts";
+    if (k === "trimmed") return c.trimWhere ? `trimmed the ${c.trimWhere}` : "trimmed this";
+    if (k === "untrimmed") return "restored trimmed words";
+    if (k === "moved") return c.delta > 0 ? `moved this up ${c.delta}` : c.delta < 0 ? `moved this down ${-c.delta}` : "moved this";
+    if (k === "act") return `moved this from ${entryActOf(c.base)}`;
+    if (k === "text") return "changed this text";
+    if (k === "split") return "split this";
+    if (k === "rejoined") return "rejoined this";
+    return k;
+  });
+}
+
+// Which banner tally a change counts under.
+function changeGroup(c) {
+  const k = c.kinds[0];
+  if (k === "cut" || k === "removed") return "cut";
+  if (k === "trimmed" || k === "untrimmed") return "trimmed";
+  if (k === "moved" || k === "act") return "moved";
+  if (k === "added" || k === "restored") return "added";
+  return "changed";
+}
+
+function undoLabel(c) {
+  const k = c.kinds[0];
+  if (k === "cut" || k === "removed") return "Put it back";
+  if (k === "trimmed" || k === "untrimmed") return "Undo this trim";
+  if (k === "moved" || k === "act") return "Move it back";
+  if (k === "added") return "Take it out";
+  if (k === "restored") return "Send it back to Cuts";
+  return "Undo this";
+}
+
+// A quote as it now plays, with the words a step newly cut shown struck
+// through (older trims stay hidden, as everywhere else).
+function quotePartsWithStruck(original, cuts, struck) {
+  const parts = [];
+  let pos = 0;
+  const pushKept = (a, b) => { if (b > a) parts.push({ text: original.slice(a, b), del: false }); };
+  for (const [s, e] of normCuts(cuts)) {
+    pushKept(pos, s);
+    for (const [ds, de] of struck) {
+      const a = Math.max(s, ds), b = Math.min(e, de);
+      if (b > a) parts.push({ text: original.slice(a, b), del: true });
+    }
+    pos = e;
+  }
+  pushKept(pos, original.length);
+  return parts;
+}
+
 // Estimated runtime in seconds — proportional to kept tokens.
 function entrySeconds(entry) {
   if (entry.type === "title_card" || entry.type === "interstitial" || entry.type === "context_beat") {
@@ -870,6 +1074,73 @@ export default function QuotesView() {
   const otherViewerRef = useRef(null);  // same value, readable from the poll timer
   const pageLoadedAt = useRef(Date.now());
   const [agentUpdate, setAgentUpdate] = useState(null);  // { label, at } — toast after adopting
+
+  // ====== Proposal review (V1): what the newest step changed ======
+  // `review` holds the change list for one step compared with the step before
+  // it, plus what Jeff has done about each change (seen / undone). It is set
+  // when a proposal is adopted, on load when the newest step is the agent's,
+  // and read-only from History's "What changed".
+  const [review, setReview] = useState(null);
+  const reviewRef = useRef(null);
+  useEffect(() => { reviewRef.current = review; }, [review]);
+  // "Show cut quotes in place" — remembered across sessions; starts on.
+  const [cutsInPlace, setCutsInPlace] = useState(() => {
+    try { return localStorage.getItem("odv-cutsInPlace") !== "0"; } catch (_) { return true; }
+  });
+  function toggleCutsInPlace() {
+    setCutsInPlace((v) => {
+      try { localStorage.setItem("odv-cutsInPlace", v ? "0" : "1"); } catch (_) {}
+      return !v;
+    });
+  }
+
+  // Compare `step` with the step before it and show the result as marks.
+  // Reads only its arguments and refs — the poll timer calls it too.
+  async function loadReview(editObj, steps, step, opts) {
+    const readOnly = !!(opts && opts.readOnly);
+    const prev = (steps || []).filter((x) => typeof x.seq === "number" && x.seq < step.seq)
+      .reduce((m, x) => (!m || x.seq > m.seq ? x : m), null);
+    if (!editObj || !prev) { setReview(null); return false; }
+    let afterJson = opts && opts.stepJson, baseJson = null;
+    try {
+      if (!afterJson) afterJson = await readJson(step.path);
+      baseJson = await readJson(prev.path);
+    } catch (_) { /* handled below */ }
+    if (!afterJson || !baseJson || !Array.isArray(afterJson.entries) || !Array.isArray(baseJson.entries)) {
+      setReview(null);
+      return false;
+    }
+    const changes = diffSteps(baseJson.entries, afterJson.entries, afterJson.change_notes);
+    if (changes.length === 0) { setReview(null); return false; }
+    const key = `odv-review-${PROJECT_META.slug}-${editObj.slug}-${step.stem || step.seq}`;
+    let status = {};
+    if (!readOnly) { try { status = JSON.parse(localStorage.getItem(key) || "{}") || {}; } catch (_) { status = {}; } }
+    setReview({
+      key, edit: editObj.slug, seq: step.seq, stem: step.stem || null, who: step.who,
+      label: afterJson.label || step.label, note: afterJson.note || step.note || "",
+      prevLabel: `${whoName(prev.who)}: ${prev.label}`, changes, status, readOnly,
+    });
+    return true;
+  }
+
+  // The open edit's newest step, if it is the agent's, is the one under review.
+  async function loadLatestReview(idx, stepsOverride) {
+    const c = cutsRef.current[idx];
+    const steps = stepsOverride || (c && c.steps) || [];
+    const last = steps.reduce((m, x) => (!m || (x.seq || 0) > (m.seq || 0) ? x : m), null);
+    if (!c || !last || last.who !== "claude") { setReview(null); return false; }
+    return loadReview(c, steps, last);
+  }
+
+  function setReviewStatus(ids, value) {
+    setReview((r) => {
+      if (!r) return r;
+      const status = value === null ? {} : { ...r.status };
+      if (value !== null) ids.forEach((id) => { status[id] = value; });
+      if (!r.readOnly) { try { localStorage.setItem(r.key, JSON.stringify(status)); } catch (_) {} }
+      return { ...r, status };
+    });
+  }
   const viewingStepRef = useRef(null);
   const roundIndexRef = useRef(roundIndex);
   useEffect(() => { roundIndexRef.current = roundIndex; }, [roundIndex]);
@@ -961,11 +1232,20 @@ export default function QuotesView() {
         try { stepJson = await readJson(newest.path || `${editPathOf(open)}/steps/${newest.stem}.json`); } catch (_) {}
         if (stepJson && Array.isArray(stepJson.entries)) {
           setWorkingByRound((prev) => ({ ...prev, [idx]: JSON.parse(JSON.stringify(stepJson.entries)) }));
-          setAgentUpdate({ label: newest.label || "a new proposal", at: Date.now() });
+          // Mark what changed (V1). The plain one-line toast is the fallback
+          // when there is nothing to compare against.
+          const marked = await loadReview(open, d.steps, newest, { stepJson });
+          if (!marked) setAgentUpdate({ label: newest.label || "a new proposal", at: Date.now() });
           if (cur && cur.generated_at) lastAdoptedAgentWrite.current = cur.generated_at;
           return;
         }
       }
+    }
+    // A step newer than the one under review (Jeff's work was snapshotted, so
+    // the proposal is behind him) retires the review.
+    const rv = reviewRef.current;
+    if (rv && !rv.readOnly && d && open && rv.edit === open.slug && (d.steps || []).some((x) => (x.seq || 0) > rv.seq)) {
+      setReview(null);
     }
     if (!cur || cur.written_by !== "agent" || !cur.generated_at) return;
     if (viewingStepRef.current) return;
@@ -1003,6 +1283,9 @@ export default function QuotesView() {
           const e0 = d0 && d0.ok && Array.isArray(d0.edits) && open0 && d0.edits.find((e) => e.slug === open0.slug);
           const mx = e0 && Array.isArray(e0.steps) ? e0.steps.filter((x) => x.who === "claude").reduce((m, x) => Math.max(m, x.seq || 0), 0) : 0;
           lastAdoptedClaudeSeq.current = mx;
+          // A proposal that landed while the page was closed (or before a
+          // reload) still gets its marks.
+          if (e0 && Array.isArray(e0.steps)) await loadLatestReview(INITIAL_EDIT_INDEX, e0.steps);
         } catch (_) { lastAdoptedClaudeSeq.current = 0; }
       } catch (_) { /* file:// open or server down — the baked build stands */ }
       initialLoadDone.current = true;
@@ -1411,6 +1694,7 @@ export default function QuotesView() {
     setSaveStatus({ text: "", cls: "" });
     setRoundIndex(nextIndex);
     setTopMenu(null);
+    setReview(null);
   }
 
   // ====== History — view / restore / rename a step (v5.15) ======
@@ -1422,8 +1706,10 @@ export default function QuotesView() {
   const stashRef = useRef(null);
   useEffect(() => { viewingStepRef.current = viewingStep; }, [viewingStep]);
 
-  async function viewStep(step) {
-    if (viewingStep && viewingStep.path === step.path) { setTopMenu(null); return; }
+  // `showChanges` (History's "What changed") also marks what the step changed
+  // compared with the step before it — read-only, no OK / undo.
+  async function viewStep(step, showChanges) {
+    if (viewingStep && viewingStep.path === step.path && !showChanges) { setTopMenu(null); return; }
     let j = null;
     try { j = await readJson(step.path); } catch (_) { /* handled below */ }
     if (!j || !Array.isArray(j.entries)) {
@@ -1434,12 +1720,21 @@ export default function QuotesView() {
     setWorkingByRound((prev) => ({ ...prev, [roundIndex]: JSON.parse(JSON.stringify(j.entries)) }));
     setViewingStep({ ...step, label: j.label || step.label });
     setTopMenu(null);
+    if (showChanges) {
+      const c = cuts[roundIndex];
+      await loadReview(c, (c && c.steps) || [], step, { readOnly: true, stepJson: j });
+      setView("timeline");
+      setTimelineMode("edit");
+    } else {
+      setReview(null);
+    }
   }
   function backToNow() {
     const stash = stashRef.current;
     if (stash) setWorkingByRound((prev) => ({ ...prev, [stash.idx]: stash.entries }));
     stashRef.current = null;
     setViewingStep(null);
+    loadLatestReview(roundIndex);
   }
   async function restoreStep() {
     if (!viewingStep) return;
@@ -1460,6 +1755,7 @@ export default function QuotesView() {
       : c));
     stashRef.current = null;
     setViewingStep(null);  // autosave resumes → current.json = the restored entries
+    setReview(null);
     setLastEditAtByRound((m) => ({ ...m, [roundIndex]: Date.now() }));
   }
   async function renameStep(step) {
@@ -1495,6 +1791,7 @@ export default function QuotesView() {
     setSaveStatus({ text: "", cls: "" });
     setRoundIndex(nextIndex);
     setTopMenu(null);
+    loadLatestReview(nextIndex);
   }
 
   // ====== Live autosave → edits/<edit>/current.json (v5.15) ======
@@ -1541,6 +1838,16 @@ export default function QuotesView() {
       // A Final Cut export Jeff queued — the agent launches the FCPXML Agent for
       // it (authority is export-request.json; this mirrors it for visibility).
       pending_export: pendingExport,
+      // What Jeff did with the changes in your newest proposal: which he has
+      // looked at and which he UNDID (each undo is also in pending_ops). An
+      // undone change is a correction — draw the lesson, don't re-apply it.
+      proposal_review: (review && !review.readOnly) ? {
+        step: review.stem, label: review.label,
+        changes: review.changes.length,
+        seen: Object.keys(review.status).filter((k) => review.status[k] === "seen" && k !== "_dismissed"),
+        undone: review.changes.filter((c) => review.status[c.entry_id] === "undone")
+          .map((c) => ({ entry_id: c.entry_id, kinds: c.kinds })),
+      } : null,
       // Library recategorizations Jeff made since this build (entry-less retags).
       source_act_overrides: sourceActOverrides,
       // Uncommitted tweaks since his last Send — the live correction signal.
@@ -1582,7 +1889,7 @@ export default function QuotesView() {
     }, 700);
     return () => { if (autosaveTimer.current) clearTimeout(autosaveTimer.current); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workingByRound, pendingOpsByRound, roundIndex, view, timelineMode, actFilter, speakerFilter, lastSent, dirtySinceSend, sourceActOverrides, pendingExport, viewingStep]);
+  }, [workingByRound, pendingOpsByRound, roundIndex, view, timelineMode, actFilter, speakerFilter, lastSent, dirtySinceSend, sourceActOverrides, pendingExport, viewingStep, review]);
 
   // Offline self-heal (v5.13): the indicator latches "offline" when a save
   // fires while the app server is down (it restarts between agent sessions),
@@ -2262,6 +2569,158 @@ export default function QuotesView() {
   const activeEntries = tightEntries.length;
   const activeSec = tightSec;
 
+  // ====== Proposal review — derived lists + actions ======
+  // Changes whose effect is still on screen, and those Jeff has not dealt with.
+  const reviewChanges = review ? review.changes.filter((c) => changeApplies(c, allEntries)) : [];
+  const pendingChanges = review ? reviewChanges.filter((c) => !review.status[c.entry_id]) : [];
+  const pendingById = new Map(pendingChanges.map((c) => [c.entry_id, c]));
+  const reviewWho = review ? whoName(review.who) : "Claude";
+  const undoneCount = review ? review.changes.filter((c) => review.status[c.entry_id] === "undone").length : 0;
+
+  // Reverse ONE change. Logged like any edit of Jeff's, so the agent reads it
+  // in pending_ops (and in proposal_review.undone) on its next turn.
+  function undoChange(c) {
+    const b = c.base ? JSON.parse(JSON.stringify(c.base)) : null;
+    applyLocalEdit("undo_agent_change",
+      (tl) => {
+        const placeAfterPrev = (entry) => {
+          const prev = (c.prevIds || []).find((id) => tl.some((x) => x.entry_id === id));
+          let at;
+          if (prev != null) at = tl.findIndex((x) => x.entry_id === prev) + 1;
+          else { at = tl.findIndex((x) => entryActOf(x) === entryActOf(entry)); if (at < 0) at = tl.length; }
+          tl.splice(at, 0, entry);
+        };
+        const i = tl.findIndex((x) => x.entry_id === c.entry_id);
+        if (c.kinds.includes("removed")) { if (b && i < 0) placeAfterPrev(b); return; }
+        if (i < 0) return;
+        if (c.kinds.includes("added")) { tl.splice(i, 1); return; }
+        const e = tl[i];
+        if (c.kinds.includes("cut")) e.membership = "tight";
+        if (c.kinds.includes("restored")) e.membership = "loose";
+        if (b && (c.kinds.includes("trimmed") || c.kinds.includes("untrimmed"))) e._editCuts = b._editCuts || [];
+        if (b && c.kinds.includes("text")) { e.text = b.text; e.intent = b.intent; }
+        if (b && c.kinds.includes("act")) e.part = b.part;
+        if (c.kinds.includes("moved") || c.kinds.includes("act")) { tl.splice(i, 1); placeAfterPrev(e); }
+      },
+      `Undid ${reviewWho}'s change to ${c.entry_id} (${c.kinds.join(", ")})`,
+      { change_type: "undo_agent_change", entry_id: c.entry_id,
+        before: { kinds: c.kinds, step: review ? review.stem : null }, after: null }
+    );
+    setReviewStatus([c.entry_id], "undone");
+  }
+
+  // Scroll to the next marked card below the middle of the window (wraps).
+  function goToNextChange() {
+    const go = () => {
+      const els = Array.from(document.querySelectorAll("[data-chg]"));
+      if (els.length === 0) return;
+      const el = els.find((x) => x.getBoundingClientRect().top > window.innerHeight * 0.55) || els[0];
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.classList.add("chg-flash");
+      setTimeout(() => el.classList.remove("chg-flash"), 1400);
+    };
+    if (view !== "timeline" || timelineMode !== "edit") {
+      setView("timeline"); setTimelineMode("edit");
+      setTimeout(go, 60);
+    } else go();
+  }
+
+  // The label chip, and the reason + OK / undo row, for one change.
+  const renderChangeMark = (c) => (
+    <span className="chg-mark">{reviewWho} {changePhrases(c).join(", ")}</span>
+  );
+  const renderChangeFoot = (c, withMark) => (
+    <div className="chg-foot" onPointerDown={(e) => e.stopPropagation()}>
+      {withMark && <div>{renderChangeMark(c)}</div>}
+      {c.kinds.includes("text") && c.base && (
+        <div className="chg-reason"><b>Was</b>{c.base.text || c.base.intent || "(empty)"}</div>
+      )}
+      {c.reason && <div className="chg-reason"><b>Because</b>{c.reason}</div>}
+      {!review.readOnly && (
+        <div className="chg-verdict">
+          <button className="chg-btn" onClick={() => setReviewStatus([c.entry_id], "seen")}>OK</button>
+          {!c.kinds.some((k) => k === "split" || k === "rejoined") && (
+            <button className="chg-btn" onClick={() => undoChange(c)}
+              title={`Reverse this one change; ${reviewWho} is told`}>{undoLabel(c)}</button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
+  // A quote that no longer plays, shown where it was (a cut, or a removal).
+  const renderGhost = (c, entry) => {
+    const spoken = entry.type === "spoken" || entry.source_quote_id != null;
+    const src = findSourceQuote(entry.source_quote_id);
+    const speakerC = (src && speakerColors[src.speakerSlug]) || { bg: COLORS.surface2, fg: COLORS.textMuted };
+    const typeLabel = { title_card: "Title card", interstitial: "Interstitial", context_beat: "Context beat" }[entry.type] || "Interstitial";
+    const text = spoken ? `"${trimmedQuoteText(entry)}"` : (entry.type === "context_beat" ? `[${entry.intent || "context needed"}]` : (entry.text || ""));
+    return (
+      <div className="chg-ghost" id={`ghost-${c.entry_id}`} key={`ghost-${c.entry_id}`} data-chg="1">
+        <div className="rc-head">
+          {spoken
+            ? <span className="speaker-tag" style={{ background: speakerC.bg, color: speakerC.fg }}>{src?.speaker || entry.speaker || "?"}</span>
+            : <span className="ins-type-badge">{typeLabel}</span>}
+          {renderChangeMark(c)}
+          <span className="tc">−{fmtSec(entrySeconds(entry))}</span>
+        </div>
+        <p className="chg-ghost-q">{text}</p>
+        {renderChangeFoot(c, false)}
+      </div>
+    );
+  };
+
+  // Tallies for the bar, in a fixed order.
+  const reviewCounts = (() => {
+    const by = {};
+    pendingChanges.forEach((c) => { const g = changeGroup(c); by[g] = (by[g] || 0) + 1; });
+    return ["cut", "trimmed", "moved", "added", "changed"].filter((g) => by[g]).map((g) => `${by[g]} ${g}`);
+  })();
+
+  const renderReviewBanner = () => {
+    if (!review) return null;
+    if (pendingChanges.length === 0) {
+      if (review.readOnly || review.status._dismissed) return null;
+      return (
+        <div className="chg-banner done">
+          <span className="chg-b-main">
+            {reviewWho}: {review.label} — all changes seen.{" "}
+            {undoneCount > 0
+              ? `You undid ${undoneCount} of ${review.changes.length}; ${reviewWho} will be told which.`
+              : (review.changes.length === 1 ? "You kept it." : `You kept all ${review.changes.length}.`)}
+          </span>
+          <button className="chg-link" onClick={() => setReviewStatus([], null)}>Show the changes again</button>
+          <button className="chg-link" onClick={() => setReviewStatus(["_dismissed"], "seen")}>Hide</button>
+        </div>
+      );
+    }
+    return (
+      <div className="chg-banner">
+        <div className="chg-b-main">
+          <span className="chg-b-title">
+            {review.readOnly ? `What step ${review.seq} changed — ` : ""}{reviewWho}: {review.label}
+            {review.readOnly && <span className="chg-b-sub"> · compared with {review.prevLabel}</span>}
+          </span>
+          {review.note && <span className="chg-b-note">“{review.note}”</span>}
+          <div className="chg-counts">
+            {reviewCounts.map((t) => <span className="chg-count" key={t}>{t}</span>)}
+          </div>
+          <label className="chg-switch">
+            <input type="checkbox" role="switch" checked={cutsInPlace} onChange={toggleCutsInPlace} />
+            <span className="chg-track" aria-hidden="true"></span>
+            Show cut quotes in place
+          </label>
+        </div>
+        <div className="chg-b-actions">
+          <button className="chg-btn" onClick={goToNextChange}>Next change ↓</button>
+          {review.readOnly
+            ? <button className="chg-btn" onClick={() => setReview(null)}>Hide changes</button>
+            : <button className="chg-btn primary" onClick={() => setReviewStatus(pendingChanges.map((c) => c.entry_id), "seen")}>Mark all seen</button>}
+        </div>
+      </div>
+    );
+  };
+
   // ====== Per-card reveal (unified Edit page) ======
   // Default is a clean read; each card flips to edit-in-place independently.
   // Multiple may be open at once; Reveal all / Collapse all flip every card in
@@ -2562,7 +3021,12 @@ export default function QuotesView() {
                       {viewingStep && <button className="btn tb-open-btn" onClick={backToNow}>Back to now</button>}
                     </span>
                   </li>
-                  {[...((currentCut && currentCut.steps) || [])].reverse().map((st) => (
+                  {[...((currentCut && currentCut.steps) || [])].reverse().map((st, ri, arr) => {
+                    // The step before this one (the list is newest-first).
+                    const prevSt = arr[ri + 1] || null;
+                    const tcDelta = prevSt && st.timeline_count != null && prevSt.timeline_count != null
+                      ? st.timeline_count - prevSt.timeline_count : 0;
+                    return (
                     <li key={st.path || st.seq} className={`tb-step${viewingStep && viewingStep.path === st.path ? " current" : ""}`}>
                       <span className={`tb-who ${st.who === "claude" ? "c" : st.who === "jeff" ? "j" : "p"}`}>
                         {st.who === "claude" ? "C" : st.who === "jeff" ? "J" : "P"}
@@ -2572,9 +3036,21 @@ export default function QuotesView() {
                           {whoName(st.who)}: {st.label}
                           <button className="tb-step-rename" title="Rename this step" onClick={() => renameStep(st)}>✎</button>
                         </span>
-                        <span className="tb-step-meta">{fmtWhen(st.created_at)} · {st.entry_count} entries</span>
+                        {st.note && <span className="tb-step-note">{st.note}</span>}
+                        <span className="tb-step-meta">
+                          {fmtWhen(st.created_at)} · {st.timeline_count != null
+                            ? `${st.timeline_count} in Timeline${tcDelta ? ` (${tcDelta > 0 ? "+" : "−"}${Math.abs(tcDelta)})` : ""}`
+                            : `${st.entry_count} entries`}
+                        </span>
                       </span>
                       <span className="tb-step-actions">
+                        {prevSt && (
+                          <button
+                            className="btn tb-open-btn"
+                            title="View this step with everything it changed marked"
+                            onClick={() => viewStep(st, true)}
+                          >What changed</button>
+                        )}
                         <button
                           className="btn tb-open-btn"
                           disabled={!!(viewingStep && viewingStep.path === st.path)}
@@ -2582,12 +3058,13 @@ export default function QuotesView() {
                         >View</button>
                       </span>
                     </li>
-                  ))}
+                    );
+                  })}
                   {(!currentCut || !(currentCut.steps || []).length) && (
                     <li className="tb-empty">No steps yet — the agent writes one each time you hand off an act.</li>
                   )}
                 </ul>
-                <div className="tb-footnote">View is read-only; Restore (in the banner while viewing) copies a step forward as a new step. History is never rewritten.</div>
+                <div className="tb-footnote">“What changed” shows a step with its changes marked. View is read-only; Restore (in the banner while viewing) copies a step forward as a new step. History is never rewritten.</div>
                 {saveStatus.text && <div className={`tb-status ${saveStatus.cls}`}>{saveStatus.text}</div>}
               </div>
             )}
@@ -3114,6 +3591,7 @@ export default function QuotesView() {
             </span>            <span className="tc">~{fmtSec(entrySeconds(entry))}</span>
             <button className="rc-collapse" onClick={() => toggleReveal(entry.entry_id)} title="Collapse to clean read">✕ Done</button>
           </div>
+          {pendingById.has(entry.entry_id) && renderChangeFoot(pendingById.get(entry.entry_id), true)}
           <div className="ins-edit-row">
             <textarea
               key={`${entry.entry_id}-text-${fieldVal}`}
@@ -3298,6 +3776,7 @@ export default function QuotesView() {
             )}
             <button className="rc-collapse" onClick={() => toggleReveal(entry.entry_id)} title="Collapse to clean read">✕ Done</button>
           </div>
+          {pendingById.has(entry.entry_id) && renderChangeFoot(pendingById.get(entry.entry_id), true)}
           {!isEditing && (
             <p className="tl-quote">
               "{trimmedQuoteText(entry)}"
@@ -3430,7 +3909,8 @@ export default function QuotesView() {
           onClick={() => moveEntry(entry.entry_id, 1)} title="Move down within act">↓</button>
       </div>
     );
-    const dragCls = `${dragId === entry.entry_id ? " dragging" : ""}${dragOverId === entry.entry_id && dragId !== entry.entry_id ? " drag-over" : ""}`;
+    const chg = pendingById.get(entry.entry_id) || null;
+    const dragCls = `${dragId === entry.entry_id ? " dragging" : ""}${dragOverId === entry.entry_id && dragId !== entry.entry_id ? " drag-over" : ""}${chg ? " chg-card" : ""}`;
     // All three quick actions sit compact in the upper-right (Cut · Drop · Trim)
     // so the card stays short — no separate action row. Cut keeps the entry
     // recoverable in Cuts; Drop removes the timeline entry (source stays in the
@@ -3468,12 +3948,14 @@ export default function QuotesView() {
       const insText = entry.type === "context_beat" ? `[${entry.intent || "context needed"}]` : (entry.text || "");
       return (
         <div className={`read-card rc-draggable${markCls}${dragCls}`} id={entry.entry_id} key={entry.entry_id}
+          data-chg={chg ? "1" : undefined}
           {...cardDragHandlers(entry)}>
           {dragHandle}
           <div className="rc-head">
             {moveBtns}
             {toolsLeft}
             <span className="ins-type-badge">{typeLabel}</span>
+            {chg && renderChangeMark(chg)}
             <span className="tc">~{fmtSec(entrySeconds(entry))}</span>
             {chip}
             {tools}
@@ -3484,6 +3966,7 @@ export default function QuotesView() {
               <span className="rc-why-label">Why here:</span> {entry.why}
             </div>
           )}
+          {chg && renderChangeFoot(chg, false)}
         </div>
       );
     }
@@ -3492,23 +3975,32 @@ export default function QuotesView() {
     const speakerLabel = src?.speaker || entry.speaker || "?";
     return (
       <div className={`read-card rc-draggable${markCls}${dragCls}`} id={entry.entry_id} key={entry.entry_id}
+        data-chg={chg ? "1" : undefined}
         {...cardDragHandlers(entry)}>
         {dragHandle}
         <div className="rc-head">
           {moveBtns}
           {toolsLeft}
           <span className="speaker-tag" style={{ background: speakerC.bg, color: speakerC.fg }}>{speakerLabel}</span>
+          {chg && renderChangeMark(chg)}
           <span className="tc">~{fmtSec(entrySeconds(entry))}</span>
           {chip}
           <InteriorCutNotice affected={interiorCutSegments(entry)} compact />
           {tools}
         </div>
-        <p className="rc-quote">"{trimmedQuoteText(entry)}"</p>
+        {chg && chg.struck ? (
+          <p className="rc-quote">"{quotePartsWithStruck(fullQuoteText(entry), entry._editCuts || [], chg.struck).map((part, i) => (
+            part.del ? <del className="chg-del" key={i}>{part.text}</del> : <span key={i}>{part.text}</span>
+          ))}"</p>
+        ) : (
+          <p className="rc-quote">"{trimmedQuoteText(entry)}"</p>
+        )}
         {entry.why && (
           <div className="rc-why">
             <span className="rc-why-label">Why here:</span> {entry.why}
           </div>
         )}
+        {chg && renderChangeFoot(chg, false)}
       </div>
     );
   };
@@ -3619,9 +4111,39 @@ export default function QuotesView() {
       <div className="timeline-view">
         {realActs.map((act) => {
           if (actFilter !== "all" && act !== actFilter) return null;
-          const entries = (grouped[act] || []).filter(passesTimelineFilters);
-          if (entries.length === 0) return null;
+          const actAll = grouped[act] || [];
+          const entries = actAll.filter(passesTimelineFilters);
+          // Proposal review: quotes the step cut or removed stay visible where
+          // they were, as grey rows, while "Show cut quotes in place" is on.
+          const ghostsOn = cutsInPlace && pendingChanges.length > 0;
+          const isCutGhost = (e) => {
+            const c = pendingById.get(e.entry_id);
+            return ghostsOn && c && c.kinds.includes("cut") && passesTimelineFiltersIgnoringWindow(e);
+          };
+          const removedHere = ghostsOn
+            ? pendingChanges.filter((c) => c.kinds.includes("removed") && entryActOf(c.base) === act
+                && passesTimelineFiltersIgnoringWindow(c.base))
+            : [];
+          const anchorOf = (c) => {
+            const a = (c.prevIds || []).find((id) => actAll.some((x) => x.entry_id === id));
+            return a == null ? null : a;
+          };
+          if (entries.length === 0 && removedHere.length === 0 && !actAll.some(isCutGhost)) return null;
           const sec = entries.reduce((a, e) => a + entrySeconds(e), 0);
+          const rows = [];
+          const pushRemovedAfter = (id) => removedHere.forEach((c) => { if (anchorOf(c) === id) rows.push(renderGhost(c, c.base)); });
+          pushRemovedAfter(null);
+          actAll.forEach((entry) => {
+            if (passesTimelineFilters(entry)) {
+              const isSpoken = entry.type === "spoken" || entry.source_quote_id != null;
+              rows.push(revealedIds.has(entry.entry_id)
+                ? (isSpoken ? renderTimelineCard(entry) : renderInterstitialCard(entry))
+                : renderCleanCard(entry));
+            } else if (isCutGhost(entry)) {
+              rows.push(renderGhost(pendingById.get(entry.entry_id), entry));
+            }
+            pushRemovedAfter(entry.entry_id);
+          });
           return (
             <section key={act} className="act-section">
               <div className="act-header">
@@ -3631,12 +4153,7 @@ export default function QuotesView() {
                 </span>
                 <span className="act-header-actions">{renderActAddControl(act)}</span>
               </div>
-              {entries.map((entry) => {
-                const isSpoken = entry.type === "spoken" || entry.source_quote_id != null;
-                return revealedIds.has(entry.entry_id)
-                  ? (isSpoken ? renderTimelineCard(entry) : renderInterstitialCard(entry))
-                  : renderCleanCard(entry);
-              })}
+              {rows}
             </section>
           );
         })}
@@ -4274,6 +4791,54 @@ export default function QuotesView() {
       background:none; border-radius:7px; cursor:pointer; color: var(--accent); }
     .cc-pin-btn:hover { background: var(--accent-soft); }
     @media (max-width: 1100px) { .cc-side { display:none; } }
+
+    /* === Proposal review (V1) — what a step changed === */
+    .chg-banner { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:flex-start; padding:11px 18px;
+      background:#ede9fe; border-left:4px solid #6d28d9; border-bottom:1px solid var(--border-strong); }
+    .chg-banner.done { background: var(--surface-2); border-left-color: var(--border-strong); align-items:center;
+      font-size:12.5px; color: var(--text-muted); }
+    .chg-b-main { flex:1 1 320px; min-width:0; display:flex; flex-direction:column; gap:3px; }
+    .chg-banner.done .chg-b-main { display:block; }
+    .chg-b-title { font-size:13.5px; font-weight:650; color: var(--text); }
+    .chg-b-sub { font-weight:400; color: var(--text-muted); }
+    .chg-b-note { font-size:13.5px; color: var(--text); }
+    .chg-counts { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px; }
+    .chg-count { font-size:12px; font-weight:600; border-radius:999px; padding:1px 9px; background:#fff;
+      border:1px solid #c4b5fd; color:#6d28d9; }
+    .chg-b-actions { display:flex; gap:8px; flex-wrap:wrap; }
+    .chg-btn { font-family:inherit; border:1px solid var(--border-strong); background:#fff; border-radius:7px;
+      padding:5px 12px; font-size:12.5px; font-weight:600; color: var(--text); cursor:pointer; }
+    .chg-btn:hover { background: var(--surface-2); }
+    .chg-btn.primary { background:#6d28d9; border-color:#6d28d9; color:#fff; }
+    .chg-btn.primary:hover { background:#5b21b6; }
+    .chg-link { font-family:inherit; border:none; background:none; padding:0 4px; font-size:12.5px; font-weight:600;
+      color: var(--text-muted); text-decoration:underline; cursor:pointer; }
+    .chg-switch { display:inline-flex; align-items:center; gap:8px; margin-top:8px; font-size:12.5px; font-weight:600;
+      color: var(--text); cursor:pointer; align-self:flex-start; position:relative; }
+    .chg-switch input { position:absolute; opacity:0; width:1px; height:1px; }
+    .chg-track { width:34px; height:20px; border-radius:999px; background: var(--border-strong); position:relative;
+      transition:background .15s; flex:none; }
+    .chg-track::after { content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%;
+      background:#fff; transition:transform .15s; }
+    .chg-switch input:checked + .chg-track { background:#6d28d9; }
+    .chg-switch input:checked + .chg-track::after { transform:translateX(14px); }
+    .chg-switch input:focus-visible + .chg-track { outline:2px solid var(--accent); outline-offset:2px; }
+    .read-card.chg-card { border-left-color:#6d28d9; background:linear-gradient(90deg, #ede9fe, #fff 38%); }
+    .chg-mark { font-size:11.5px; font-weight:700; color:#6d28d9; background:#fff; border:1px solid #c4b5fd;
+      border-radius:5px; padding:1px 7px; }
+    .chg-del { color:#b91c1c; text-decoration:line-through; background:#fee2e2; border-radius:3px; padding:0 2px; }
+    .chg-foot { display:flex; flex-direction:column; gap:5px; margin-top:6px; }
+    .chg-reason { font-size:12.5px; line-height:1.5; color: var(--text-muted); max-width:70ch; }
+    .chg-reason b { font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:#6d28d9; margin-right:5px; }
+    .chg-verdict { display:flex; gap:8px; flex-wrap:wrap; }
+    .chg-ghost { border-left:3px dashed #c4b5fd; border-bottom:1px solid var(--border); padding:8px 14px 10px 26px;
+      background: var(--surface-2); }
+    .chg-ghost-q { margin:2px 0 0; font-size:13.5px; line-height:1.55; color: var(--text-muted);
+      text-decoration:line-through; text-decoration-color: var(--text-subtle); max-width:80ch; }
+    .chg-flash { animation: chgFlash 1.3s ease-out; }
+    @keyframes chgFlash { 0% { box-shadow:0 0 0 3px #6d28d9; } 100% { box-shadow:0 0 0 3px rgba(109,40,217,0); } }
+    .tb-step-note { font-size:12px; color: var(--text-muted); line-height:1.4; }
+    @media (prefers-reduced-motion: reduce) { .chg-track, .chg-track::after { transition:none; } .chg-flash { animation:none; } }
   `;
 
   return (
@@ -4291,7 +4856,8 @@ export default function QuotesView() {
           <button className="primary" onClick={backToNow}>Back to now</button>
         </div>
       )}
-      {agentUpdate && !viewingStep && (
+      {renderReviewBanner()}
+      {agentUpdate && !viewingStep && !review && (
         <div className="restore-banner agent-banner">
           <span>Claude updated this edit: <b>{agentUpdate.label}</b> — it is now your working state (the step before it is in History).</span>
           <span className="hdr-grow"></span>
