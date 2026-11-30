@@ -70,9 +70,30 @@ button for persistence — the viewer autosaves; **you write the history.**
   [...]}`) in `current.json.entries` shape — character-range `_editCuts`,
   `membership`, `notes`, `why`. That writes `steps/NNN-claude-<label>.json`
   AND replaces `current.json` (`written_by: "agent"`); the viewer polls every
-  4 s, adopts it and shows Jeff a banner naming the step. **No rebuild, no
+  4 s, adopts it and **marks what you changed** (below). **No rebuild, no
   reload, no "please Open it."** Start from the current entries (read
   `current.json`) so Jeff's trims, splits and title cards survive your pass.
+  `propose` also saves Jeff's state first: if `current.json` differs from the
+  latest step it writes a `jeff` step ("before <label>") ahead of yours, so the
+  step before a proposal is always exactly what he had. Still run `snapshot`
+  with a proper label when he hands an act back.
+- **Give a reason for every change.** The entries file may be an object:
+  `{"entries": [...], "change_notes": {"<entry_id>": "<one plain sentence>"}}`.
+  Write one `change_notes` line for each entry your proposal cut, trimmed,
+  moved, added, removed or re-worded (for a removed entry, use the id it had).
+  The viewer compares your step with the step before it, marks each changed
+  card ("Claude cut this → Cuts", "Claude trimmed the start", "moved this up
+  2"), shows your reason beside it as "Because …", shows newly trimmed words
+  struck through, and keeps cut quotes visible in place as grey rows. `--note`
+  is the one-line summary in the purple bar and in History. Without a
+  `change_notes` line a cut falls back to the entry's `notes`; other changes
+  show no reason. You still list every cut in chat.
+- **Read what Jeff did with your changes.** Each change has **OK** and an undo
+  ("Put it back", "Undo this trim", "Move it back", "Take it out"). An undo
+  reverses that one change and appears in `current.json` twice: as a
+  `pending_ops` line ("Undid Claude's change to 6 (trimmed)") and under
+  `proposal_review.undone` (`[{entry_id, kinds}]`, with `seen` beside it). An
+  undone change is a correction: state the lesson, and do not re-apply it.
 - **`propose` checks Cardinal Rule 1 before it writes.** It runs
   `scripts/verify_verbatim.py` on your entries against the newest
   `tagged-quotes-v*.json`; if any entry fails, it prints the failures, exits
@@ -172,6 +193,7 @@ and a sub-header showing the active act title inline with the act-scoped
   the verbatim words back into one). Secondary **Open all / Collapse all**.
 - **Timeline · Review mode** — a clean serif read of the cut (trimmed text
   hidden, no controls), grouped by titled act; your **seam-flags** appear inline.
+  Change marks never show here; only the purple bar does.
 - **Cuts card** — **Restore** (→ Timeline) / **Discard** (→ not-used Library).
 - **All view** — the whole cut grouped by titled act headers; read it end-to-end
   in Review to catch act-seam flow.
@@ -220,7 +242,9 @@ most-robust-first and reports which one wrote:
   (Main edit + alternatives). Opening one never changes another; each autosaves
   its own `current.json`.
 - **History** — the open edit's steps, newest first, each labelled "Who: what"
-  ("Claude: Act 2 proposal", "Jeff: Act 1 revision"). **View** shows a step
+  ("Claude: Act 2 proposal", "Jeff: Act 1 revision"), with the step's note and
+  its Timeline count. **What changed** shows a step with everything it changed
+  marked (read-only). **View** shows a step
   read-only (banner; autosave paused); **Restore as new step** copies it
   forward; hover ✎ renames. You write the steps (persistence protocol above).
 - **Save as** — forks the current state into a new named edit (a long cut plus

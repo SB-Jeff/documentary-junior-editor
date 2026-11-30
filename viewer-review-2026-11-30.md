@@ -36,7 +36,7 @@ is named.
 
 ## A. What Jeff needs to see and can't
 
-### V1. A proposal lands with one line and no way to see what changed — large
+### V1. A proposal lands with one line and no way to see what changed — large — **BUILT 2026-11-30 (`2e3ab18`, `726cf7a`), approved mockup `scripts/mockups/agent-changes-mockup-2026-11-30.html`; not yet run on a real project**
 
 - **Where:** adoption `refreshEdits` 925–980; banner 4254–4260 (auto-hides
   after 12 s, 1013–1017); History list 2525–2545; `edits_store.py` `propose`
