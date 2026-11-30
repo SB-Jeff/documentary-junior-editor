@@ -92,7 +92,7 @@ segments assembled in an incoherent order still violate Rule 2.
 
 ## The Pipeline
 
-The editing workflow is divided into ten specialized agents. Each agent has its own
+The editing workflow is divided into nine specialized agents. Each agent has its own
 skill file, operates with a focused context window, and hands off structured output to
 the project folder for the next agent to read. Jeff is surfaced only at creative
 decision points.
@@ -135,22 +135,20 @@ Synthesis Agent          →  merged tagged-quotes-v[N].json (segments preserved
 │  Jeff watches in FCP. Approves OR appends to review-notes.md    │
 │  and re-launches Edit Agent for round N+1.                      │
 └─────────────────────────────────────────────────────────────────┘
-        ↓ (Jeff approves OR between-rounds invocation)
-Editing Coach Agent      →  reads tweak log + Jeff's reasoning,
-                            updates SKILL-edit.md + viewer roadmap,
-                            writes Editing/Quote Viewer sections of
-                            lessons-learned.md
-        ↓
-Skill Review Agent       →  pipeline-wide review: tech issues, system
-                            design, capability audit, forward-looking
-                            ideas, reference-example contribution
+        ↓ (Jeff approves the final cut)
+Skill Review Agent       →  editorial lessons Jeff marked universal → proposed
+                            skill edits (one at a time, his approval); the
+                            project's lessons-learned; viewer roadmap entries;
+                            pipeline review: tech issues, system design,
+                            capability audit; reference-example contribution
 ```
 
-The pipeline is now ten agents long. Orchestrator (v5.5) collapses the prior
-N+1-session fan-out at Step 2 into a single coordination session that launches
-Transcript Agents and FCPXML Params Agent as parallel sub-agents. Editing Coach
-(v5.4) can also run between Edit Agent rounds (lighter mode) to course-correct
-mid-project before the final pass.
+The pipeline is nine agents long. The Orchestrator runs Step 2 as a single
+coordination session that launches the Transcript Agents and the FCPXML Params
+Agent as parallel sub-agents. Editorial learning happens in two places: during
+the edit, the Edit Agent asks Jeff whether each lesson he teaches it is universal
+or specific to this film; at project close, Skill Review carries the universal
+ones into the skill.
 
 ### Human-in-the-Loop Pause Points
 
@@ -252,12 +250,11 @@ documentary-junior-editor/
 ├── SKILL-edit-ref-cloud-loop.md    ← Edit Agent reference: hosted-viewer sessions only
 ├── SKILL-edit-pipeline.md          ← FROZEN at the v5.0 model; do not run or port from it
 ├── SKILL-fcpxml.md                 ← FCPXML Agent instructions
-├── SKILL-editing-coach.md          ← Editing Coach Agent instructions (v5.4; optional as of v5.7)
-├── SKILL-review.md                 ← Skill Review Agent instructions
+├── SKILL-review.md                 ← Skill Review Agent instructions (project close: lessons → skill, pipeline review)
 ├── editing-session-guide.md         ← step-by-step session run guide (all agents; Claude Code default)
 ├── EDIT-SESSION-KICKOFF.md         ← paste-ready prompt for starting an Edit session
 ├── START-HERE.md                   ← where things stand and the one next action
-├── quotes-viewer-roadmap.md        ← viewer change queue (Coach writes; viewer dev consumes)
+├── quotes-viewer-roadmap.md        ← viewer change queue (Skill Review writes; viewer dev consumes)
 ├── CHANGELOG.md                    ← version history
 ├── .env                            ← ASSEMBLYAI_API_KEY=... (gitignored, per-Mac)
 ├── start-editing                   ← one-command host-side launcher (no extension)
@@ -320,9 +317,9 @@ reads from and writes to this folder.
 │   ├── edit-handoff-v[N].md                    ← Edit Agent (structured handoff summary)
 │   ├── trimmed-quotes-v[N].json                ← Edit Agent (timeline of entries with segments[])
 │   ├── [project-slug]_quotes_view.html         ← Edit Agent (live artifact, final state on session end)
-│   ├── edit-agent-lessons-v[N].md              ← Edit Agent (at-close feedback capture; read by Coach + Skill Review)
+│   ├── edit-agent-lessons-v[N].md              ← Edit Agent (at-close feedback capture; read by Skill Review)
 │   ├── review-notes.md                         ← Jeff's notes after watching FCPXML cut (unversioned)
-│   └── lessons-learned.md                      ← Coach + Skill Review (moved to reference-examples/ at close)
+│   └── lessons-learned.md                      ← Skill Review (moved to reference-examples/ at close)
 └── [FCP Library].fcpbundle         ← Final Cut Pro library
 ```
 

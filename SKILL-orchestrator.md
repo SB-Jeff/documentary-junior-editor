@@ -7,7 +7,7 @@ description: |
   sub-agents, waits for completion, validates outputs, and hands off to
   Synthesis.
 
-  Tenth agent in the documentary editing pipeline, at Step 2. Sits
+  Runs at Step 2 of the documentary editing pipeline. Sits
   between Creative Context (Step 1) and Synthesis (Step 3).
 
   Start this agent after Creative Context's act-structure and creative-brief

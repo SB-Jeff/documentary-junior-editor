@@ -69,9 +69,11 @@ RETIRED = [
      {"SKILL-edit-pipeline.md"}, True),
 ]
 
-# Agent-count language: the pipeline is ten agents (v5.5+).
+# Agent-count language: the pipeline is nine agents (the Editing Coach was
+# retired 2026-11-30; it was ten from v5.5 until then).
 BAD_COUNTS = re.compile(
-    r"\b(eight|nine|seven|8|9)\s+agents\b|\b[Nn]inth and final\b|\b[Ee]ighth and final\b"
+    r"\b(eight|ten|seven|8|10)\s+agents\b|\b[Tt]enth and final\b|\b[Ee]ighth and final\b"
+    r"|\b[Tt]enth agent\b"
 )
 
 # Repo-relative file references worth verifying. Conservative patterns only,

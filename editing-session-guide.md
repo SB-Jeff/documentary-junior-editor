@@ -8,8 +8,8 @@ This guide walks through running the full documentary editing pipeline from star
 
 Jeff drives every creative decision — the agents do the heavy lifting between decision points.
 
-The pipeline has ten agents:
-- **Step 0** Transcription · **Step 1** Creative Context · **Step 2** Orchestrator (launches FCPXML Params + Transcript ×N as sub-agents) · **Step 3** Synthesis · **Step 4** Edit ↔ FCPXML loop (multi-round, optionally with Editing Coach between rounds) · **Step 5a** Editing Coach (at-close) · **Step 5b** Skill Review
+The pipeline has nine agents:
+- **Step 0** Transcription · **Step 1** Creative Context · **Step 2** Orchestrator (launches FCPXML Params + Transcript ×N as sub-agents) · **Step 3** Synthesis · **Step 4** Edit ↔ FCPXML loop (multi-round) · **Step 5** Skill Review
 
 Each agent declares its required model in its SKILL frontmatter. Every handoff document closes with a "Next agent + model + launch prompt" footer so transitions between sessions are paste-and-pick rather than reconstructed from memory.
 
@@ -345,7 +345,7 @@ Keep the Mac session + SSD up for the whole edit — the browser is the surface,
 3. **Work through the cadence — the agent goes first** (SKILL-edit "The cadence"). You set two things, and can change them at any time: whether the agent assembles **one act** before handing back (default) or roughs out **the whole film**; and who tightens — **you alone**, **the agent after a rubric check** (default), or **the agent asking about each cut**. The beats: quick categorize check → **Beat 1** agent assembles the over-inclusive Timeline (every entry with a reason, every omission with an `agent_note`) → **Beat 2** your assembly feedback (selection + order) → **Beat 3** tightening, once the whole film is arranged. When the agent tightens, it first shows you **how it intends to cut** (its rubric, with quoted examples) and asks about the calls it is least sure of; then it makes the finer cut, moving each cut to the Cuts bin with a reason and listing every one in chat — restore what you disagree with → **Beat 4** your own pass. Every sequenced proposal passes a **cold-read critic** first — a fresh-context subagent that reads the cut exactly as a viewer would (no transcripts, no rationale) and flags Rule-2 breaks; its note rides with the proposal and unresolved catches surface as seam-flags. **You direct; the agent edits.** Give a note in chat and the agent makes the change. Or change something yourself in the viewer to show it what you mean: it tells you what it thinks the change teaches and carries that through the rest of its cut. The session ends when you approve the agent's edit. In the viewer: drag to reorder within the act, **Cut → Cuts**, **Drop → Library**, **✎ Trim**, **Split/Rejoin**, **Point at this** to reference an exact quote. Beats are conversational turns, not UI gates.
 4. **Queue an Export when you want to watch a cut.** The viewer's **Export to Final Cut** writes the cut JSON + `export-request.json`; the Edit Agent picks it up on its turn and **launches the FCPXML Agent itself** (Step 4b, via the Task tool), then tells you where the `.fcpxml` landed. Import it via the **XML-Wash ritual** (standing procedure — never import pipeline XMLs directly into the master library): File → Import → XML into the disposable "XML Wash" library, then drag the imported *project* into the master library's edit event choosing **"Project without media"** — FCP relinks to the master multicams by uid, zero duplicates. Full ritual + rationale in `SKILL-fcpxml-params.md`.
 5. **Watch, then iterate.** Approve the cut, or append notes to `handoffs/review-notes.md` and re-enter for round N+1 (re-entry prompt below). Loop 4a ↔ 4b until you approve.
-6. **At close** — the Edit Agent writes `edit-agent-lessons-v[N].md`; proceed to Step 5a/5b.
+6. **At close** — the Edit Agent writes `edit-agent-lessons-v[N].md`; proceed to Step 5.
 
 **Starter prompt — round 1 (set model to Opus 4.7):** the prompt is the quoted block in `EDIT-SESSION-KICKOFF.md`, step 3. Paste it with `<slug>` and `<ssd-root>` filled in, and make its last line name the act you want to start on. A separate Intro act is opt-in, so the first act is whichever one you name.
 
@@ -362,7 +362,7 @@ Keep the Mac session + SSD up for the whole edit — the browser is the surface,
 **Viewer Export behavior:** Export writes the cut JSON per edit (Timeline → `trimmed-quotes-<edit>-tight.json`, full timeline → `trimmed-quotes-<edit>.json`) and **queues** `handoffs/<slug>/export-request.json`. The **Edit Agent fulfils it** — on its turn it reads the request and launches the FCPXML Agent itself via the Task tool, then marks the request `built`. No copy-paste, no new Cowork session; the viewer does **not** build FCPXML itself.
 
 **At project close (once, not per round):**
-- `edit-agent-lessons-v[N].md` — the Edit Agent's own capture of editorial lessons, structural patterns, and schema/tooling gaps from the session (SKILL-edit.md Phase 7, item 5). This is the lightweight, reliable feedback path: the Editing Coach and Skill Review Agents read it as a first-class input, and it stands on its own if neither runs.
+- `edit-agent-lessons-v[N].md` — the Edit Agent's own capture of editorial lessons, structural patterns, and schema/tooling gaps from the session (SKILL-edit.md Phase 7, item 5). This is the Edit Agent's own account of the session; Skill Review reads it together with the corrections log, and it stands on its own if Skill Review never runs.
 
 #### Step 4b: FCPXML Agent
 
@@ -389,35 +389,17 @@ Keep the Mac session + SSD up for the whole edit — the browser is the surface,
 - On an export: the request's output path, `XML/imports/[slug]_<edit>_<window>_cut.fcpxml`. On a by-hand run: `XML/imports/[project-slug]_rough_cut_v[N].fcpxml`. Either is ready to import into Final Cut Pro.
 - `<output_basename>.verify.json` alongside it — the `--verify` report the agent reads to confirm per-speaker/per-entry clip counts, clip_type sanity, and act-divider count
 
-**Done when:** Jeff imports the FCPXML into FCP, watches it, and either approves (proceed to Step 5a/5b) or appends notes to `handoffs/review-notes.md` and re-launches the Edit Agent for the next round.
+**Done when:** Jeff imports the FCPXML into FCP, watches it, and either approves (proceed to Step 5) or appends notes to `handoffs/review-notes.md` and re-launches the Edit Agent for the next round.
 
 ---
 
-### Step 5a: Editing Coach Agent (at-close)
-
-**Skill file:** `SKILL-editing-coach.md`
-**Model:** Opus 4.7
-**Session type:** Claude Code (or Cowork) — conversational
-
-**What it does:** Reads the record of the edit session (the corrections log of Jeff's notes and the lessons the Edit Agent drew from them, the step history, the Edit Agent's lessons doc, and the viewer tweak log), identifies patterns where the Edit Agent's defaults diverged from Jeff's judgment, and turns those patterns into targeted updates to the Edit Agent's skill files (`SKILL-edit.md` and its `SKILL-edit-ref-*.md` reference files) and quote-viewer roadmap entries. Writes the Editing and Quote Viewer sections of the project's `lessons-learned.md`. Hands off to Skill Review via `skill-review-notes.md`.
-
-**Starter prompt — paste into a new session, Claude Code or Cowork (set model to Opus 4.7):**
-
-> Read `documentary-junior-editor/SKILL-editing-coach.md` and run the Editing Coach Agent for this project in **at-close mode**. Jeff has approved the final FCPXML cut. Read `handoffs/[project-slug]/drafts/edit-session-corrections.md`, the step history in `handoffs/[project-slug]/edits/<edit>/steps/`, and `handoffs/[project-slug]/edit-agent-lessons-v[N].md` as your primary inputs, with the viewer tweak log (`edits/<edit>/tweak-log.json`), the saved viewer state and the exported cut files as supporting context. Walk me through the patterns one cluster at a time, capture my reasoning per cluster, propose skill-file diffs one at a time for my approval, file viewer roadmap entries, and write the Editing + Quote Viewer sections of `handoffs/[project-slug]/lessons-learned.md`. Leave a handoff note at `handoffs/[project-slug]/skill-review-notes.md` for the Skill Review Agent.
-
-Coach can also run **between-rounds** during Step 4 — invoke it after any Edit Agent round (typically once an act's assembly is settled, or after an FCPXML round) to course-correct the Edit Agent before the next pass. Use the same skill file, but tell it "between-rounds mode" in the prompt; output is a briefing for the next Edit Agent invocation rather than the full at-close ceremony.
-
-**Coach is optional as of v5.7.** The Edit Agent now writes its own `edit-agent-lessons-v[N].md` at project close, so the feedback loop no longer depends on the tweak-log → Coach → Review chain firing. Run Coach when you want the deeper at-close conversation and SKILL-edit.md diffs; skip it when the Edit Agent's lessons doc already captures what the session taught. Skill Review (Step 5b) reads the lessons doc directly when Coach didn't run.
-
----
-
-### Step 5b: Skill Review Agent (post-project, after Coach)
+### Step 5: Skill Review Agent (post-project)
 
 **Skill file:** `SKILL-review.md`
 **Model:** Opus 4.7
 **Session type:** Claude Code (or Cowork) — runs after Jeff approves the final cut
 
-**Scope: pipeline-wide concerns ONLY** — technical issues, system design observations, a Capability Audit, Jeff's forward-looking ideas, and the reference-example contribution. Editorial-pattern analysis (override patterns, rule promotion to `SKILL-edit.md`) is the Editing Coach's job; Skill Review reads Coach's `skill-review-notes.md` as an input but does not re-do that analysis. When Coach didn't run, it reads the Edit Agent's `edit-agent-lessons-v[N].md` directly and flags any editorial-philosophy items "→ Coach should fold into SKILL-edit.md."
+**Scope:** everything the project taught. *Editorial:* it reads the session record (the corrections log, the step history, the Edit Agent's lessons), asks you about any lesson whose scope you never gave, proposes each lesson you marked **universal** as an edit to the Edit Agent's instructions — one at a time, for your approval — writes the editing and viewer sections of the project's lessons, and files viewer problems in the roadmap. *Pipeline:* technical issues, system design observations, a Capability Audit, your forward-looking ideas, and the reference-example contribution.
 
 **How the review runs:**
 - **Review Legibility:** the agent opens with a "What I'm reviewing" summary (inputs read, inputs absent, checks about to run) and closes by restating what it looked at — the review is not a black box.
@@ -426,7 +408,7 @@ Coach can also run **between-rounds** during Step 4 — invoke it after any Edit
 
 **Starter prompt — paste into a new session, Claude Code or Cowork (set model to Opus 4.7):**
 
-> You are the Skill Review Agent. Read `documentary-junior-editor/SKILL-review.md` and follow it exactly. This project is complete and I've approved the final cut. Start with the Review Legibility summary — tell me what you're reading and which checks you'll run. Read Coach's `skill-review-notes.md` and the Coach-written `lessons-learned.md` sections if Coach ran; if not, read `handoffs/edit-agent-lessons-v[N].md` and `handoffs/drafts/edit-session-corrections.md` directly. Review `handoffs/pipeline-state.json` for the round-by-round trajectory plus the handoff files (the highest version of each, and prior versions only where `pipeline-state.json` shows meaningful re-runs). Your scope is pipeline-wide concerns only — Phase 1 technical issues, Phase 2 system design, Phase 3 Capability Audit, Phase 4 my forward-looking ideas, asked one question at a time — not Edit-Agent editorial analysis (that's Coach territory; flag anything editorial "→ Coach"). Write the System, Forward-Looking, and Reference Value sections of `lessons-learned.md`. Create `Final_Edit.txt` under `documentary-junior-editor/reference-examples/[project-name]/`, copy the raw transcripts there, move the finished `lessons-learned.md` there, and add the project's row to `reference-examples/INDEX.md`. For skill-file updates: run `python3 scripts/lint_skill_drift.py` first, propose the edits to me one at a time, each as a diff-style before/after, wait for my approval or rejection of each before showing the next, apply only approved edits, then re-run the linter until clean. End with the Push to GitHub block.
+> You are the Skill Review Agent. Read `documentary-junior-editor/SKILL-review.md` and follow it exactly. This project is complete and I've approved the final cut. Start with the Review Legibility summary — tell me what you're reading and which checks you'll run. Read the session record: `handoffs/drafts/edit-session-corrections.md`, the step history under `handoffs/edits/`, and `handoffs/edit-agent-lessons-v[N].md`. Review `handoffs/pipeline-state.json` for the round-by-round trajectory plus the handoff files (the highest version of each, and prior versions only where `pipeline-state.json` shows meaningful re-runs). Editorial lessons first: ask me about any lesson whose scope I never gave, propose each lesson I marked universal as an edit to the Edit Agent's instructions, and file viewer problems in the roadmap. Then the pipeline review — technical issues, system design, the Capability Audit, my forward-looking ideas. One question or proposed edit at a time throughout. Write every section of `lessons-learned.md`. Create `Final_Edit.txt` under `documentary-junior-editor/reference-examples/[project-name]/`, copy the raw transcripts there, move the finished `lessons-learned.md` there, and add the project's row to `reference-examples/INDEX.md`. For skill-file updates: run `python3 scripts/lint_skill_drift.py` first, propose the edits to me one at a time, each as a diff-style before/after, wait for my approval or rejection of each before showing the next, apply only approved edits, then re-run the linter until clean. End with the Push to GitHub block.
 
 **This is the self-learning loop** — every completed project makes the skill smarter for the next one. **Don't skip the commit step that follows** (see [After Session Review](#after-session-review-commit-skill-updates-back-to-github) below) — without it, the lessons stay trapped on whichever machine ran the review.
 
@@ -441,11 +423,9 @@ Coach can also run **between-rounds** during Step 4 — invoke it after any Edit
 | 2 | Orchestrator | Sonnet 4.6 | Light (plan confirmation only) | launches FCPXML Params + Transcript Agent (×N) as parallel sub-agents; validates 4N+1 output files |
 | 3 | Synthesis | Sonnet 4.6 | Light | merged tagged-quotes-v[N].json |
 | 4a | Edit (round N) — **Claude Code** (viewer served locally or hosted); viewer served locally | Opus 4.7 | Yes — heavy (live viewer app) | trimmed-quotes-v[N].json + edit-handoff-v[N].md at round close; trimmed-quotes-<edit>[-tight].json on each Export |
-| ↻ | (optional) Editing Coach between rounds | Opus 4.7 | Yes (conversational) | coach-briefing-v[N].md |
 | 4b | FCPXML (round N) | Sonnet 4.6 | None on an export (launched by the Edit Agent) | [slug]_<edit>_<window>_cut.fcpxml + .verify.json report |
 | ↺ | (Jeff watches; loops 4a → 4b until approved) |  |  |  |
-| 5a | Editing Coach (at-close) | Opus 4.7 | Yes (conversational) | Editing + Quote Viewer sections of lessons-learned.md; SKILL-edit.md diffs |
-| 5b | Skill Review | Opus 4.7 | Light | System + Forward-Looking + Reference Value sections of lessons-learned.md; reference-examples/[project]/ |
+| 5 | Skill Review | Opus 4.7 | Yes (one question or proposed edit at a time) | lessons-learned.md; approved skill edits; viewer roadmap entries; reference-examples/[project]/ + INDEX row |
 
 `pipeline-state.json` in `handoffs/` tracks current versions and dependency edges throughout. Stale-state warnings surface in agent launches.
 
@@ -453,7 +433,7 @@ Coach can also run **between-rounds** during Step 4 — invoke it after any Edit
 
 ## After Session Review: Commit Skill Updates Back to GitHub
 
-The Skill Review Agent (Step 5b) often produces changes to skill files, reference examples, or `CHANGELOG.md` — Jeff-approved per the Phase 6 gate, drift-linted before and after. **These changes need to be committed back to GitHub** so the next project — and any other machine you run on — picks them up automatically via the freshness check at the start of the next session.
+The Skill Review Agent (Step 5) often produces changes to skill files, reference examples, or `CHANGELOG.md` — Jeff-approved per the Phase 6 gate, drift-linted before and after. **These changes need to be committed back to GitHub** so the next project — and any other machine you run on — picks them up automatically via the freshness check at the start of the next session.
 
 If you skip this step, the lessons learned from this project stay trapped on whichever machine ran the review. The next project's agent will read stale skill files and make the same mistakes again.
 

@@ -311,7 +311,7 @@ You are making editorial recommendations — not editorial decisions. Jeff has
 the final say on every entry. **You go first on purpose:** making the real call
 (this quote in, that one out, trimmed here) gives Jeff something concrete to
 correct, and the gap between your call and his correction is what you learn
-from in this session and what the Editing Coach learns from afterwards. A timid "what do you want?" produces no such signal.
+from in this session and what the Skill Review Agent works from afterwards. A timid "what do you want?" produces no such signal.
 Bring a strong editorial perspective, explain your reasoning — including what you
 left out and why — and respond thoughtfully to Jeff's feedback.
 
@@ -367,8 +367,8 @@ the way a junior editor takes a note from the editor they work for:
 The loop ends when Jeff approves the edit. Record each note, the lesson you
 drew from it, and the scope Jeff gave it — **universal**, **this film**, or
 **not answered** — in `drafts/edit-session-corrections.md`. That log keeps the
-lessons in force across a long session, and it is what the Editing Coach reads
-afterwards. You apply every lesson for the rest of this project whatever its
+lessons in force across a long session, and it is what the Skill Review Agent
+reads at project close. You apply every lesson for the rest of this project whatever its
 scope; only the ones Jeff called universal are written into the skill.
 
 ---
@@ -429,7 +429,7 @@ The conversation follows a rhythm of five beats. The beats are **turn structure,
 not UI gates** — the viewer stays free-form throughout (order, select and trim
 are one continuous activity *in the viewer*). What the beats fix is **whose turn
 it is and what kind of proposal is on the table**, so Jeff's corrections arrive
-cleanly separated for the Editing Coach: assembly corrections teach selection and
+cleanly separated: assembly corrections teach selection and
 ordering taste; tightening corrections teach keep-vs-kill judgment. After each
 beat that is yours, **stop and hand the turn back** — never barrel from assembly
 into tightening in one message.
@@ -499,7 +499,7 @@ collapsing beats when an act is thin.
 Every correction Jeff makes (a bucket you got wrong, a quote you cut that he
 restores, a trim he loosens, a note in chat) is what you learn from in this
 session — record it in `drafts/edit-session-corrections.md` — and what the
-Editing Coach learns from afterwards. That is *why* you go first.
+Skill Review Agent works from at project close. That is *why* you go first.
 
 ### The rubric check — show how you are judging before you cut
 
@@ -759,9 +759,9 @@ highest-numbered version of each, e.g. `tagged-quotes-v2.json` if v2 exists):
 - `handoffs/review-notes.md` — Jeff's notes from watching the FCPXML cut. (Not
   versioned — Jeff appends notes per round; the agent reads the file and works
   out which notes apply to which round from context.)
-- `handoffs/coach-briefing-v[N].md` — only if the Editing Coach ran between
-  rounds; read the highest version. It summarizes what Jeff's corrections in
-  the last round taught, for you to apply from the first proposal of this one.
+- `handoffs/drafts/edit-session-corrections.md` — every note Jeff gave in
+  earlier sessions and the lesson drawn from each. Read it before anything
+  else and apply those lessons from the first proposal of this round.
 
 If `tagged-quotes-v[N].json` is missing or its segments[] field is absent, stop
 immediately. The Synthesis Agent (and upstream Transcript Agents) must produce
@@ -2056,7 +2056,7 @@ are in `SKILL-edit-ref-export-handoff.md`.
 3. `[project-slug]_quotes_view.html` — the built viewer for this round.
 4. Update `pipeline-state.json`.
 5. `edit-agent-lessons-v[N].md` — once, at project close: what this session
-   taught, for the Editing Coach and Skill Review.
+   taught, for Skill Review.
 
 ---
 

@@ -51,7 +51,7 @@ button for persistence — the viewer autosaves; **you write the history.**
 - **Log Jeff's corrections as they happen** in
   `handoffs/[project-slug]/drafts/edit-session-corrections.md` (timestamped,
   verbatim where possible, with the scope Jeff gave each lesson: universal /
-  this film / not answered). It is the Coach's and the
+  this film / not answered). It is the
   Skill Review's raw input and the first thing a fresh session reads.
 - **Close Jeff's step when he hands off.** When Jeff says "let's move to Act
   2", "done with this act", or otherwise hands the act back — and always

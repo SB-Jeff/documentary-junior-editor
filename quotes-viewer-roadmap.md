@@ -4,9 +4,10 @@ Single source of truth for quote viewer change requests, consumed by the separat
 Claude Code project that owns viewer development (`scripts/quotes_viewer_template.jsx`
 and supporting scripts).
 
-The Editing Coach Agent files entries here from Cowork editorial sessions when
-override-log patterns or session conversations surface friction points that point at
-the viewer rather than the Edit Agent. Per-project Coach instances may write to a
+The Skill Review Agent files entries here at project close, when the session record
+or Jeff's notes show friction that points at the viewer rather than the Edit Agent.
+(Older entries below were filed by the Editing Coach, an agent retired on 2026-11-30.)
+A project may also keep a
 project-scoped copy in `handoffs/[project-slug]/quotes-viewer-roadmap.md`; those
 entries migrate to this master file at project close (during the Skill Review
 Agent's sync phase).

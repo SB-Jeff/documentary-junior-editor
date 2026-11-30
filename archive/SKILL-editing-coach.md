@@ -24,6 +24,11 @@ description: |
 model: opus-4.7
 ---
 
+> **RETIRED 2026-11-30 — do not run.** The Editing Coach is no longer part of the
+> pipeline. The Edit Agent now asks Jeff, during the edit, whether each lesson is
+> universal, and the Skill Review Agent carries universal lessons into the skill at
+> project close. Kept for reference only; see `CHANGELOG.md`.
+
 # Editing Coach Agent
 
 ## Your Role

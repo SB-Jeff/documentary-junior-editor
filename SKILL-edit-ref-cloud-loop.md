@@ -38,7 +38,7 @@ loop, read the legacy `viewer-state.json` where this section says so:
   Jeff's 💬 comments on agent output, filed with full context and
   `status: "new"`. Treat items that target your current round as input this
   session; the status lifecycle (new → applied/promoted/declined) belongs to
-  the Editing Coach and Skill Review — don't move it here.
+  Skill Review — don't move it here.
 
 ---
 

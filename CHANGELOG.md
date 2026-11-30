@@ -189,6 +189,21 @@ still open; C1–C11 were noticed while fixing and are not fixed). No new editor
   `SKILL.md` header, the history here. Coach and Skill Review are told not to add version
   notes, dates or "new in" tags to skill files; the remaining one-line footers and the
   guide's header no longer carry a version number.
+- **B7 decided — the Editing Coach is retired; the pipeline is nine agents.** Jeff: with
+  the Edit Agent asking him about each lesson during the edit, the Coach "seems
+  unnecessary". `SKILL-editing-coach.md` moved to `archive/` with a retired banner. Skill
+  Review is the single closing agent and owns editorial lessons: a new **Phase 0: Editorial
+  Lessons** (read the session record; compare the agent's proposals with Jeff's revisions
+  in the step history for divergences the log missed; settle every "not answered" lesson;
+  ask again when a this-film lesson recurs; separate viewer problems), it writes the Editing
+  and Quote Viewer sections of `lessons-learned.md`, files viewer roadmap entries, and puts
+  each universal lesson through its one-at-a-time approval gate as an edit to
+  `SKILL-edit.md` or the matching reference file. Not carried over: the Coach's
+  between-rounds mode, its `coach-briefing` and `skill-review-notes` files, and its
+  cluster-by-cluster conversation. Updated: SKILL.md (diagram, count, tree), the guide (one
+  Step 5), README, the Edit files, the roadmap header, the Orchestrator, and
+  `lint_skill_drift.py` (now flags "ten agents"). Viewer code comments and
+  `viewer-development-prompt.md` still mention the Coach.
 - Deliberately untouched, pending B-decisions: lesson-to-rule
   thresholds, version-footer bumps and the linter rule, the Coach's role, the multicam import
   text, the Cowork premise of the Transcription file, and the guide's session model.

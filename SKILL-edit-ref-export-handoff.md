@@ -283,11 +283,10 @@ timestamp.
 
 **This is the Edit Agent's own feedback-capture handoff.** Write it once, at
 the close of the project (after Jeff approves the final cut), not every round.
-It is the primary, reliable path for getting editorial lessons from the Edit
-session into the skill — more dependable than relying on viewer tweak-log
-persistence plus a separate downstream agent. The Editing Coach and Skill
-Review Agents read it as a first-class input; if neither runs, it still
-stands on its own as the record of what this session taught.
+Together with the corrections log it is how editorial lessons get from the
+Edit session into the skill: the Skill Review Agent reads both at project
+close. If Skill Review never runs, it still stands on its own as the record of
+what this session taught.
 
 Capture, in your own structure, whatever the session surfaced:
 

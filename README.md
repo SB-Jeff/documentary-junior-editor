@@ -150,8 +150,7 @@ you're intentionally working on the pipeline path.
 | `SKILL-edit-pipeline.md` | Pipeline | Same role as SKILL-edit.md but uses server-side viewer tools instead of JSX artifacts. |
 | `SKILL-fcpxml.md` | Both | Generates import-ready FCPXML rough cut from the finalized paper cut. |
 | `SKILL-fcpxml-params.md` | Both | Extracts technical parameters (media ref IDs, angle IDs, library location) from source FCPXMLs. |
-| `SKILL-editing-coach.md` | Cowork | Reads tweak log + lessons, updates SKILL-edit.md and the viewer roadmap. Optional. |
-| `SKILL-review.md` | Both | Pipeline-wide review only — technical issues, system design, capability audit, reference-example contribution. (Editorial-pattern analysis belongs to the Coach.) |
+| `SKILL-review.md` | Both | Project close: carries the lessons Jeff marked universal into the skill (with his approval), writes the project's lessons, and reviews the pipeline — technical issues, system design, capability audit, reference-example contribution. |
 
 ### Scripts (in `scripts/`)
 
