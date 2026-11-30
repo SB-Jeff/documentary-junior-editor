@@ -212,7 +212,7 @@ def next_seq(root: Path, slug: str, edit: str) -> int:
 
 def write_step(root: Path, slug: str, edit: str, who: str, label: str, entries,
                note=None, target_runtime_seconds=None, created_at=None, seq=None,
-               change_notes=None) -> Path:
+               change_notes=None, seam_flags=None, by_num=None) -> Path:
     """Append a step. Never overwrites: seq is always the next number."""
     if who not in WHO_VALUES:
         raise ValueError(f"who must be one of {WHO_VALUES}, got {who!r}")
@@ -222,6 +222,10 @@ def write_step(root: Path, slug: str, edit: str, who: str, label: str, entries,
     if path.exists():
         raise FileExistsError(f"step already exists: {path}")
     extra = {"change_notes": change_notes} if change_notes else {}
+    if seam_flags is not None:
+        extra["seam_flags"] = seam_flags
+    if by_num:
+        extra["by_num"] = by_num
     return _write_json(path, {
         **extra,
         "schema_version": SCHEMA_VERSION,
@@ -303,7 +307,7 @@ def snapshot(root: Path, slug: str, edit: str, who: str, label: str, note=None,
 
 
 def propose(root: Path, slug: str, edit: str, entries, label: str, who="claude",
-            note=None, change_notes=None, snapshot_first=True):
+            note=None, change_notes=None, snapshot_first=True, seam_flags=None, by_num=None):
     """The agent's proposal beat: append a step AND make it the current state
     (written_by "agent"). The viewer polls /edits and adopts it.
 
@@ -314,7 +318,15 @@ def propose(root: Path, slug: str, edit: str, entries, label: str, who="claude",
 
     `change_notes` is an optional {entry_id: reason} map: one short reason per
     entry this proposal cut, trimmed, moved, added or removed. The viewer
-    shows it beside the change."""
+    shows it beside the change.
+
+    `seam_flags` (list of {before_entry_id, kind, message, suggestion}) are the
+    coherence breaks found reading THIS cut. They replace the previous flags
+    every time — a proposal with none clears them — so the flags Jeff sees
+    always belong to the cut he is looking at. `by_num` ({quote num: why it
+    was left out}) replaces the Library's left-out notes when given, and is
+    kept as it was when omitted. Both reach the viewer live, with the
+    proposal; no rebuild."""
     cur = read_current(root, slug, edit) or {}
     if snapshot_first and isinstance(cur.get("entries"), list) and cur["entries"]:
         steps = list_steps(root, slug, edit)
@@ -324,9 +336,11 @@ def propose(root: Path, slug: str, edit: str, entries, label: str, who="claude",
                        target_runtime_seconds=cur.get("target_runtime_seconds"))
     step = write_step(root, slug, edit, who, label, entries, note=note,
                       target_runtime_seconds=cur.get("target_runtime_seconds"),
-                      change_notes=change_notes)
+                      change_notes=change_notes, seam_flags=list(seam_flags or []), by_num=by_num)
+    extra = {"by_num": by_num} if by_num else {}
     write_current(root, slug, edit, entries, written_by="agent",
-                  agent_note=note, agent_step=step.stem)
+                  agent_note=note, agent_step=step.stem,
+                  seam_flags=list(seam_flags or []), **extra)
     return step
 
 
@@ -515,7 +529,8 @@ def main(argv=None):
     p.add_argument("--edit", default=MAIN)
     p.add_argument("--entries", required=True,
                    help="JSON file: a list of entries, or an object with `entries` "
-                        "and optionally `change_notes` ({entry_id: reason})")
+                        "and optionally `change_notes` ({entry_id: reason}), "
+                        "`seam_flags` and `by_num`")
     p.add_argument("--label", required=True)
     p.add_argument("--who", default="claude", choices=WHO_VALUES)
     p.add_argument("--note", default=None)
@@ -568,8 +583,21 @@ def main(argv=None):
         change_notes = j.get("change_notes") if isinstance(j, dict) else None
         if change_notes is not None and not isinstance(change_notes, dict):
             sys.exit("`change_notes` must be an object: {entry_id: reason}")
+        seam_flags = j.get("seam_flags") if isinstance(j, dict) else None
+        if seam_flags is not None and not (isinstance(seam_flags, list)
+                                           and all(isinstance(f, dict) and f.get("before_entry_id") for f in seam_flags)):
+            sys.exit("`seam_flags` must be a list of objects, each with `before_entry_id`")
+        ids = {str(e.get("entry_id")) for e in entries if isinstance(e, dict)}
+        orphaned = [f["before_entry_id"] for f in (seam_flags or []) if str(f["before_entry_id"]) not in ids]
+        if orphaned:
+            sys.exit(f"proposal REFUSED — seam_flags point at entries that are not in this proposal: {orphaned}. "
+                     "Re-anchor or drop them. Nothing was written.")
+        by_num = j.get("by_num") if isinstance(j, dict) else None
+        if by_num is not None and not isinstance(by_num, dict):
+            sys.exit("`by_num` must be an object: {quote number: why it was left out}")
         step = propose(root, slug, args.edit, entries, args.label, who=args.who,
-                       note=args.note, change_notes=change_notes)
+                       note=args.note, change_notes=change_notes,
+                       seam_flags=seam_flags, by_num=by_num)
         print(f"step: {step}\ncurrent.json updated (written_by: agent)")
     elif args.cmd == "read":
         cur = read_current(root, slug, args.edit)
@@ -577,7 +605,12 @@ def main(argv=None):
             sys.exit(f"no current.json for edit {args.edit!r}")
         out = {"edit": args.edit, "base": entries_token(cur["entries"]),
                "read_at": now_iso(), "generated_at": cur.get("generated_at"),
-               "change_notes": {}, "entries": cur["entries"]}
+               "change_notes": {},
+               # Carried over so you revise them with the cut: every proposal
+               # REPLACES the flags, so drop the ones your changes resolve.
+               "seam_flags": cur.get("seam_flags") or [],
+               "by_num": cur.get("by_num") or {},
+               "entries": cur["entries"]}
         text = json.dumps(out, indent=2, ensure_ascii=False)
         if args.out:
             Path(args.out).write_text(text, encoding="utf-8")

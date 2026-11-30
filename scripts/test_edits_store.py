@@ -149,9 +149,19 @@ def check_propose_snapshots_first(tmp):
     assert st[1]["label"] == "before Act 1 proposal" and st[1]["entry_count"] == 3
     assert st[2]["timeline_count"] == 2 and st[2]["entry_count"] == 3, st[2]
     assert json.loads(step.read_text())["change_notes"] == {"2": "repeats #3"}
+    # Seam flags + left-out notes ride the proposal into current.json; a later
+    # proposal without flags clears them, and keeps the left-out notes.
+    flags = [{"before_entry_id": "3", "kind": "abrupt-jump", "message": "m", "suggestion": "s"}]
+    es.propose(root, slug, "main", prop, "Act 1 flags", seam_flags=flags, by_num={"9": "weaker"})
+    cur = es.read_current(root, slug, "main")
+    assert cur["seam_flags"] == flags and cur["by_num"] == {"9": "weaker"}
+    es.propose(root, slug, "main", prop, "Act 1 clean")
+    cur = es.read_current(root, slug, "main")
+    assert cur["seam_flags"] == [] and cur["by_num"] == {"9": "weaker"}
+    assert len(es.list_steps(root, slug, "main")) == 5
     # Nothing changed since the last step -> no extra jeff step.
     es.propose(root, slug, "main", prop, "Act 1 proposal b")
-    assert len(es.list_steps(root, slug, "main")) == 4
+    assert len(es.list_steps(root, slug, "main")) == 6
 
 
 def check_cli(tmp):
