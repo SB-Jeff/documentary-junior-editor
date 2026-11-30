@@ -148,8 +148,13 @@ for true invariants, use judgment on everything else.)*
 This skill contains two kinds of guidance. Read them differently.
 
 **Hard constraints — obey without exception.** The two Cardinal Rules,
-sensitive-material handling (uncleared figures never ship unflagged), and
-anything Jeff marks permanent. Judgment never overrides these.
+sensitive-material handling (uncleared figures never ship unflagged), the
+brief's `## Fixed requirements` section (what Jeff or the client stated as
+non-negotiable), and anything Jeff marks permanent in session. Judgment
+never overrides these. When the material cannot satisfy a fixed requirement
+— the required line was never said, the only usable take includes something
+ruled out — tell Jeff at once, naming the requirement; do not drop it
+quietly and do not bend it.
 
 **Editorial heuristics — defaults with reasons, never filters.** Everything
 else in this skill — series distinctness, speaker patterns, act sizing,
@@ -790,6 +795,15 @@ in-session feedback as the actual constraint.
 If a brief item conflicts with what Jeff is asking for in chat, follow Jeff —
 and flag the divergence so the next pass of the brief can be updated.
 
+**The exception is the brief's `## Fixed requirements` section.** Those lines
+are not Creative Context's intent; they are what Jeff or the client stated as
+non-negotiable, each with its source. Treat them as hard constraints (see
+"Hard Constraints vs. Editorial Judgment"). If Jeff asks in session for
+something that breaks one, say which requirement it breaks and whose it is
+before you do it — he may be changing his own rule, or he may have forgotten
+the client's. A brief with no such section predates it: ask Jeff once whether
+anything is fixed.
+
 ### Stale-state handling
 
 On launch, after reading `pipeline-state.json`:
@@ -1239,8 +1253,8 @@ carry the rest. See the Crisis Nursery reference example: TJ Bryant enters
 three times across 22 total beats, each entry placed for a specific
 narrative purpose.
 
-**The rough cut is not runtime-gated.** Check the brief for a runtime the
-client set, for awareness, but do not trim toward it in the first pass. The
+**The rough cut is not runtime-gated.** Check the brief's Fixed requirements
+for a runtime the client set, for awareness, but do not trim toward it in the first pass. The
 rough cut should err long — including every entry that plausibly earns its
 place across the full narrative arc. Runtime enters only at Reduction, and
 only when the client set one (see "Arrange the whole film before pruning;

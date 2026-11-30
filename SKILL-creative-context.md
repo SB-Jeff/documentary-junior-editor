@@ -354,6 +354,11 @@ Downstream agents (especially the Edit Agent) treat the brief as advisory editor
 intent, not as a hard constraint. If Jeff's in-session feedback diverges from a
 brief item, the in-session feedback wins; the brief gets updated on the next round.
 
+This applies to editorial intent — yours and Jeff's. A requirement that Jeff or the
+client stated as non-negotiable is a different thing: record it, in plain words, in
+the brief summary's `## Fixed requirements` section (see "What You Save"), which
+downstream agents do treat as a hard constraint.
+
 ---
 
 ## Phase 2: Narrative Structure Development
@@ -602,7 +607,28 @@ Discovery (with sources).
 
 Use the softened language throughout — "currently planned to stay," "load-bearing in
 current structure," "tentatively committed," "current default" — never "must stay,"
-"immovable," "locked in," or "permanent."
+"immovable," "locked in," or "permanent." The one exception is the Fixed requirements
+section below.
+
+**`## Fixed requirements` — the one part of the brief that is not advisory.** End the
+brief summary with this section. It holds only what Jeff or the client has stated as
+non-negotiable: something that must appear (a sponsor named, a required disclosure, a
+person who has to be in the film), or something that must not (an uncleared name or
+figure, a topic the client ruled out, footage that cannot be used). One line each, in
+plain words, with who said it and where — "Client (kickoff email, 3 March): the
+foundation must be named on screen."
+
+- Your own editorial priorities never go here, however strongly you hold them. A
+  line you think the film needs is a "currently planned to stay" item above.
+- A client runtime, when one was set, goes here too (it is a fact about the
+  deliverable), with who set it.
+- If you cannot tell whether something Jeff or a document said is a requirement or
+  a preference, ask him — one question; it is a fact, not a judgment call.
+- If there are none, write "None stated." so the Edit Agent can tell "none" from
+  "not recorded".
+
+The Edit Agent treats this section as a hard constraint and everything else in the
+brief as advisory.
 
 ### Update `pipeline-state.json`
 

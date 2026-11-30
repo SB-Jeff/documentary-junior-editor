@@ -158,8 +158,14 @@ still open; C1–C11 were noticed while fixing and are not fixed). No new editor
   `main()` so its helpers can be tested. **Tested on synthetic data only**: the words-file
   shape follows the AssemblyAI SDK's Utterance / UtteranceWord fields (0.61.0), not a live
   response. Existing transcripts have no words file until re-transcribed.
-- Deliberately untouched, pending B-decisions: the
-  softened-language rule and client runtime in the brief, Recurring Ideas, lesson-to-rule
+- **B2 and B3 decided — `## Fixed requirements` in the creative brief.** The brief summary
+  now ends with a section holding only what Jeff or the client stated as non-negotiable
+  (must appear / must not appear / a client-set runtime), one line each with who said it;
+  "None stated." when empty. Creative Context never puts its own priorities there and asks
+  when unsure. The Edit Agent lists it among its hard constraints, tells Jeff at once when
+  the material cannot satisfy one, and names the requirement before acting on an in-session
+  request that breaks it. Everything else in the brief stays advisory and softly worded.
+- Deliberately untouched, pending B-decisions: Recurring Ideas, lesson-to-rule
   thresholds, version-footer bumps and the linter rule, the Coach's role, the multicam import
   text, the Cowork premise of the Transcription file, and the guide's session model.
 
