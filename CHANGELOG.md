@@ -95,7 +95,15 @@ and the standing rules for each. The 30-line version footer is gone; history liv
   source pool is faithful to the transcripts (Transcript Agent's job). Verified against the
   committed viewer fixture; not yet run on a real project's handoffs (no project SSD mounted).
 
-**Still open (Jeff's call, flagged in the review):** the version history inside `SKILL.md`.
+- **`SKILL.md` cleanup.** Removed about 340 lines of version highlights (v3.4–v5.10, plus
+  the v5.13–v5.17 footer notes and the stale "Current version: 5.10"); every one of those
+  versions has an entry here, with v5.1 rolled into v5.2. The folder tree now points to
+  `reference-examples/INDEX.md` instead of listing 12 of 18 projects, lists the scripts that
+  actually exist, and names the kickoff prompt, START-HERE and the frozen
+  `SKILL-edit-pipeline.md`. The rules, pipeline, pause points, folder structure and setup
+  steps are unchanged. Doing this turned up a missing v5.14 changelog entry, backfilled below.
+
+All five review findings are now decided.
 
 ## v5.17 — Valley Community Response: Jeff's editing method, recurring ideas, TC offset — 2026-10-26
 
@@ -246,6 +254,25 @@ still speaks the v5.13 file contract; port the edit/step model there before
 the next browser-first session. Tests: `scripts/test_edits_store.py` (5),
 `scripts/test_viewer_build.py` (9); browser-verified against a throwaway
 project (open/switch, view/back, restore, Save as, live agent adoption).
+
+## v5.14 — Keystone 2026 close — 2026-08-31 *(entry backfilled 2026-11-30)*
+
+This release never got a changelog entry; its only record in the skill was a footer note in
+`SKILL-edit.md`, removed in the 2026-11-30 consolidation. Reconstructed from that note and
+the START-HERE status of 2026-08-31.
+
+- **SKILL-edit:** word-level cuts declared Final Cut territory (explicit Jeff directive — see
+  Trimming Guidelines, "Leave word-level economy to Final Cut").
+- **Deliberately NOT added as rules** (first sightings, recorded in
+  `reference-examples/keystone-2026/lessons-learned.md` per the three-occurrence discipline):
+  mission-scope the flashback; one full-circle device at most in short-form; the film
+  demonstrates / the event solicits; fact-card register.
+- **FCPXML build/verify hardened** after three defect classes reached Final Cut from one root
+  cause (camera-clock caption offsets → mis-anchored matches): negative-duration guard,
+  mis-anchor sanity fallback, frame-duration quantization, and matching verify-side checks in
+  `generate_fcpxml.py` / `build_fcpxml.py`. Also ports the null-id routing fix that had lived
+  only on the CLC SSD.
+- New reference example: `reference-examples/keystone-2026/`.
 
 ## v5.13 — St. Andrews close: checkpoint versioning + tooling hardening — 2026-08-26
 
