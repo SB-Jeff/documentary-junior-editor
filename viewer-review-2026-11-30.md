@@ -99,7 +99,7 @@ is named.
 - **Suggested fix:** show both fields on both card states; one label ("Cut
   because …") in all three views; a per-trim reason line once V1 exists.
 
-### V5. The lessons in force and the rubric are not on screen — medium to large
+### V5. The lessons in force and the rubric are not on screen — medium to large — **BUILT 2026-11-30 (approved mockup `scripts/mockups/lessons-rubric-mockup-2026-11-30.html`): side panel tabs Context / Lessons / Rubric fed by `edit-guidance.json`; fixture-verified only**
 
 - **Where:** nothing in the viewer; the lessons live in
   `drafts/edit-session-corrections.md`, the rubric in chat.

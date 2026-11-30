@@ -371,6 +371,14 @@ lessons in force across a long session, and it is what the Skill Review Agent
 reads at project close. You apply every lesson for the rest of this project whatever its
 scope; only the ones Jeff called universal are written into the skill.
 
+**Jeff sees the lessons in the viewer.** Keep the lessons in force, one sentence
+each, in `handoffs/[project-slug]/edit-guidance.json` as well (format in
+`SKILL-edit-ref-viewer.md`); update it in the same turn you draw or change a
+lesson. The viewer's side panel lists them, and Jeff can mark one **Not what I
+meant** — it then appears in `current.json` under `lessons_disputed`. When it
+does: stop applying that lesson, ask him what he did mean, and correct or remove
+it in the file.
+
 ---
 
 ## The Act-by-Act Loop
@@ -520,7 +528,10 @@ a cut. It is the rubric:
    three is typical. These are questions about *how to judge*, not requests to
    approve individual lines.
 3. **Hand the turn back**, and build Jeff's answers into the rubric before you
-   cut anything.
+   cut anything. Write the rubric — numbered rules (`R1`, `R2`, …), your
+   least-sure call and his answer — into `edit-guidance.json` so it stays on
+   screen in the viewer's side panel, and tag each change you then make with the
+   rule that produced it (`change_notes`: `{"reason": "…", "rule": "R2"}`).
 
 Then make the finer cut, act by act. Move each cut to the Cuts bin (`loose`)
 with its reason in `notes`, land it with `edits_store.py propose`, and **list

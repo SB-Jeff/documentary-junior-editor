@@ -102,6 +102,31 @@ button for persistence — the viewer autosaves; **you write the history.**
   is the one-line summary in the purple bar and in History. Without a
   `change_notes` line a cut falls back to the entry's `notes`; other changes
   show no reason. You still list every cut in chat.
+- **Lessons and rubric on screen — `edit-guidance.json`.** You own
+  `handoffs/[project-slug]/edit-guidance.json`; the viewer only reads it (every
+  4 s) and shows it in the side panel's **Lessons** and **Rubric** tabs:
+
+  ```json
+  { "schema_version": 1,
+    "lessons": [
+      { "id": "L1", "text": "<one plain sentence>",
+        "scope": "film" | "universal" | "unanswered",
+        "source": "<what Jeff did or said that it came from>" } ],
+    "rubric": {
+      "label": "Act 2 tightening",
+      "status": "shown before cutting; you answered 1 question",
+      "rules": [
+        { "id": "R1", "text": "<the rule>" },
+        { "id": "R3", "text": "<a rule that protects>", "note": "Protected 1 quote." },
+        { "id": "R4", "text": "<your least-sure call>", "unsure": true, "answer": "<what Jeff said>" } ] } }
+  ```
+
+  Keep lesson `id`s stable; a new or re-worded lesson shows as **New**. A
+  `change_notes` value may be `{"reason": "…", "rule": "R2"}` instead of a
+  plain string: the card then carries the rule number and Jeff can click the
+  rule to light up everything it produced. Lessons Jeff marks **Not what I
+  meant** arrive in `current.json` as `lessons_disputed` (`[{id, text}]`):
+  stop applying them, ask him, then fix or remove them in this file.
 - **Read what Jeff did with your changes.** Each change has **OK** and an undo
   ("Put it back", "Undo this trim", "Move it back", "Take it out"). An undo
   reverses that one change and appears in `current.json` twice: as a
