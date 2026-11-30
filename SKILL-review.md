@@ -600,6 +600,13 @@ Move (don't copy — move) the final `lessons-learned.md` from
 `handoffs/[project-slug]/` to `reference-examples/[project-slug]/`.
 The handoff is project-temporary; the reference example is permanent.
 
+### 4. A row in `reference-examples/INDEX.md`
+
+Add the project to the index under its type (start a new type heading if it is
+the first of its kind): folder name, type tag, speaker count, and one line on
+what it teaches. The Edit Agent reads the index to decide which projects to
+read in full, so a project without a row is effectively invisible to it.
+
 After moving, the project's handoffs folder is done. Future projects
 read the reference example, not the original handoff.
 

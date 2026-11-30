@@ -758,16 +758,26 @@ later, the same file becomes the work queue.
 
 ## Reference Examples
 
-Before generating the artifact, read:
+Before building anything, read
+`documentary-junior-editor/reference-examples/INDEX.md`. It lists every completed
+project with its type and one line on what it teaches.
 
-- `documentary-junior-editor/reference-examples/` — all completed projects
-- For each project, read `Final_Edit.txt` to understand what a finished edit
-  looks like — which quotes were chosen, how they were ordered, how they were
-  trimmed, how segments were intercut
-- Read `lessons-learned.md` files for editorial patterns relevant to this
-  project type
+Then read in full only the projects of the **same type** as this film — usually
+two to four:
 
-Pay particular attention to projects of the same type as the current project.
+- `Final_Edit.txt` — what a finished edit of this kind looks like: which quotes
+  were chosen, how they were ordered and trimmed, how segments were intercut
+- `lessons-learned.md` — the corrections Jeff made on that project and why
+
+Do not read the rest. The lessons that recurred across projects are already in
+this file, and a finished cut of a different kind of film is a poor guide to
+this one. Open another project only when its index line bears on a problem you
+actually have, and say which one you opened.
+
+**When no project of this type exists**, read none in full. That is the case
+"Two moments to talk instead of build" covers: tell Jeff in a line or two what
+you think a segment in this film needs to feel like, and let him correct it
+before you build.
 
 ---
 

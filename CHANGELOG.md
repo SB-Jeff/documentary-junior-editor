@@ -58,8 +58,16 @@ and the standing rules for each. The 30-line version footer is gone; history liv
   (SKILL-edit, SKILL-edit-ref-viewer, kickoff, guide Step 4 — whose cadence line still
   described the August "applies its cut proposal" wording.)
 
-**Not changed (Jeff's call, flagged in the review):** the read-all-reference-examples instruction, the
-by-hand Rule 1 check, and the version history inside `SKILL.md`.
+- **Reference examples: index, then same-type only.** New `reference-examples/INDEX.md`
+  lists all 18 projects by type with one line on what each teaches. The Edit Agent now reads
+  the index and then, in full, only the projects of the same type as the current film (was:
+  every project's final edit and lessons, about 60,000 tokens). With no same-type project it
+  reads none and uses the existing talk-before-build step. Skill Review Phase 7 adds an index
+  row with each new project. The Transcript and Creative Context agents' own reference
+  reading is unchanged.
+
+**Still open (Jeff's call, flagged in the review):** the by-hand Rule 1 check, and the
+version history inside `SKILL.md`.
 
 ## v5.17 — Valley Community Response: Jeff's editing method, recurring ideas, TC offset — 2026-10-26
 

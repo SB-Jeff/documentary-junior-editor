@@ -423,8 +423,10 @@ reference. Each project includes:
 - **Skill Review Agent** — reads all lessons-learned.md files to understand the full
   history of editorial decisions before writing new lessons
 
-Reference examples should be tagged by project type. When possible, agents filter for
-examples of the same type as the current project.
+Reference examples are tagged by project type and listed in
+`reference-examples/INDEX.md` (type, speaker count, one line on what each teaches).
+The Edit Agent reads the index, then reads in full only the projects of the same type
+as the current one.
 
 ### Growing the Knowledge Base
 After every completed project, the Skill Review Agent automatically:
