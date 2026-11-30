@@ -259,7 +259,7 @@ is named.
 
 ## D. Working in it
 
-### V18. Split cannot be reached on the first click, and split parts are unmarked when closed — small to medium
+### V18. Split cannot be reached on the first click, and split parts are unmarked when closed — small to medium — **BUILT 2026-11-30** (approved mockup `scripts/mockups/card-controls-mockup-2026-11-30.html`)
 
 - **Where:** the only way to open a card is "✎ Trim", which starts a trim
   (3416–3423); Split is disabled during a trim (3230–3243). Closed cards show
@@ -277,7 +277,7 @@ is named.
   lists the real edits (Main, Tighter cut).
 - **Suggested fix:** call the first one "Projects on this drive".
 
-### V20. The viewer and the skill files use different words — small — **PARTLY DONE 2026-11-30**: scroll-to-quote is now real (`focus` in `agent-cursor.json`), the Send-button and message-box claims are true again, title cards say "✎ Edit"; the wording table for card controls is rewritten with V18; Drop / Discard naming left as is
+### V20. The viewer and the skill files use different words — small — **PARTLY DONE 2026-11-30**: scroll-to-quote is now real (`focus` in `agent-cursor.json`), the Send-button and message-box claims are true again, title cards say "✎ Edit"; the skill's description of the cards now uses the viewer's own button names; Drop / Discard naming left as is
 
 | Skill file says | Viewer shows |
 |---|---|
@@ -303,7 +303,7 @@ Also: the title-card button is labelled "✎ Trim" but opens a text box
 you sure", Discard does not (2102 vs 3621), and both are undoable only by
 finding the quote in the Library again.
 
-### V21. Accessibility basics — medium as a batch — **PARTLY DONE 2026-11-30**: Escape closes menus; Cmd-Z / Ctrl-Z undoes Jeff's edits (50 deep). Faint controls and small text: mockup first
+### V21. Accessibility basics — medium as a batch — **PARTLY DONE 2026-11-30**: Escape closes menus; Cmd-Z / Ctrl-Z undoes Jeff's edits (50 deep). Faint controls and small text: built with V18 (controls at full strength, nothing under 12px, Cut · Drop aligned beside the arrows)
 
 - **Faint controls.** Cut, Drop and Trim on closed cards are drawn at 60 %
   opacity until the mouse is over the card (`build_quotes_viewer.py` 1786).

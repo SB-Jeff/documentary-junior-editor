@@ -231,15 +231,23 @@ and a sub-header showing the active act title inline with the act-scoped
 
 - **Quote Library card** — compact clickable **act pill** (recategorize; Library
   only), speaker, quote text, the `agent_note` if the quote is not used, a status
-  badge (In timeline / In cuts / Not used), and an **Add to Timeline** action.
-- **Timeline · Edit mode** — each entry is a card with a **drag handle**
-  (reorder *within* an act only; cross-act = retag in the Library), speaker (no
-  visible quote number), a header **Cut** (→ Cuts) and **Edit**. Opening a card
-  is trim mode: select text + **Delete** to trim (strikethrough; typing is
-  blocked so quotes stay verbatim), **Reset trims** (only when trimmed), **Split
-  here** (at the cursor → `#5a`/`#5b` as independent cards), and **Rejoin** on
-  split parts (they carry a "Split of #N" tag + shared left-edge; Rejoin stitches
-  the verbatim words back into one). Secondary **Open all / Collapse all**.
+  badge (In timeline / In cuts / Not used), and an **Add #N to timeline** action.
+- **Timeline · Edit mode** — each entry is a card. Use these names when you
+  tell Jeff where to click; they are what the screen says. Closed card: a
+  **drag handle** and **↑ ↓** (reorder *within* an act only; to change a card's
+  act, open it and use its act pill), then **Cut** (→ Cuts) and **Drop** (→ back
+  to the Library), the speaker (no quote number on a closed card), and on the
+  right **✎ Trim** and **✂ Split** (a title card has **✎ Edit** instead).
+  **✎ Trim** opens the card: select text + **Delete** to cut or restore it
+  (strikethrough; the text cannot be typed into, so quotes stay verbatim),
+  **Save trim** / **Cancel** / **Reset cuts** (only when trimmed). **✂ Split**
+  opens it for splitting: click between words to place markers, then **Split
+  into N sub-quotes** (`#5a`/`#5b` as independent cards, re-lettered in source
+  order if split again). Split parts carry a "Split of #N · part a" tag, a blue
+  left edge and **⤳ Rejoin**, which stitches the verbatim words back into one.
+  An opened card shows its `#N`, **Why here** and **Notes**; **✕ Done** closes
+  it. The **Quotes: Open · Collapse** tray opens or closes every card. Jeff can
+  undo his own last edits with Cmd-Z.
 - **Timeline · Review mode** — a clean serif read of the cut (trimmed text
   hidden, no controls), grouped by titled act; your **seam-flags** appear inline.
   Change marks never show here; only the purple bar does.
