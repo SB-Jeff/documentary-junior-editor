@@ -49,8 +49,11 @@ state.
 """
 
 import argparse
+import contextlib
 import hashlib
 import json
+import os
+import time
 import re
 import sys
 from datetime import datetime, timezone
@@ -87,10 +90,67 @@ def _read_json(path: Path):
         return None
 
 
-def _write_json(path: Path, obj) -> Path:
+def write_text_atomic(path: Path, text: str) -> Path:
+    """Write to a temporary file beside `path`, then swap it in. A reader never
+    sees a half-written file, and a crash or a pulled drive mid-write leaves
+    the previous copy intact."""
+    path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(obj, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            try:
+                os.fsync(f.fileno())
+            except OSError:
+                pass  # some volumes refuse fsync; the swap below still holds
+        os.replace(tmp, path)
+    finally:
+        if tmp.exists():
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
     return path
+
+
+def _write_json(path: Path, obj) -> Path:
+    return write_text_atomic(path, json.dumps(obj, indent=2, ensure_ascii=False))
+
+
+@contextlib.contextmanager
+def _steps_lock(sdir: Path, wait=3.0, stale=15.0):
+    """One writer at a time numbers a step. The viewer's server and the agent's
+    CLI are separate processes; without this, two steps written in the same
+    moment could take the same number."""
+    sdir.mkdir(parents=True, exist_ok=True)
+    lock = sdir / ".lock"
+    deadline = time.time() + wait
+    held = False
+    while True:
+        try:
+            os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+            held = True
+            break
+        except FileExistsError:
+            try:
+                if time.time() - lock.stat().st_mtime > stale:
+                    lock.unlink()   # left behind by a crashed writer
+                    continue
+            except OSError:
+                continue
+            if time.time() > deadline:
+                break               # give up waiting; better a rare clash than a hang
+            time.sleep(0.05)
+    try:
+        yield
+    finally:
+        if held:
+            try:
+                lock.unlink()
+            except OSError:
+                pass
 
 
 def _rel(root: Path, path: Path) -> str:
@@ -216,6 +276,15 @@ def write_step(root: Path, slug: str, edit: str, who: str, label: str, entries,
     """Append a step. Never overwrites: seq is always the next number."""
     if who not in WHO_VALUES:
         raise ValueError(f"who must be one of {WHO_VALUES}, got {who!r}")
+    with _steps_lock(edit_dir(root, slug, edit) / "steps"):
+        return _write_step_locked(root, slug, edit, who, label, entries, note,
+                                  target_runtime_seconds, created_at, seq,
+                                  change_notes, seam_flags, by_num)
+
+
+def _write_step_locked(root, slug, edit, who, label, entries, note,
+                       target_runtime_seconds, created_at, seq,
+                       change_notes, seam_flags, by_num) -> Path:
     seq = seq or next_seq(root, slug, edit)
     stem = f"{seq:03d}-{who}-{slugify(label)[:60]}"
     path = edit_dir(root, slug, edit) / "steps" / f"{stem}.json"

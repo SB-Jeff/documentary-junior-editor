@@ -234,7 +234,8 @@ class SaveHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self):  # noqa: N802
-        if self.path.rstrip("/") != "/save":
+        route = self.path.rstrip("/")
+        if route not in ("/save", "/step"):
             self._json(404, {"ok": False, "error": "not found"})
             return
         try:
@@ -251,6 +252,10 @@ class SaveHandler(BaseHTTPRequestHandler):
             self._json(400, {"ok": False, "error": f"invalid JSON body: {e}"})
             return
 
+        if route == "/step":
+            self._write_step(payload)
+            return
+
         rel = payload.get("path")
         content = payload.get("content")
         if not isinstance(rel, str) or not isinstance(content, str):
@@ -265,8 +270,9 @@ class SaveHandler(BaseHTTPRequestHandler):
             return
 
         try:
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(content, encoding="utf-8")
+            # Swapped in whole (temp file + rename): the agent never reads a
+            # half-written current.json, and a failed write keeps the old copy.
+            edits_store.write_text_atomic(target, content)
         except OSError as e:
             self._json(500, {"ok": False, "error": f"write failed: {e}"})
             return
@@ -275,6 +281,38 @@ class SaveHandler(BaseHTTPRequestHandler):
         sys.stderr.write(f"[viewer-save-server] wrote {rel_out} "
                          f"({len(content)} bytes)\n")
         self._json(200, {"ok": True, "path": rel_out, "bytes": len(content)})
+
+    def _write_step(self, payload):
+        """Append a step for the viewer (Restore). The STORE picks the number,
+        under its lock, so a viewer step and an agent step written in the same
+        moment can never share one — the browser used to number steps itself.
+        ``POST /step {slug, edit, label, entries, who?, note?}`` ->
+        ``{ok, seq, stem, path, created_at}``."""
+        slug = payload.get("slug") or ""
+        edit = payload.get("edit") or ""
+        label = payload.get("label")
+        entries = payload.get("entries")
+        who = payload.get("who") or "jeff"
+        ok_name = lambda v: isinstance(v, str) and re.fullmatch(r"[A-Za-z0-9._-]+", v)
+        if not ok_name(slug) or not ok_name(edit) or not isinstance(label, str) or not label.strip() \
+                or not isinstance(entries, list) or who not in edits_store.WHO_VALUES:
+            self._json(400, {"ok": False, "error": "expected {slug, edit, label, entries[, who, note]}"})
+            return
+        if not (edits_store.edit_dir(self.root, slug, edit) / "edit.json").exists():
+            self._json(404, {"ok": False, "error": f"no such edit: {edit}"})
+            return
+        try:
+            path = edits_store.write_step(self.root, slug, edit, who, label.strip(), entries,
+                                          note=payload.get("note"),
+                                          target_runtime_seconds=payload.get("target_runtime_seconds"))
+            j = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            self._json(500, {"ok": False, "error": f"step write failed: {e}"})
+            return
+        rel_out = path.resolve().relative_to(self.root).as_posix()
+        sys.stderr.write(f"[viewer-save-server] wrote {rel_out} (step {j.get('seq')})\n")
+        self._json(200, {"ok": True, "seq": j.get("seq"), "stem": path.stem, "path": rel_out,
+                         "created_at": j.get("created_at"), "entry_count": len(entries)})
 
     def _safe_target(self, rel: str) -> Path:
         """Resolve `rel` under root, enforcing the handoffs/ + .json sandbox."""
