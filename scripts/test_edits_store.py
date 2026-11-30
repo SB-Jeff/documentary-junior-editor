@@ -163,7 +163,27 @@ def check_cli(tmp):
     r = run("migrate", "--root", str(root), "--slug", slug); assert r.returncode == 0, r.stderr
     r = run("snapshot", "--root", str(root), "--slug", slug, "--who", "jeff", "--label", "Act 1 revision")
     assert r.returncode == 0 and "step:" in r.stdout, r
-    prop = root / "prop.json"; prop.write_text(json.dumps({"entries": [_ent(7)]}))
+    prop = root / "prop.json"
+    # Overwrite guard: a proposal with no base fingerprint is refused...
+    prop.write_text(json.dumps({"entries": [_ent(7)]}))
+    r = run("propose", "--root", str(root), "--slug", slug, "--entries", str(prop), "--label", "Act 2 proposal")
+    assert r.returncode != 0 and "REFUSED" in r.stderr and "no `base`" in r.stderr, r
+    # ...read gives the file to edit, carrying the base...
+    r = run("read", "--root", str(root), "--slug", slug, "--out", str(prop))
+    assert r.returncode == 0 and "base" in r.stdout, r
+    j = json.loads(prop.read_text()); assert j["base"] == es.entries_token(j["entries"])
+    # ...Jeff edits in the viewer after the read -> refused, nothing written...
+    before = len(es.list_steps(root, slug, "main"))
+    cur = es.read_current(root, slug, "main")
+    es.write_current(root, slug, "main", cur["entries"] + [_ent(8)], written_by="viewer")
+    j["entries"] = [_ent(7)]; prop.write_text(json.dumps(j))
+    r = run("propose", "--root", str(root), "--slug", slug, "--entries", str(prop), "--label", "Act 2 proposal")
+    assert r.returncode != 0 and "Jeff has changed the cut" in r.stderr, r
+    assert len(es.list_steps(root, slug, "main")) == before
+    assert es.read_current(root, slug, "main")["written_by"] == "viewer"
+    # ...a fresh read then proposes cleanly.
+    r = run("read", "--root", str(root), "--slug", slug, "--out", str(prop))
+    j = json.loads(prop.read_text()); j["entries"] = [_ent(7)]; prop.write_text(json.dumps(j))
     r = run("propose", "--root", str(root), "--slug", slug, "--entries", str(prop), "--label", "Act 2 proposal")
     assert r.returncode == 0 and "written_by: agent" in r.stdout, r
     r = run("new", "--root", str(root), "--slug", slug, "--name", "Social 30s")
@@ -171,7 +191,8 @@ def check_cli(tmp):
     r = run("list", "--root", str(root), "--slug", slug); assert r.returncode == 0
     lst = json.loads(r.stdout)
     assert lst[0]["slug"] == "main" and {e["slug"] for e in lst} == {"main", "tighter-cut", "social-30s"}, lst
-    assert len(lst[0]["steps"]) == 6, [s["label"] for s in lst[0]["steps"]]
+    # 4 migrated + Jeff's snapshot + "before Act 2 proposal" (his viewer edit) + the proposal
+    assert len(lst[0]["steps"]) == 7, [s["label"] for s in lst[0]["steps"]]
 
 
 def main():

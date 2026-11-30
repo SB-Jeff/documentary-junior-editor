@@ -178,23 +178,23 @@ def check_propose_is_gated():
         bad = Path(tmp) / "bad.json"
         b = Q1.index("believe")
         bad.write_text(json.dumps([spoken("1", 1, [[b, b + 3]])]))
-        r = run("edits_store.py", "propose", "--root", str(root), "--slug", "demo", "--entries", str(bad), "--label", "Act 1 proposal")
+        r = run("edits_store.py", "propose", "--no-base-check", "--root", str(root), "--slug", "demo", "--entries", str(bad), "--label", "Act 1 proposal")
         assert r.returncode != 0 and "REFUSED" in r.stderr and "mid-word" in r.stdout, r.stdout + r.stderr
         assert not steps.exists() or not list(steps.iterdir()), "a refused proposal must write no step"
         assert json.loads((h / "edits" / "main" / "current.json").read_text())["entries"] == [], "current.json must be untouched"
         good = Path(tmp) / "good.json"
         good.write_text(json.dumps([spoken("1", 1), spoken("2", 2)]))
-        r = run("edits_store.py", "propose", "--root", str(root), "--slug", "demo", "--entries", str(good), "--label", "Act 1 proposal")
+        r = run("edits_store.py", "propose", "--no-base-check", "--root", str(root), "--slug", "demo", "--entries", str(good), "--label", "Act 1 proposal")
         assert r.returncode == 0 and "VERBATIM CHECK: PASS" in r.stdout, r.stdout + r.stderr
         assert len(list(steps.iterdir())) == 1
-        r = run("edits_store.py", "propose", "--root", str(root), "--slug", "demo", "--entries", str(bad), "--label", "Forced", "--no-verify")
+        r = run("edits_store.py", "propose", "--no-base-check", "--root", str(root), "--slug", "demo", "--entries", str(bad), "--label", "Forced", "--no-verify")
         assert r.returncode == 0 and len(list(steps.iterdir())) == 2
     with tempfile.TemporaryDirectory() as tmp:               # no source pool on disk → warn, don't block
         root = Path(tmp)
         (root / "handoffs" / "demo" / "edits" / "main").mkdir(parents=True)
         e = Path(tmp) / "e.json"
         e.write_text(json.dumps([spoken("1", 1)]))
-        r = run("edits_store.py", "propose", "--root", str(root), "--slug", "demo", "--entries", str(e), "--label", "X")
+        r = run("edits_store.py", "propose", "--no-base-check", "--root", str(root), "--slug", "demo", "--entries", str(e), "--label", "X")
         assert r.returncode == 0 and "NOT verified" in r.stderr, r.stdout + r.stderr
 
 

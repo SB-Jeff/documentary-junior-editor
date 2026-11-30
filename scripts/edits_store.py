@@ -34,10 +34,14 @@ CLI (what SKILL-edit tells the agent to run)::
     python3 scripts/edits_store.py list     --root R --slug S
     python3 scripts/edits_store.py migrate  --root R --slug S
     python3 scripts/edits_store.py snapshot --root R --slug S [--edit main] --who jeff --label "Act 1 revision"
+    python3 scripts/edits_store.py read     --root R --slug S [--edit main] --out proposal.json
     python3 scripts/edits_store.py propose  --root R --slug S [--edit main] --entries proposal.json --label "Act 2 proposal" [--note "..."]
     python3 scripts/edits_store.py new      --root R --slug S --name "Tighter cut" [--from main]
 
-``snapshot`` writes the open edit's current entries as the next step (skipped
+``read`` writes the open edit's current entries to a file together with a
+``base`` fingerprint; the agent edits that file and hands it to ``propose``,
+which refuses when Jeff has changed the cut since the read (the overwrite
+guard). ``snapshot`` writes the open edit's current entries as the next step (skipped
 when identical to the latest step, unless --force). ``propose`` writes a step
 AND replaces current.json's entries (written_by: "agent") — the viewer polls
 and adopts it. ``new`` forks an alternative edit from another edit's current
@@ -45,6 +49,7 @@ state.
 """
 
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -110,6 +115,14 @@ def _is_tight(entry) -> bool:
     if entry.get("type") != "spoken" and entry.get("source_quote_id") is None:
         return True
     return entry.get("runtime_recommendation") in ("must-keep", "tight-candidate")
+
+
+def entries_token(entries) -> str:
+    """A short fingerprint of a cut. `read` hands it to the agent as `base`;
+    `propose` refuses when the cut on disk no longer matches it — i.e. when
+    Jeff has edited since the agent read."""
+    blob = json.dumps(entries or [], sort_keys=True, ensure_ascii=False)
+    return hashlib.sha1(blob.encode("utf-8")).hexdigest()[:12]
 
 
 def _entries_equal(a, b) -> bool:
@@ -506,8 +519,15 @@ def main(argv=None):
     p.add_argument("--label", required=True)
     p.add_argument("--who", default="claude", choices=WHO_VALUES)
     p.add_argument("--note", default=None)
+    p.add_argument("--base", default=None,
+                   help="the `base` fingerprint `read` gave (else taken from the entries file)")
+    p.add_argument("--no-base-check", action="store_true",
+                   help="skip the overwrite guard — only when Jeff says so")
     p.add_argument("--no-verify", action="store_true",
                    help="skip the verbatim gate (Cardinal Rule 1) — only when Jeff says so")
+    p = sub.add_parser("read", help="write the open edit's current entries + a `base` fingerprint for propose"); common(p)
+    p.add_argument("--edit", default=MAIN)
+    p.add_argument("--out", default=None, help="file to write (default: print to stdout)")
     p = sub.add_parser("new", help="fork an alternative edit from another edit's current state"); common(p)
     p.add_argument("--name", required=True)
     p.add_argument("--from", dest="from_edit", default=MAIN)
@@ -527,6 +547,20 @@ def main(argv=None):
         entries = j["entries"] if isinstance(j, dict) else j
         if not isinstance(entries, list):
             sys.exit("--entries must be a JSON list or an object with an `entries` list")
+        # Overwrite guard: the proposal must be built on the cut as it is NOW.
+        cur = read_current(root, slug, args.edit)
+        if not args.no_base_check and cur and isinstance(cur.get("entries"), list):
+            base = args.base or (j.get("base") if isinstance(j, dict) else None)
+            if not base:
+                sys.exit("proposal REFUSED — no `base` fingerprint, so there is no way to tell whether "
+                         "Jeff has edited since you read the cut. Start from "
+                         "`edits_store.py read --out <file>`, edit that file, and propose it. Nothing was written.")
+            now = entries_token(cur["entries"])
+            if base != now:
+                sys.exit("proposal REFUSED — Jeff has changed the cut since you read it "
+                         f"(base {base}, now {now}; current.json last saved {cur.get('generated_at')} "
+                         f"by {cur.get('written_by')}). Nothing was written. Run `edits_store.py read` again, "
+                         "redo the proposal on top of his changes, and propose that.")
         if not args.no_verify:
             gate = _verbatim_gate(root, slug, entries)
             if gate:
@@ -537,6 +571,19 @@ def main(argv=None):
         step = propose(root, slug, args.edit, entries, args.label, who=args.who,
                        note=args.note, change_notes=change_notes)
         print(f"step: {step}\ncurrent.json updated (written_by: agent)")
+    elif args.cmd == "read":
+        cur = read_current(root, slug, args.edit)
+        if not cur or not isinstance(cur.get("entries"), list):
+            sys.exit(f"no current.json for edit {args.edit!r}")
+        out = {"edit": args.edit, "base": entries_token(cur["entries"]),
+               "read_at": now_iso(), "generated_at": cur.get("generated_at"),
+               "change_notes": {}, "entries": cur["entries"]}
+        text = json.dumps(out, indent=2, ensure_ascii=False)
+        if args.out:
+            Path(args.out).write_text(text, encoding="utf-8")
+            print(f"read: {args.out} ({len(cur['entries'])} entries, base {out['base']})")
+        else:
+            print(text)
     elif args.cmd == "new":
         cur = read_current(root, slug, args.from_edit)
         if not cur:
