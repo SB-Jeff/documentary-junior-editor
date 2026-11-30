@@ -1789,19 +1789,6 @@ export default function QuotesView() {
         notes: (entry.notes ? entry.notes + " " : "") + `(split ${sub})`,
       });
     }
-    applyLocalEdit("split_entry",
-      (tl) => {
-        const idx = tl.findIndex((x) => x.entry_id === entry.entry_id);
-        if (idx < 0) return;
-        tl.splice(idx, 1, ...subEntries);
-      },
-      `Split ${entry.entry_id} into ${subEntries.length} sub-quotes (${newIds.map((i) => "#" + i).join(", ")})`,
-      {
-        change_type: "split",
-        entry_id: entry.entry_id,
-        before: { entry_id: entry.entry_id, source_quote_id: entry.source_quote_id },
-        after: { sub_ids: newIds },
-      }
     // Splitting a part of an already-split quote (e.g. 1b) must not reuse a
     // letter a sibling already holds — two cards with one entry_id make every
     // button act on the wrong card. So after the splice, ALL parts of this
@@ -1834,12 +1821,25 @@ export default function QuotesView() {
     }
     const newIds = subEntries.map((s) => s._finalId || s.entry_id);
     subEntries.forEach((s) => { delete s._finalId; });
+    applyLocalEdit("split_entry",
+      (tl) => {
+        const idx = tl.findIndex((x) => x.entry_id === entry.entry_id);
+        if (idx < 0) return;
+        tl.splice(idx, 1, ...subEntries);
+        relabelParts(tl);
+      },
+      `Split ${entry.entry_id} into ${subEntries.length} sub-quotes (${newIds.map((i) => "#" + i).join(", ")})`,
+      {
+        change_type: "split",
+        entry_id: entry.entry_id,
+        before: { entry_id: entry.entry_id, source_quote_id: entry.source_quote_id },
+        after: { sub_ids: newIds },
+      }
     );
     setSplittingEntryId(null);
     setSplitMarkers([]);
   }
 
-        relabelParts(tl);
   // ====== Rejoin (M3 T2 §D) — inverse of executeSplit ======
 
   // Split siblings share a source_quote_id and each carry a _subLabel ("a"/"b"/…)
