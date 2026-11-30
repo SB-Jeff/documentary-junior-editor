@@ -116,10 +116,19 @@ button for persistence — the viewer autosaves; **you write the history.**
 - **Steps are append-only** — never rewrite or delete one. The viewer's
   History lists them newest-first; Jeff can View any step read-only and
   Restore it forward as a new step. Rename is his (hover ✎), not yours.
-- **Rebuild only for the notes sidecar.** `edit-agent-notes-v[N].json`
-  (`agent_note`s + seam-flags) is still baked at build time, so rebuild after
-  writing it. A rebuild never loses work: the page prefers the on-disk
-  `current.json` over its baked entries.
+- **Seam-flags and left-out notes ride the proposal — no rebuild.** Put
+  `seam_flags` and `by_num` in the proposal file (`read` hands you the current
+  ones). They reach the viewer with the proposal: flags show in Review, as a
+  count on the Review tab and as a small ⚑ mark on the card in Edit mode;
+  `by_num` shows on not-used Library cards. **Every proposal replaces the
+  flags**, so delete the ones your changes resolve and re-anchor any whose
+  quote moved; a flag pointing at an entry not in the proposal is refused.
+  `by_num` is kept as it was when you leave it out. Jeff can dismiss a flag;
+  `current.json` lists those under `seam_flags_dismissed` — do not raise the
+  same one again. The old sidecar file (`edit-agent-notes-v[N].json`, baked at
+  build time) is only a fallback for a project with no live flags yet. A
+  rebuild never loses work: the page prefers the on-disk `current.json` over
+  its baked entries.
 
 ---
 

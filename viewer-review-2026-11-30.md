@@ -74,7 +74,7 @@ is named.
   always true; (c) the viewer holds a proposal while a trim or split panel is
   open and offers "Claude has a new proposal — show it".
 
-### V3. Seam flags and "why it was left out" notes go stale — medium
+### V3. Seam flags and "why it was left out" notes go stale — medium — **BUILT 2026-11-30: flags and left-out notes ride the proposal, Review tab count, ⚑ mark on Edit cards, Dismiss; fixture-verified only**
 
 - **Where:** `SEAM_FLAGS` is fixed when the page is built (151; build script
   806–826); shown only in Review mode (3505–3527, 3549).

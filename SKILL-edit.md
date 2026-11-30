@@ -679,7 +679,7 @@ would fix it. The Phase 7 coherence checklist is its rubric.
 
 **Bound the loop:** at most one re-sequence followed by one re-critique.
 Issues that survive the second pass become **open flags** — emit them as
-seam-flags (the notes sidecar) so they render where Jeff reads, and stop
+seam-flags (`seam_flags` in the proposal file) so they render where Jeff reads, and stop
 iterating. Do not chase a clean bill of health; a flagged seam is Jeff's to
 judge.
 
@@ -956,14 +956,17 @@ grouping). Tier membership (Timeline / Cuts / not-used Library) is a placement,
 never a data filter: Jeff must be able to see every catalogued quote in the
 Quote Library at any time.
 
-### Your notes sidecar — `agent_note` and seam-flags
+### Left-out notes and seam-flags — in the proposal file
 
-Two of your outputs render in the viewer only if you write them to
-`handoffs/[slug]/edit-agent-notes-v[N].json`, which the build reads and merges:
+Two of your outputs render in the viewer only if you put them in the proposal
+file you hand to `edits_store.py propose` (the file `read` gives you already
+carries the current ones). They arrive with the proposal; no rebuild:
 
 ```json
 {
-  "schema_version": 1,
+  "base": "<from read>",
+  "entries": [ "..." ],
+  "change_notes": { "7": "<why you changed this entry>" },
   "by_num": {
     "12": "Left out — overlaps #3/#9, weaker delivery",
     "27": "Left out — strong line but no setup survives the trim"
@@ -990,8 +993,13 @@ Two of your outputs render in the viewer only if you write them to
   seam. `kind` is a short tag (orphan-pronoun, abrupt-jump, already-made-point);
   `message` says what breaks; `suggestion` offers a fix or bridge.
 
-Write this sidecar before you rebuild so the Library reasons and Review seam-flags
-show up when Jeff opens the act. Bump the `-v[N]` to match the round.
+Every proposal **replaces** the seam-flags: remove the ones your changes
+resolve, re-anchor any whose quote moved, and add the new ones — the flags Jeff
+sees must belong to the cut he is looking at. `by_num` is kept when you leave it
+out. Jeff sees a count on the Review tab and a ⚑ mark on the card in Edit mode,
+and can dismiss a flag (`seam_flags_dismissed` in `current.json` — do not raise
+a dismissed flag again). The older `edit-agent-notes-v[N].json` sidecar is still
+read at build time, as a fallback only.
 
 **Timeline entries carry their own logic — the `why` field (Jeff, 2026-08-05).**
 The why-not notes cover what's *out*; the Timeline must explain what's *in*. Every
@@ -1583,7 +1591,7 @@ For each act:
 6. Get the proposed cut into the viewer for this act. For the act's **opening
    build**, write the proposed selections/ordering/segments/trims/memberships
    as entries and land them with `edits_store.py propose` (the `agent_note`s
-   for left-out quotes go in the notes sidecar + a rebuild); the viewer adopts
+   for left-out quotes go in the same file as `by_num`); the viewer adopts
    the step live. For **incremental** changes mid-act: when they come from
    Jeff's notes, make them yourself and land them as a step; when the idea
    is your own, name it in one line and make it on his yes.
