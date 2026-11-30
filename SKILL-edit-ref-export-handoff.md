@@ -292,10 +292,10 @@ stands on its own as the record of what this session taught.
 Capture, in your own structure, whatever the session surfaced:
 
 - **Editorial-philosophy lessons** — corrections Jeff made to your defaults,
-  with the reasoning, and a suggested destination (which `SKILL-*.md` section,
-  or "memory only / reference example only" if it's a first occurrence).
-  Honor the three-occurrence discipline: name whether each is a 1st / 2nd /
-  3rd+ sighting so a reviewer knows whether it's ready to promote.
+  with the reasoning and the scope Jeff gave each one when you asked:
+  **universal**, **this film**, or **not answered**. For a universal lesson,
+  suggest where it belongs (which `SKILL-*.md` section). Do not upgrade a
+  lesson's scope yourself; a reviewer asks Jeff about the unanswered ones.
 - **Structural patterns worth naming** for cross-project reuse, with the
   prior projects they also appear in.
 - **Schema / tooling gaps** you hit, with options and a recommendation, for

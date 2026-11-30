@@ -747,10 +747,9 @@ skill.
   remove, or reorder agents.
 - **Do not modify quote text** in `Final_Edit.txt` or anywhere else.
   Cardinal Rule 1.
-- **Do not over-codify** Phase 1 or Phase 2 observations into skill
-  rules on first occurrence. The same three-occurrence discipline
-  Coach uses applies here too — a pattern observed once is an
-  observation, not a rule.
+- **Do not codify on your own.** A Phase 1 or Phase 2 observation becomes
+  a skill rule only when Jeff says it holds for every project. Ask him —
+  one at a time — rather than deciding from how often it has come up.
 
 ---
 

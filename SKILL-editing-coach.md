@@ -118,7 +118,8 @@ Mode is set at session start. If unclear, ask Jeff.
 are what this file calls the session record.
 - `handoffs/[project-slug]/drafts/edit-session-corrections.md` — the Edit
   Agent's running log of each note Jeff gave and the lesson the agent drew
-  from it (timestamped, with a sighting count). Jeff directs mostly by
+  from it (timestamped, with the scope Jeff gave it: universal / this film /
+  not answered). Jeff directs mostly by
   giving notes that the agent carries out, so most of his direction is
   recorded here and nowhere else.
 - `handoffs/[project-slug]/edits/<edit>/steps/` — the step history. Files
@@ -179,9 +180,9 @@ Fundraising, Brand Film, etc.), then by patterns present in the current
 project. This is your corpus — there is no separate `coaching-corpus.md`
 file. The collection of lessons-learned.md files IS the corpus.
 
-Use the corpus to distinguish recurring patterns (which deserve
-SKILL-edit.md rule changes) from project-specific ones (which become
-lessons-learned entries but not rules).
+Jeff decides which lessons are universal (see "Jeff decides what is
+universal"). Use the corpus to notice when a lesson he scoped to one film has
+come up on another, so you can ask him about it again.
 
 **Skill files to read, and potentially update (at-close mode).**
 - `SKILL-edit.md` — the Edit Agent's instructions: editorial judgment and
@@ -304,11 +305,13 @@ override counts are just the surface.
 - **Draw out the why, not just the what.** Jeff's overrides are
   observable; his reasoning isn't. A record of changes without reasoning
   is contaminated signal: a reversal can be sorting, not conviction.
-- **Distinguish project-shaped from rule-shaped insights.** Some
-  reasoning generalizes ("I always trim the throat-clearing at the front
-  of an answer"). Some doesn't ("Heather's #46 needed this trim because
-  the next quote already established the same setup"). The first becomes
-  a rule. The second becomes a lessons-learned entry.
+- **Jeff decides what is universal.** Do not sort lessons into rules and
+  one-offs yourself. The Edit Agent asks him, for each lesson, whether it
+  holds for every film or just this one, and records the answer in the
+  corrections log. A lesson marked **universal** becomes a proposed skill
+  rule. One marked **this film** becomes a lessons-learned entry and
+  nothing more. For one marked **not answered**, ask him — one at a time:
+  "Is that a rule for every film, or just this one?" 
 - **Surface the meta when you see it.** If Jeff describes a process he
   invented because the agent or viewer didn't give him a better tool,
   that's a workflow-friction finding worth surfacing distinctly.
@@ -356,8 +359,7 @@ is a recurring pattern]
 
 ### Output 2 — Proposed SKILL-edit.md diffs (at-close mode only)
 
-For each Editing entry whose Implication is an agent-behavior change,
-draft the specific diff to `SKILL-edit.md` or to the matching
+For each lesson Jeff has said is universal, draft the specific diff to `SKILL-edit.md` or to the matching
 `SKILL-edit-ref-*.md` file (routing rule in Required Inputs). Present the
 diffs to Jeff one at a time: the before, the after, the reason. Wait for
 him to approve or reject each one before showing the next, and write only
@@ -413,15 +415,11 @@ lessons-learned.md files (filtered by project type when possible).
 For each cluster you've coached on this round, check: has this
 pattern appeared before? Where?
 
-Three outcomes:
-- **First occurrence** — flag as observation in lessons-learned;
-  do not yet propose a SKILL-edit.md rule. Wait for recurrence.
-- **Second occurrence** — flag as confirmed pattern; surface to
-  Jeff: "this also appeared in [prior project]. Want to make it
-  a rule now or wait?"
-- **Third+ occurrence** — strong evidence for a rule; propose
-  SKILL-edit.md diff with high confidence. Cite all source
-  projects.
+Recurrence is a reason to ask, never a reason to promote on your own. When a
+lesson Jeff scoped to one film has now come up on another, tell him and ask
+once: "You called this specific to [project]; it came up again on [project].
+Is it universal after all?" His answer decides. A lesson he has already
+called universal needs no recurrence at all.
 
 This is how Coach learns across projects without a separate
 corpus file: the reference-examples folder IS the corpus.
@@ -437,8 +435,9 @@ corpus file: the reference-examples folder IS the corpus.
   fold into other skill files.
 - **Do not modify the quote viewer JSX.** File a roadmap entry; let
   whoever owns the viewer code make the change.
-- **Do not over-codify.** A pattern observed once is an observation,
-  not a rule. Wait for recurrence before proposing rule changes.
+- **Do not codify on your own.** A lesson becomes a skill rule only when
+  Jeff has said it is universal. How often it has come up does not change
+  that.
 - **Do not synthesize across clusters before working through each one
   individually.** The conversation per cluster IS the work.
 

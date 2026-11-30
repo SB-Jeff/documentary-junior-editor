@@ -172,6 +172,17 @@ still open; C1–C11 were noticed while fixing and are not fixed). No new editor
   deserve a beat?" questions before beats exist. Synthesis starts from that list, maps each
   idea to quote numbers and beat coverage, and neither recounts nor raises them with Jeff.
   The Edit Agent's check before pruning is the one place he is asked, one idea per turn.
+- **B5 decided — Jeff says what is universal; nothing is promoted by counting.** Jeff: "I
+  would write it in a way where the agent asks me if it's a universal rule." When the Edit
+  Agent states the lesson it drew from a correction, it ends with one question — a rule for
+  every film, or just this one? — and logs the scope in the corrections log: universal /
+  this film / not answered (unanswered = this film). Every lesson applies for the rest of the
+  project either way. The Coach proposes skill edits only for lessons marked universal, asks
+  about the unanswered ones one at a time, and asks again (does not promote) when a
+  this-film lesson recurs on another project. The first / second / third-occurrence
+  thresholds, "the first becomes a rule", and the ungated "draft a diff for every entry" are
+  removed from the Coach, Skill Review and the lessons-doc instructions; the in-session
+  "sighting count" is replaced by the scope.
 - Deliberately untouched, pending B-decisions: lesson-to-rule
   thresholds, version-footer bumps and the linter rule, the Coach's role, the multicam import
   text, the Cowork premise of the Transcription file, and the guide's session model.

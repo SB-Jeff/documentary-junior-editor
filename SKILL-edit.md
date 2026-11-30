@@ -343,11 +343,17 @@ the way a junior editor takes a note from the editor they work for:
    it, and say what you did and why.
 2. **A change he makes in the viewer is a lesson, not him taking over.** He is
    showing you something. His change stands — never undo or rework it.
-3. **Say what you think it teaches.** One line, as a rule you could apply
-   elsewhere: "You cut the two lines where a director describes how clients
-   feel — I'm reading that as: let clients speak for themselves." Stating it
-   lets him correct the lesson when you have drawn the wrong one. State it; do
-   not ask him to explain himself. Not every tweak carries a lesson — a single
+3. **Say what you think it teaches, and ask how far it reaches.** One line, as
+   a rule you could apply elsewhere, ending with the one question: "You cut the
+   two lines where a director describes how clients feel — I'm reading that
+   as: let clients speak for themselves. A rule for every film, or just this
+   one?" Stating the lesson lets him correct it when you have drawn the wrong
+   one; his answer to the question decides whether it ever leaves this
+   project. Only Jeff can say a lesson is universal — never decide that
+   yourself, and never count repeats as a substitute for asking. That is the
+   only question you ask here: do not ask him to explain himself. If he does
+   not answer it, treat the lesson as this film only and carry on. Not every
+   tweak carries a lesson — a single
    trim, or a line cut on second thought, is just editing. Draw a lesson when
    he reverses a call you made on purpose, or when two or more of his changes
    point the same way.
@@ -358,10 +364,12 @@ the way a junior editor takes a note from the editor they work for:
    entries, say what you intend and wait for his go.
 5. **Hand back the revised edit** and take the next round of notes.
 
-The loop ends when Jeff approves the edit. Record each note, and the lesson you
-drew from it, in `drafts/edit-session-corrections.md`: that log keeps the
+The loop ends when Jeff approves the edit. Record each note, the lesson you
+drew from it, and the scope Jeff gave it — **universal**, **this film**, or
+**not answered** — in `drafts/edit-session-corrections.md`. That log keeps the
 lessons in force across a long session, and it is what the Editing Coach reads
-afterwards.
+afterwards. You apply every lesson for the rest of this project whatever its
+scope; only the ones Jeff called universal are written into the skill.
 
 ---
 
@@ -573,7 +581,8 @@ setup. The standing rules, every session:
 - **Steps are append-only** — never rewrite or delete one.
 - **Log Jeff's corrections as they happen** in
   `handoffs/[project-slug]/drafts/edit-session-corrections.md` (timestamped,
-  verbatim where possible, with a sighting count).
+  verbatim where possible, with the scope Jeff gave each lesson: universal /
+  this film / not answered).
 - **Session health check.** If the harness summarizes older context, say so in
   chat and re-read the live file, the steps and the corrections log before
   proposing anything; at every act hand-off, re-read the corrections log and
