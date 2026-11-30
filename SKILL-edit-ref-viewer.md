@@ -203,8 +203,8 @@ All viewer disk writes (edits, steps, exports, the tweak log, the live
 `current.json` autosave) go through `persistFile()`, which tries writers
 most-robust-first and reports which one wrote:
 
-1. **Cowork** — `window.cowork.callMcpTool` bash, when the viewer happens to run
-   inside a Cowork artifact (legacy path; not the primary model anymore).
+1. **A host bridge**, if the page finds one (`window.cowork`) — a leftover path
+   in the viewer code that is never present when the viewer is served locally.
 2. **App server** — the local server (`scripts/viewer_save_server.py`) on
    `127.0.0.1:8765`, which serves the viewer AND writes files to the correct
    project-relative path. This is the primary tier; when it serves the viewer,
@@ -232,7 +232,7 @@ most-robust-first and reports which one wrote:
   two never overwrite each other; the `round` field carries the edit's step
   count) and **queues an
   export request on disk** — `handoffs/[slug]/export-request.json` — for YOU to
-  fulfil. No copy-paste, no new Cowork session (that old flow is gone). The
+  fulfil. No copy-paste and no separate session. The
   viewer does **not** generate XML itself; you launch the FCPXML Agent. See
   "Fulfilling an export request" below.
 

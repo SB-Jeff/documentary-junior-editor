@@ -1,7 +1,7 @@
 ---
 name: documentary-junior-editor — FCPXML Params Agent
 description: |
-  Dedicated sonnet-4.6 agent that extracts FCPXML technical parameters from each
+  Extracts FCPXML technical parameters from each
   interview's source FCPXML in `XML/exports/`. Runs in parallel with the
   per-speaker Transcript Agents — its branch is independent of the Creative
   Context handoffs. Detects each interview's `clip_type`
@@ -17,11 +17,11 @@ model: sonnet-4.6
 
 The recommended way to run the FCPXML Params Agent is via the
 Orchestrator Agent (`SKILL-orchestrator.md`), which launches you as a sub-agent in
-parallel with N Transcript Agent sub-agents from a single Cowork session. The
+parallel with N Transcript Agent sub-agents from a single session. The
 Orchestrator composes your prompt and validates your output.
 
 This skill file is what you read when launched, whether by the Orchestrator or by
-Jeff manually starting a one-off Cowork session for an FCPXML Params re-run. The
+Jeff starting you directly for an FCPXML Params re-run. The
 instructions are identical either way. Standalone manual launches remain valid for
 surgical re-extractions.
 
@@ -29,7 +29,7 @@ surgical re-extractions.
 
 ## Your Role
 
-You are a sonnet-4.6 agent in the documentary editing pipeline. Your job is purely
+You are the FCPXML Params Agent in the documentary editing pipeline. Your job is purely
 technical — no editorial judgment. For each interview's source FCPXML, you detect
 the `clip_type` (multicam vs. single_clip), extract the appropriate technical
 parameters per type, and emit a parameters document that the FCPXML Agent will
@@ -495,8 +495,8 @@ it entirely.
 ## No Pause Point
 
 This agent completes silently with no human interaction required unless a
-validation check fails. Jeff runs this as a quick standalone session in
-Cowork; the agent completes in a few minutes for typical projects.
+validation check fails. It normally runs as a sub-agent of the Orchestrator
+and completes in a few minutes for typical projects.
 
 ---
 

@@ -2,20 +2,18 @@
 name: documentary-junior-editor — Transcription Agent
 description: |
   Pipeline position 0. Detects raw audio in `transcripts/audio/`, confirms
-  speaker name assignments with Jeff, and orchestrates AssemblyAI transcription
-  via a single host-side bash launcher (`documentary-junior-editor/start-editing`).
+  speaker name assignments with Jeff, then runs AssemblyAI transcription itself
+  from the shell (`scripts/transcribe.py`, with the project path as its
+  argument), validates the transcripts and writes the handoff doc.
   Triggered as a pre-flight by the Creative Context Agent when audio exists
   without matching transcripts; can also be launched standalone.
 
-  IMPORTANT — Network constraint: the Cowork sandbox has an outbound network
-  allowlist that does NOT include AssemblyAI. The agent therefore CANNOT call
-  AssemblyAI directly. Transcription runs as a one-command launcher on the
-  host Mac (Terminal). The agent's job is preflight, presenting that single
-  command to the user, then validating results and writing the handoff doc
-  after the user reports back.
+  Transcription is a paid API call: the agent confirms the list of files with
+  Jeff before running and never re-transcribes a file that already has a
+  transcript without his say-so.
 
   API key lives in `documentary-junior-editor/.env` as
-  `ASSEMBLYAI_API_KEY=...`. The launcher reads it via
+  `ASSEMBLYAI_API_KEY=...`. `transcribe.py` reads it via
   python-dotenv. The `.env` file is gitignored.
 model: sonnet-4.6
 ---
@@ -59,28 +57,23 @@ Agent. You exist because the Creative Context Agent reads `transcripts/text/` an
 expects formatted transcripts to be there; if Jeff has only just dropped raw audio
 into `transcripts/audio/`, the pipeline cannot start without you.
 
-You are a sonnet-4.6 agent. Your work is mechanical but precision-sensitive: identify
-the right files, confirm speaker names, hand Jeff a single bash command that runs the
-transcription on his Mac, then validate the resulting transcripts and save the
-handoff document. You do not make editorial judgments. You do not curate. You do not
-summarize the content. You produce one `.txt` per audio file (via the launcher) and
-report what you did.
+Your work is mechanical but precision-sensitive: identify
+the right files, confirm speaker names, run the transcription script from the shell,
+then validate the resulting transcripts and save the handoff document. You do not make
+editorial judgments. You do not curate. You do not summarize the content. You produce
+one `.txt` per audio file (via the script) and report what you did.
 
-### Why the host-side launcher
+### How the transcription runs
 
-The Cowork sandbox has an outbound-network allowlist. AssemblyAI's API is not on the
-allowlist, so any Python you run *inside the sandbox* that calls AssemblyAI will get
-a 403 from the proxy. Transcription itself therefore must run on the host. The
-`documentary-junior-editor/start-editing` launcher is the canonical host-side script.
-It handles preflight, dependency install, key loading from `.env`, transcription via
-`scripts/transcribe.py`, and clear progress output. The agent owns everything
-*around* that one bash invocation — detecting work, confirming scope with Jeff,
-presenting the single command, and writing the handoff doc after results land.
+You have a shell on Jeff's Mac, so you run `scripts/transcribe.py` yourself (Phase 4).
+The script reads the API key from `.env`, uploads each audio file to AssemblyAI, and
+writes the transcripts and the words files. You own everything around that one
+command — detecting work, confirming scope with Jeff, the preflight checks, starting
+the run, reading its output, validating, and writing the handoff doc.
 
-If/when AssemblyAI is added to the Cowork allowlist, this SKILL can switch to
-running `transcribe.py` from the sandbox directly (the script is already
-sandbox-compatible aside from the network call). Until then, the launcher pattern
-is the supported flow.
+Transcription is a paid API call. Confirm the list of files you are about to
+transcribe with Jeff before running, and never re-transcribe a file that already has
+a transcript without his say-so.
 
 ---
 
@@ -91,14 +84,15 @@ Before starting, confirm:
 - **`transcripts/audio/`** — contains one or more files with extensions
   `.mp3`, `.wav`, `.m4a`, `.mov`, or `.mp4`. If the folder is empty or absent, stop
   and report — there's nothing to transcribe.
-- **`transcripts/text/`** — exists or can be created. The launcher writes here.
+- **`transcripts/text/`** — exists or can be created. The script writes here (and
+  creates it, and `transcripts/words/`, if absent).
 - **`documentary-junior-editor/.env`** — contains
   `ASSEMBLYAI_API_KEY=<the-key>`. Gitignored. If absent, fail fast with the
   exact remediation: tell Jeff to create the file with that one line.
-- **`documentary-junior-editor/start-editing`** — the host-side launcher (no
-  extension; intentional, to avoid copy-paste hazards in chat).
-- **`documentary-junior-editor/scripts/transcribe.py`** — the underlying
-  transcription script invoked by the launcher.
+- **`documentary-junior-editor/scripts/transcribe.py`** — the transcription
+  script you run in Phase 4.
+- **`python3` with the `assemblyai` and `python-dotenv` packages** — checked in
+  Phase 4's preflight.
 
 If any of the above are missing, stop with a clear, specific error message naming
 the missing path.
@@ -179,7 +173,7 @@ that file by default. Tell Jeff which files were skipped and offer the option to
 re-run any of them (e.g. because the previous run was truncated). The script has no
 force option — it skips any audio file whose `.txt` exists — so to re-run a file,
 and only after Jeff approves it, move its existing `.txt` out of `transcripts/text/`
-before the launcher runs; the script then regenerates it.
+before the run; the script then regenerates it.
 
 ---
 
@@ -227,7 +221,7 @@ For each audio file with a video container extension (`.mov`, `.mp4`), extract
 the audio track to `.mp3` first. AssemblyAI accepts video uploads, but extraction
 keeps the upload smaller and the workflow consistent.
 
-Run `ffmpeg` via Bash in the Cowork sandbox:
+Run `ffmpeg` in the shell:
 
 ```bash
 ffmpeg -i "transcripts/audio/Dr_Kristin_Pan_interview.mov" \
@@ -235,11 +229,11 @@ ffmpeg -i "transcripts/audio/Dr_Kristin_Pan_interview.mov" \
        "transcripts/audio/Dr_Kristin_Pan_interview.mp3"
 ```
 
-After extraction, use the `.mp3` for the AssemblyAI call. Keep the original
-container file in place (don't delete it). Add the extracted `.mp3` to the
-transcription queue.
+After extraction, the `.mp3` is what gets transcribed — `transcribe.py` picks up
+audio files only and ignores `.mov` / `.mp4`. Keep the original container file in
+place (don't delete it).
 
-If `ffmpeg` is not available in the Cowork sandbox, fail this file with a clear
+If `ffmpeg` is not available in the shell, fail this file with a clear
 message and continue with the others.
 
 For files already in audio formats (`.mp3`, `.wav`, `.m4a`), skip this step.
@@ -268,8 +262,8 @@ Rotate the AssemblyAI key in the AssemblyAI dashboard if it is ever exposed.
 
 ### Detection logic
 
-Read the first byte of `.env`. If the file does not exist, fail fast with this
-exact message:
+Check that `.env` exists (do not print its contents). If the file does not exist,
+fail fast with this exact message:
 
 > The AssemblyAI API key file is missing. Create
 > `documentary-junior-editor/.env` with this one line:
@@ -279,12 +273,14 @@ exact message:
 > The key comes from the AssemblyAI dashboard at
 > https://www.assemblyai.com/app/account. Once the file exists, re-run this session.
 
-If the file exists, read it via python-dotenv (the launcher does this). The agent
-itself does not need to read the key — only verify the file exists.
+If the file exists, `transcribe.py` loads it via python-dotenv when it starts. The
+agent itself does not need to read the key — only verify the file exists. If the
+script prints `Error: ASSEMBLYAI_API_KEY not set.`, the file is there but the line is
+missing or empty — tell Jeff to fix that one line.
 
 ### What the agent does NOT do
 
-- Does NOT prompt Jeff for the API key in chat (the launcher reads `.env`).
+- Does NOT prompt Jeff for the API key in chat (the script reads `.env`).
 - Does NOT echo the key into chat or any output file.
 - Does NOT git-add the `.env` file (it's gitignored — verify before committing).
 - Does NOT look for the key anywhere but `.env` (ignore any `secrets/` folder
@@ -292,14 +288,14 @@ itself does not need to read the key — only verify the file exists.
 
 ---
 
-## Phase 4: One-Command Launcher
+## Phase 4: Run the Transcription
 
 ### Before the run: `names.json`
 
 `transcribe.py` names each transcript after the audio file's stem unless
 `transcripts/audio/names.json` maps that stem to another name. Whenever a confirmed
 speaker name (Phase 2) differs from the stem of the audio file being transcribed —
-including the `.mp3` extracted in Phase 3 — write the map before presenting the
+including the `.mp3` extracted in Phase 3 — write the map before running the
 command, one entry per differing file:
 
 ```json
@@ -311,61 +307,98 @@ confirmed speaker name. The script then names the `.txt` — and makes its
 skip-if-exists check — by the confirmed name. A stem with no entry keeps its own
 name, so files whose stem already equals the confirmed name need no entry.
 
+### Before the run: confirm the list and check the setup
+
+Transcription is a paid API call. Show Jeff the exact list of files this run will
+transcribe — audio file → transcript name — and the files it will skip because a
+transcript exists, and wait for his go-ahead. Never re-transcribe a file that already
+has a transcript without his say-so (Phase 1).
+
+Then check, and stop with the specific problem if any check fails:
+
+- `transcripts/audio/` exists and holds the files on the confirmed list.
+- `documentary-junior-editor/.env` exists (see "API Key Storage").
+- `python3 -c "import assemblyai, dotenv"` exits 0. The script needs both packages:
+  `assemblyai` to transcribe, `python-dotenv` to load the key from `.env`. It does not
+  install them. If the import fails, tell Jeff which package is missing and ask before
+  installing (`pip3 install assemblyai python-dotenv`).
+
 ### The command
 
-Once Jeff has confirmed the speaker names (Phase 2), any video containers
-have been converted (Phase 3) and `names.json` is written where needed, the
-agent presents a single bash command for Jeff to run in Terminal:
+Once Jeff has confirmed the speaker names (Phase 2) and the list, any video
+containers have been converted (Phase 3) and `names.json` is written where needed,
+run this one command yourself:
 
 ```
-bash <PROJECT_ROOT>/documentary-junior-editor/start-editing
+python3 -u "<PROJECT_ROOT>/documentary-junior-editor/scripts/transcribe.py" "<PROJECT_ROOT>"
 ```
 
 (Substitute `<PROJECT_ROOT>` with the actual full path to the SSD project root,
-e.g. `/Volumes/TCCS_2026/TCCS_2026`.)
+e.g. `/Volumes/TCCS_2026/TCCS_2026`. The project path is the script's one argument;
+`-u` makes the output appear as it is printed.)
 
-That single command is the entire host-side step. The launcher:
+Run `transcribe.py` directly, not the `start-editing` launcher. The launcher takes no
+project argument, and its own "transcript exists" check compares raw audio stems
+without reading `names.json`.
 
-1. Validates folder layout (`audio/`, `text/`, `.env`, `scripts/`, `transcribe.py`).
-2. Loads the API key from `.env` and verifies it is non-empty.
-3. Installs `assemblyai` and `python-dotenv` if missing (idempotent).
-4. Scans `transcripts/audio/` and queues only files without a matching `.txt`
-   in `transcripts/text/`.
-5. Runs `python3 -u scripts/transcribe.py` with the key loaded as an env var.
-6. Prints clear progress to Terminal and tells Jeff to come back to chat.
+The script:
 
-### What the agent does while Jeff runs the launcher
+1. Loads the API key from `documentary-junior-editor/.env`.
+2. Reads `transcripts/audio/names.json` if present.
+3. Skips every audio file whose transcript (by `names.json` name, else by stem)
+   already exists in `transcripts/text/`, and transcribes the rest one at a time.
+4. Writes each `.txt` to `transcripts/text/` and each words file to
+   `transcripts/words/`.
+5. Prints progress per file and a totals block, and exits non-zero if any file failed.
 
-- Wait. Don't poll or run sandbox-side checks during the run.
-- When Jeff reports "done" (or pastes output), proceed to Phase 5 (Validation).
-- If Jeff reports an error, read the launcher's exit code and any stderr he
-  shares, and provide targeted remediation. Common cases:
-    - **403 from AssemblyAI** — the key in `.env` is invalid/revoked. Tell
-      Jeff to rotate it in the AssemblyAI dashboard and update `.env`.
-    - **400 / unprocessable** — the audio file is corrupted or empty. Surface
-      the filename and recommend re-export.
-    - **429** — rate limit. Suggest re-running after a short wait.
-    - **Permission denied** — verify Full Disk Access for Claude in macOS
-      Privacy & Security settings (one-time per Mac).
+### Running it and waiting
 
-### Why a single command instead of an inline copy-paste sequence
+Transcribing several interviews takes minutes. Start the command as a
+background / long-running command and wait for it to finish. Do not poll it in a tight
+loop, and do not start it a second time while it is going.
 
-Past sessions have failed in chat-mediated copy-paste because:
-- The chat client auto-linkified `.py` and `.sh` extensions into hyperlinks,
-  breaking shell parsing.
-- Multi-line copy-paste produced trailing whitespace and newline parse errors.
-- Long sequences with `mv`/`cd` left users in the wrong working directory
-  if any one step failed.
+### Reading the result
 
-The launcher consolidates everything into one path with no extension and
-no copy-paste hazards. The path is short and stable across projects:
-`<PROJECT_ROOT>/documentary-junior-editor/start-editing`.
+The script's printed output is the result of the run. Read all of it:
+
+- `Skipping N already-transcribed file(s): ...` — the files it left alone.
+- `Saved: <name>.txt (N utterances, S speaker(s))` — one per transcript written.
+- `Saved: words/<name>.json (N word timings)` — one per words file written; or
+  `Warning: words/<name>.json has NO word timings` in its place.
+- `Error: ...` or `Failed: ...` under a file — that file was not transcribed.
+- The closing totals after `--- Done ---`: `Transcribed:`, `Skipped:`, `Errors:`,
+  followed by one line per failed file.
+- `All audio files already have transcripts. Nothing to do.` — nothing was sent to
+  AssemblyAI.
+
+Check the totals against the list Jeff confirmed, then proceed to Phase 5
+(Validation).
+
+If a file failed, read its error line and give Jeff targeted remediation. Common
+cases:
+
+- **403 from AssemblyAI** — the key in `.env` is invalid/revoked. Tell
+  Jeff to rotate it in the AssemblyAI dashboard and update `.env`.
+- **400 / unprocessable** — the audio file is corrupted or empty. Surface
+  the filename and recommend re-export.
+- **429** — rate limit. Suggest re-running after a short wait.
+- **Permission denied** — verify Full Disk Access for Claude in macOS
+  Privacy & Security settings (one-time per Mac).
+
+Re-running the same command retries only the files that still have no transcript.
+
+### Fallback: Jeff runs the command
+
+If the run fails because the network connection to AssemblyAI is refused or blocked,
+or because the shell cannot reach the project drive, give Jeff the same command, on
+one line with the real path filled in, to run in his own Terminal. Wait for him to
+say it finished (he may paste the output), then continue from Phase 5 (Validation).
 
 ---
 
 ## Phase 5: Output Validation
 
-After Jeff reports the launcher has finished, read each new `.txt` in
+After the run has finished, read each new `.txt` in
 `transcripts/text/` and run a validation pass on it. The script writes a
 `Transcript: [name] ([audio filename])` header line, then one line per utterance in
 the form `M:SS Speaker A: text` (e.g. `0:05 Speaker A: ...`; minutes are not
@@ -418,8 +451,9 @@ confirmed in Phase 0.5 (legacy flat layout: `handoffs/transcription-summary-v[N]
 Increment N from `pipeline-state.json` — first run is v1.
 
 Every value in the document must come from something you observed: the audio
-folder listing, the `.txt` files, or launcher output Jeff pasted. The script does
-not report audio duration, processing time or retries — do not include them.
+folder listing, the `.txt` files, or the script's printed output (pasted by Jeff if
+he ran the command). The script does not report audio duration, processing time or
+retries — do not include them.
 
 ```markdown
 # Transcription Summary
@@ -491,11 +525,12 @@ not report audio duration, processing time or retries — do not include them.
 
 ## Next step
 
-- **Next agent:** Creative Context Agent (the agent that triggered this pre-flight,
-  if launched as a pre-flight; otherwise launch it now)
+- **Next agent:** Creative Context Agent — normally continues in this same session:
+  read `documentary-junior-editor/SKILL-creative-context.md` and start at Phase 0
+  Discovery
 - **Next agent's model:** opus-4.7
-- **Next agent's launch prompt** (copy into a new Cowork session, set the model
-  to opus-4.7 first):
+- **Next agent's launch prompt** (only if Jeff wants a separate session; set the
+  model to opus-4.7 first):
 
 > Read `documentary-junior-editor/SKILL-creative-context.md` and run the
 > Creative Context Agent for this project. Transcripts are now available in
@@ -543,15 +578,14 @@ still saves with the partial results plus the auth-failure note.
 
 ## When the Transcription Agent Is Launched as a Pre-flight
 
-When the Creative Context Agent detects audio without transcripts and pauses,
-Jeff launches the Transcription Agent in a new Cowork session. The Transcription
-Agent runs to completion and emits its handoff document. Jeff then resumes the
-Creative Context Agent session, which re-checks the folders and proceeds to
-Phase 0 Discovery.
+When the Creative Context Agent detects audio without transcripts, it pauses and the
+Transcription Agent runs — normally in the same session, by reading this file. The
+Transcription Agent runs to completion and emits its handoff document. The Creative
+Context Agent then re-checks the folders and proceeds to Phase 0 Discovery.
 
-The Transcription Agent does not directly trigger or call back into the Creative
-Context Agent — Jeff is the trigger between sessions. The handoff document and
-`pipeline-state.json` carry the state.
+If Jeff runs the Transcription Agent in a separate session instead, it does not
+trigger or call back into the Creative Context Agent — Jeff is the trigger between
+sessions. Either way, the handoff document and `pipeline-state.json` carry the state.
 
 ---
 

@@ -2,23 +2,55 @@
 
 ## Overview
 
-This guide walks through running the full documentary editing pipeline from start to finish. **Sessions run in Claude Code by default** (2026-08-10 decision — one tool, end to end); Cowork remains a valid host for any stage (its Drive/Gmail connectors can help Step 1 Discovery, and its sandbox notes below apply only there). The skills are host-agnostic — same prompts, same pause points, whichever app hosts the conversation. Structural notes:
-- **Step 2 (Orchestrator)** launches the Transcript Agents and FCPXML Params Agent as parallel sub-agents from one session via the Task tool (native to Claude Code; also works in Cowork).
-- **Step 4a (Edit)** always runs as a **Claude Code session** — it drives the persistent quote-viewer app (local or hosted in the browser). See Step 4a.
+This guide walks through running the full documentary editing pipeline from start to finish in Claude Code. In Claude Code the agent has a shell on your Mac, so it runs the pipeline's scripts itself — the transcription, the viewer build, the viewer server and the FCPXML build.
 
 Jeff drives every creative decision — the agents do the heavy lifting between decision points.
 
 The pipeline has nine agents:
 - **Step 0** Transcription · **Step 1** Creative Context · **Step 2** Orchestrator (launches FCPXML Params + Transcript ×N as sub-agents) · **Step 3** Synthesis · **Step 4** Edit ↔ FCPXML loop (multi-round) · **Step 5** Skill Review
 
-Each agent declares its required model in its SKILL frontmatter. Every handoff document closes with a "Next agent + model + launch prompt" footer so transitions between sessions are paste-and-pick rather than reconstructed from memory.
+---
 
-**Recommended session grouping — all Claude Code, three sessions:**
-1. **Session 1 (Opus): Transcription + Creative Context.** Run `transcribe.py`, confirm speakers, then roll straight into the Creative Context conversation in the same thread (brief, act structure, Jeff's approval).
-2. **Session 2 (Sonnet): Orchestrator + Synthesis.** Fan out Transcript ×N + FCPXML Params via the Task tool; once validated, run Synthesis in the same session (sub-agents carried the heavy reading, so context stays sane).
-3. **Session 3 (Opus): the Edit session** — fresh context, per `EDIT-SESSION-KICKOFF.md`, local or browser viewer. Keep this one separate always.
+## Session model
 
-Running each stage as its own session (the classic per-stage pattern below) also remains valid — the groupings are packaging, not architecture.
+**One Claude Code session by default, from transcription through the edit and the first
+FCPXML export.** You paste one opening prompt (see [Starting a project](#starting-a-project)).
+After that the agent moves from step to step in the same conversation and stops wherever a
+step needs your approval. Your corrections accumulate and shape every later act without
+being repeated.
+
+What makes one session safe: everything that matters is on disk — the handoff files,
+`pipeline-state.json`, the live edit file, the step history, the notes sidecar, and
+`handoffs/[project-slug]/drafts/edit-session-corrections.md` (the agent logs Jeff's
+corrections as they happen). A fresh session rebuilds from those.
+
+**Model.** Pick the model once, when you open the session: the most capable model
+available (Opus class). You do not change it between steps. The Orchestrator's sub-agents
+(the Transcript Agents and the FCPXML Params Agent) and the FCPXML Agent run on a faster
+model (Sonnet class); the agent that launches them sets that.
+
+**When to start a fresh session instead:**
+
+1. **The agent says the context has been summarized.** Keep going to the next natural
+   break — the export, which is mechanical and reads only from disk — and start a fresh
+   session there.
+2. **You come back to the project on another day, or the project is unusually large.**
+   If the edit has begun or is next, start the Edit session from `EDIT-SESSION-KICKOFF.md`.
+   If the project is still before the edit, use the resume prompt in
+   [Starting a project](#starting-a-project).
+3. **A later stage of the project.** Each has its own prompt in this guide: an edit round
+   after watching a cut in Final Cut (Step 4a), a by-hand FCPXML build (Step 4b), and the
+   Skill Review at project close (Step 5).
+
+**Health check.** Three signals guard against a long session degrading (SKILL-edit,
+"Session persistence protocol"): the agent announces a context summarization and re-reads
+disk state before proposing; at every act hand-off it re-reads the corrections log and
+restates the standing corrections; and Jeff can say "health check" at any time.
+
+**Viewer: Jeff's Chrome tab is the ONE instance.** The agent never opens the served viewer
+in its own browser (two instances clobber `current.json`). If Jeff wants the agent to see
+the page, use the Claude-in-Chrome extension read-only on his tab, not the built-in
+browser pane.
 
 ---
 
@@ -50,31 +82,15 @@ git pull
 
 If your local copy has uncommitted changes you want to keep first, see [After Session Review](#after-session-review-commit-skill-updates-back-to-github) at the end of this guide.
 
-**Multi-project SSDs:** if a single SSD will host more than one video deliverable (e.g., a main testimonial and a tribute reel), each project's pipeline writes to its own `handoffs/[project-slug]/` subfolder rather than flat `handoffs/`. Establish the slug at the Creative Context phase (Step 1) and reuse it in every downstream agent's starter prompt.
+**Multi-project SSDs:** if a single SSD will host more than one video deliverable (e.g., a main testimonial and a tribute reel), each project's pipeline writes to its own `handoffs/[project-slug]/` subfolder rather than flat `handoffs/`. Name the slug in the opening prompt; every step reuses it.
 
 ---
 
 ## One-Time Per-Machine Setup
 
-Two one-time setup steps per Mac. After these are done, future projects just work.
+One setup step per Mac. After it is done, future projects just work.
 
-### 1. Grant Claude Full Disk Access
-
-Cowork's Bash sandbox bind-mounts your project folder into a Linux VM. macOS blocks
-this for external SSDs unless the parent app has Full Disk Access. Without this, you
-get cryptic `Could not open source directory` errors and every transcription session
-falls back to host-side Terminal.
-
-- Open **System Settings → Privacy & Security → Full Disk Access**.
-- Click **+** and add **Claude** from `/Applications/`.
-- Toggle Claude ON.
-- Quit Claude entirely (Cmd+Q), then relaunch.
-
-Verify by running `ls /sessions/*/mnt/` from the Bash tool in a Cowork session — your
-connected SSD folder should appear. If you see only `outputs/`, Full Disk Access
-didn't take — check that you actually quit and relaunched Claude.
-
-### 2. Create `documentary-junior-editor/.env`
+### Create `documentary-junior-editor/.env`
 
 The Transcription Agent reads `ASSEMBLYAI_API_KEY` from
 `documentary-junior-editor/.env` via python-dotenv. The file is gitignored.
@@ -97,13 +113,7 @@ you'll need to recreate the `.env` once on that copy.
 
 ## Project Folder Structure
 
-**Hard requirement: project SSD volume names must not contain spaces or
-special characters** (`& ; : ' " < > | <space>`). The Cowork sandbox uses
-virtiofs to bind-mount the SSD, and those characters break the mount.
-Rename the volume before starting if needed (e.g., `TCCS Dr Pan &
-Testimonials ` → `TCCS_2026`). This is a hard requirement, not a
-recovery step — sessions started on a badly-named SSD will need to be
-restarted after rename.
+Mount the project SSD and keep it mounted for the whole session.
 
 Before starting, confirm the project SSD has this structure:
 
@@ -122,6 +132,7 @@ Before starting, confirm the project SSD has this structure:
   transcripts/
     audio/                       ← exported audio per interview subject (.mp3, .wav, .m4a, .mov, .mp4)
     text/                        ← transcripts land here (Transcription Agent fills this in)
+    words/                       ← word-level timings, one .json per transcript (Transcription Agent fills this in)
   XML/
     exports/                     ← captioned source FCPXMLs (one per speaker) + sample XML
     imports/                     ← generated rough-cut FCPXMLs land here
@@ -141,84 +152,75 @@ Before the editing pipeline can start, the Media Agent (or manual prep) must hav
 
 ---
 
-## Session model (v5.16 — Jeff, Valley Outreach 2026)
+## Starting a project
 
-**One Claude Code session by default, from transcription through the edit and the first
-FCPXML export.** Valley Outreach 2026 ran Steps 0–4 plus the export in a single session and
-that worked better than the three-session grouping below: Jeff's corrections accumulated
-and shaped every later act without being repeated. Split sessions only when a project is
-unusually large or spans several days; the natural break is the export, which is mechanical
-and reads only from disk.
+**Opening prompt — paste into a new Claude Code session, with the project SSD mounted:**
 
-What makes one session safe: everything that matters is on disk — the live edit file, the
-step history, the notes sidecar, and `handoffs/<slug>/drafts/edit-session-corrections.md`
-(the agent logs Jeff's corrections as they happen). A fresh session rebuilds from those.
+> Start a new documentary project. The project folder is `<ssd-root>` and the skill is in its `documentary-junior-editor/` folder. Project name: [PROJECT NAME]. Client domain: [CLIENT DOMAIN, if any]. Project slug: `[project-slug]` — write every handoff to `handoffs/[project-slug]/`.
+>
+> Read `documentary-junior-editor/SKILL.md` first. Then run the pipeline in this one session, one step at a time. Before each step, read that step's skill file in full and follow it exactly: Transcription (`SKILL-transcription.md`) if there is audio without transcripts; Creative Context (`SKILL-creative-context.md`), starting with Phase 0 Discovery; Orchestrator (`SKILL-orchestrator.md`); Synthesis (`SKILL-synthesis.md`); then the Edit (`SKILL-edit.md`) — build and serve the viewer as `EDIT-SESSION-KICKOFF.md` describes and tell me when to open it. Stop wherever a skill asks for my approval, and tell me when each step is done before you start the next. Ask me one question at a time.
 
-**Health check.** Three signals guard against a long session degrading (SKILL-edit,
-"Session persistence protocol"): the agent announces a context summarization and re-reads
-disk state before proposing; at every act hand-off it re-reads the corrections log and
-restates the standing corrections; and Jeff can say "health check" at any time. After a summarization, start
-fresh at the next export.
+After this prompt you do not paste anything else until the first export: the agent moves to the next step in the same conversation.
 
-**Viewer: Jeff's Chrome tab is the ONE instance.** The agent never opens the served viewer
-in its own browser (two instances clobber `current.json`). If Jeff wants the agent to see
-the page, use the Claude-in-Chrome extension read-only on his tab — an experiment for a
-later project, not the built-in browser pane.
+**Resume prompt — only when you come back in a fresh session before the edit has started:**
+
+> Resume the documentary project in `<ssd-root>`, slug `[project-slug]`. Read `documentary-junior-editor/SKILL.md`, then `handoffs/[project-slug]/pipeline-state.json`, and tell me which steps are done and which is next. Wait for my go-ahead, then read that step's skill file in full and carry on from there in this session, one step at a time. Ask me one question at a time.
+
+**Prompts for a fresh session at a later stage** (each is in its own step below):
+
+| When | Prompt |
+|------|--------|
+| Coming back to the edit in a fresh session | `EDIT-SESSION-KICKOFF.md`, step 3 |
+| A new edit round after watching a cut in Final Cut | Step 4a, "Loop-back prompt" |
+| Building an FCPXML by hand, with no export request | Step 4b, "Starter prompt — by-hand build" |
+| Project close | Step 5, Skill Review starter prompt |
+
+---
 
 ## Pipeline Steps
 
 ### Step 0: Transcription Agent
 
 **Skill file:** `SKILL-transcription.md`
-**Model:** Sonnet 4.6
-**Session type:** Claude Code (or Cowork) — runs first when audio is present, no transcripts on disk. In Claude Code the host runs `transcribe.py` directly; the launcher/allowlist workaround below is a Cowork-sandbox concern only
+**Runs in:** the main session — first, when there is audio in `transcripts/audio/` and no transcripts on disk
 
-**What it does:** Detects audio files in `transcripts/audio/`, derives speaker names from filenames and confirms with Jeff, then presents a single bash command pointing at `documentary-junior-editor/start-editing` for Jeff to run in Terminal. After Jeff runs the command and reports back, the agent reads the new transcripts, validates each (non-empty, has timecodes, has speaker labels, plausible word count), and writes `handoffs/transcription-summary-v[N].md`.
+**What it does:**
 
-The host-side launcher reads the AssemblyAI key from `documentary-junior-editor/.env` (no git-crypt). If the file is missing, the agent fails fast and tells Jeff exactly what to put in it.
+1. Finds the audio files in `transcripts/audio/` and derives each speaker's name from the filename.
+2. Confirms the speaker names and the list of files with you.
+3. Runs the transcription itself (`scripts/transcribe.py`, which sends each file to AssemblyAI using the key in `documentary-junior-editor/.env`). Audio that already has a transcript is skipped.
+4. Reads the new transcripts, validates each (non-empty, has timecodes, has speaker labels, plausible word count), writes `handoffs/[project-slug]/transcription-summary-v[N].md`, updates `pipeline-state.json`, and reports to you.
 
-**Video containers (`.mov`, `.mp4`) are pre-converted to `.mp3` in the
-sandbox before the launcher runs.** The launcher only sees audio
-extensions (`.mp3`, `.wav`, `.m4a`, `.aac`, `.flac`). If you drop a
-`.mov` or `.mp4` into `transcripts/audio/`, the Transcription Agent runs
-`ffmpeg` in the Cowork sandbox (Phase 3 of `SKILL-transcription.md`) to
-extract the audio track before presenting you the launcher command. The
-original video file stays in place.
+If `.env` is missing, the agent stops and tells you exactly what to put in it.
 
-**Why a launcher and not direct sandbox execution:** Cowork's outbound network allowlist does not include AssemblyAI. Any sandbox-side call to `api.assemblyai.com` returns 403 from the proxy. Until the allowlist changes, transcription runs on the host. The launcher consolidates everything to one bash command with no copy-paste hazards (path has no extension; no chat auto-linking).
+**Video files (`.mov`, `.mp4`).** If you drop a video file into `transcripts/audio/`, the agent extracts its audio track to `.mp3` with `ffmpeg` before transcribing. The original video file stays in place.
 
-**Starter prompt — paste into a new session, Claude Code or Cowork (set model to Sonnet 4.6):**
-
-> Start editing. The project folder is mounted. Read `documentary-junior-editor/SKILL-transcription.md` and follow it exactly. Detect audio files in `transcripts/audio/`, confirm speaker names with me, then give me the single bash command to run the launcher. After I report back that it's done, validate the new transcripts and save `handoffs/transcription-summary-v1.md` (or higher version if running again). Update `handoffs/pipeline-state.json` accordingly.
+**If the run is blocked.** If the agent's own run cannot reach AssemblyAI, it gives you one Terminal command instead (the `start-editing` launcher in the skill folder). Run it in Terminal and tell the agent when it finishes; the agent then validates and reports as in step 4.
 
 **What to check when it's done:**
 - One .txt file per audio file in `transcripts/text/`
-- `handoffs/transcription-summary-v[N].md` reports speaker count and validation results per transcript
+- One .json words file per transcript in `transcripts/words/` (word-level timings; the exact timecodes of every tagged quote are computed from these)
+- `handoffs/[project-slug]/transcription-summary-v[N].md` reports speaker count and validation results per transcript
 - Open each transcript and spot-check speaker labels and timestamps
 - Flag any interviews with audio issues before proceeding
 
-**Trigger:** the Creative Context Agent on launch checks for audio without transcripts. If found, it pauses and gives you this starter prompt directly. You don't need to run Step 0 manually unless you want to.
+**If Step 0 was skipped:** the Creative Context Agent checks on launch for audio without transcripts. If it finds any, it stops until the transcription has run.
 
 ---
 
 ### Step 1: Creative Context Agent
 
 **Skill file:** `SKILL-creative-context.md`
-**Model:** Opus 4.7
-**Session type:** Claude Code (or Cowork) — collaborative with Jeff. For Phase 0 Discovery, use a host with the Drive/Gmail connectors configured, or fall back to Jeff supplying the documents (the skill's connector fallback)
+**Runs in:** the main session — collaborative with Jeff
 
-**Phase 0 Discovery:** the agent searches Google Drive (project folder by path or by keyword) and Gmail (project name + client domain) for relevant context, surfaces candidates with one-line summaries, and lets you approve which to ingest. Falls back to manual upload if Drive/Gmail connectors aren't connected.
+**Phase 0 Discovery:** the agent searches Google Drive (project folder by path or by keyword) and Gmail (project name + client domain) for relevant context, surfaces candidates with one-line summaries, and lets you approve which to ingest. If the Drive/Gmail connectors aren't connected in Claude Code, you supply the documents yourself.
 
 **Inputs needed in project folder:**
-- Interview transcripts in `transcripts/text/` (Transcription Agent produces these if needed; the Creative Context Agent will pause for it on launch if missing)
-- *Optional:* Creative Launch transcript or notes, interview guide, messaging framework — Discovery picks these up automatically if they're in your Drive project folder, or you can upload manually
-
-**Starter prompt — paste into a new session, Claude Code or Cowork (set model to Opus 4.7):**
-
-> You are the Creative Context Agent. Read `documentary-junior-editor/SKILL-creative-context.md` and follow it exactly. The project folder is mounted. First, run Phase 0 Discovery — search Google Drive and Gmail for project context (project name: [PROJECT NAME], client domain: [CLIENT DOMAIN if any]) and surface candidates for my approval. Then read all approved documents plus the interview transcripts in `transcripts/text/`, plus `documentary-junior-editor/reference-examples/INDEX.md` and, in full, only the reference examples of the same type as this film. Work with me to develop and approve a 3-act narrative structure. Save `creative-brief-summary-v1.md` and `act-structure-v1.md` (or higher version) to `handoffs/`. Update `handoffs/pipeline-state.json`. If audio is detected without transcripts, pause and give me the Transcription Agent launch prompt before proceeding. If this SSD already hosts another project, establish the project slug for this deliverable up front and write all outputs to `handoffs/[project-slug]/` instead of flat `handoffs/`.
+- Interview transcripts in `transcripts/text/` (the Transcription Agent produces these in Step 0)
+- *Optional:* Creative Launch transcript or notes, interview guide, messaging framework — Discovery picks these up automatically if they're in your Drive project folder, or you can put them in the project folder yourself
 
 **What happens:**
-1. Audio-detection check: if audio is present without transcripts, pause and provide Transcription Agent launch prompt
+1. Audio-detection check: if audio is present without transcripts, the agent stops until the transcription (Step 0) has run
 2. Phase 0 Discovery: search Drive + Gmail, surface candidates, you approve
 3. Agent reads approved documents, transcripts, and reference examples
 4. Agent confirms whether the SSD is single-project or multi-project, establishes the project slug if needed
@@ -226,7 +228,7 @@ original video file stays in place.
 6. Jeff and agent iterate until the structure is approved
 7. Agent emits versioned outputs and updates `pipeline-state.json`
 
-**Outputs saved to `handoffs/` (or `handoffs/[project-slug]/`):**
+**Outputs saved to `handoffs/[project-slug]/`:**
 - `creative-brief-summary-v[N].md` — editorial context and priorities (framed as "starting points, not constraints")
 - `act-structure-v[N].md` — Jeff-approved act labels and narrative roadmaps
 - `pipeline-state.json` updated
@@ -238,16 +240,9 @@ original video file stays in place.
 ### Step 2: Orchestrator Agent
 
 **Skill file:** `SKILL-orchestrator.md`
-**Model:** Sonnet 4.6
-**Session type:** Claude Code (or Cowork) — single coordination session that launches sub-agents via the Task tool
+**Runs in:** the main session. It launches the Transcript Agents and the FCPXML Params Agent as sub-agents on a faster model (Task tool)
 
-**What it does:** A single Orchestrator session launches one Transcript Agent per speaker plus the FCPXML Params Agent as parallel sub-agents, waits for completion, validates outputs exist on disk, and hands off to Synthesis.
-
-**Starter prompt — paste into a new session, Claude Code or Cowork (set model to Sonnet 4.6):**
-
-> Read `documentary-junior-editor/SKILL-orchestrator.md` and run the Orchestrator Agent for this project. Creative Context has emitted approved `act-structure-v[N].md` and `creative-brief-summary-v[N].md` at version [N]. Discover all speaker transcripts in `transcripts/text/`, plan the sub-agent fan-out (Transcript Agent per speaker + FCPXML Params Agent), surface the plan for my confirmation, then launch the sub-agents in parallel — Transcript Agents in ORCHESTRATED (non-interactive) mode per `SKILL-transcript.md`'s "Invocation Mode" section. Validate all expected output files exist on disk — including parsing each tagged-quotes JSON and checking its `segments[]` — before handing off to Synthesis. You are the single writer of `handoffs/[project-slug]/pipeline-state.json`: sub-agents report their entry data back to you and do not touch the file; write the orchestrator entry plus every sub-agent's entry yourself, only after validation passes.
-
-*(For multi-project SSDs, replace `handoffs/` with `handoffs/[project-slug]/` throughout. For single-project SSDs, just `handoffs/`.)*
+**What it does:** The Orchestrator launches one Transcript Agent per speaker plus the FCPXML Params Agent as parallel sub-agents, waits for completion, validates outputs exist on disk, and hands off to Synthesis.
 
 **How it runs:** The Orchestrator first reads `pipeline-state.json` and the Creative Context handoff version. It discovers speakers from `transcripts/text/`, plans which sub-agents need to launch (skipping any that are already current), then surfaces the plan to you for one-click confirmation before any sub-agents fire. After your approval, it launches all sub-agents in parallel via a single Task-tool message. Each sub-agent runs independently with its own context window, in **ORCHESTRATED (non-interactive) mode** per `SKILL-transcript.md`'s "Invocation Mode" section — sub-agents never pause for user input; stale-state issues are recorded in their summaries, speaker identity is taken as given, and the in-chat review is skipped. The Orchestrator waits for all returns, then independently verifies the expected output files exist on disk (don't trust sub-agent self-reports alone) and content-validates each `[speaker-slug]-tagged-quotes-v[N].json` — parses the JSON, asserts a non-empty quote list, asserts every quote has a non-empty `segments[]`, and spot-checks `part` labels against the approved act structure. When validation passes, it hands off to Synthesis.
 
@@ -264,29 +259,20 @@ original video file stays in place.
 
 The Orchestrator is designed to be re-invoked for targeted scope without launching sub-agents you don't need:
 
-- **Creative Context updated to v2 → re-run all Transcript Agents:** Just relaunch the Orchestrator. It detects the version bump and re-runs all speakers at the new version. FCPXML Params is unaffected and stays at v1.
-- **Single speaker needs re-tag:** Add scope to the prompt — "re-run only the Heather and Kevin Transcript Agents at the current Creative Context version."
+- **Creative Context updated to v2 → re-run all Transcript Agents:** Ask the agent to run the Orchestrator again. It detects the version bump and re-runs all speakers at the new version. FCPXML Params is unaffected and stays at v1.
+- **Single speaker needs re-tag:** Say the scope — "re-run only the Heather and Kevin Transcript Agents at the current Creative Context version."
 - **FCPXML Params re-extraction:** Rare. Explicitly request — "re-run only the FCPXML Params Agent."
-
-#### Falling back to manual standalone sessions
-
-The standalone session pattern (one Cowork session per Transcript Agent, one for FCPXML Params) still works — both skill files remain valid for direct invocation. Use it for surgical one-off work where the Orchestrator's plan-and-confirm overhead is more than the work itself. For first runs and bulk re-runs, the Orchestrator is the default.
 
 ---
 
 ### Step 3: Synthesis Agent
 
 **Skill file:** `SKILL-synthesis.md`
-**Model:** Sonnet 4.6
-**Session type:** Claude Code (or Cowork) — mostly autonomous, surfaces cross-interview insights; runs fine in the same session as Step 2
+**Runs in:** the main session — mostly autonomous, surfaces cross-interview insights
 
 **What it does:** Merges the per-speaker outputs with segments preserved, and runs a cross-speaker version-consistency check (warns if speakers are based on different Creative Context versions).
 
-**Starter prompt — paste into a new session, Claude Code or Cowork (set model to Sonnet 4.6):**
-
-> You are the Synthesis Agent. Read `documentary-junior-editor/SKILL-synthesis.md` and follow it exactly. All per-speaker Transcript Agent sessions are complete. Discover all per-speaker files in `handoffs/`, validate all four required files per speaker plus that all speakers were tagged against the same Creative Context version, then merge into combined handoff documents preserving the per-quote `segments[]` arrays. Produce the cross-interview narrative assessment. Save versioned merged outputs (`tagged-quotes-v[N].json`, `orphan-quotes-v[N].md`, `discard-summary-v[N].md`, `transcript-summary-v[N].md`) to `handoffs/`. Update `handoffs/pipeline-state.json`.
-
-**Outputs saved to `handoffs/`:**
+**Outputs saved to `handoffs/[project-slug]/`:**
 - `tagged-quotes-v[N].json` — merged, renumbered across all speakers, segments preserved
 - `orphan-quotes-v[N].md` — combined orphans
 - `discard-summary-v[N].md` — combined discards
@@ -303,14 +289,13 @@ The Edit Agent and FCPXML Agent run as a multi-round loop until Jeff approves th
 #### Step 4a: Edit Agent
 
 **Skill file:** `SKILL-edit.md`
-**Model:** Opus 4.7
-**Session type:** the edit step runs as a **persistent app** — see `EDIT-SESSION-KICKOFF.md`. Two surfaces, same contract: the **local viewer** (served from the SSD, below) or the **hosted viewer in any browser** (Storyboard Ops — see "Variant: edit in the browser" below). Either way, one Claude Code session is the agent engine.
+**Runs in:** the main session, or a fresh Edit session started from `EDIT-SESSION-KICKOFF.md`. The edit step runs as a **persistent app**. Two surfaces, same contract: the **local viewer** (served from the SSD, below) or the **hosted viewer in any browser** (Storyboard Ops — see "Variant: edit in the browser" below). Either way, one Claude Code session is the agent engine.
 
-**When to launch the viewer (where this sits in the pipeline).** The viewer is the Edit surface — it is **not** used in Steps 0–3. Run Steps 0–3 first (sessions 1–2 of the recommended grouping); the moment you can launch the viewer is when **Synthesis (Step 3)** has written the merged inputs to `handoffs/`:
+**When the viewer comes up (where this sits in the pipeline).** The viewer is the Edit surface — it is **not** used in Steps 0–3. It can be built once **Synthesis (Step 3)** has written the merged inputs to `handoffs/[project-slug]/`:
 - `tagged-quotes-v[N].json` (merged, **with `segments[]`** — this is what the viewer loads)
 - `act-structure-v[N].md`, `creative-brief-summary-v[N].md`, `transcript-summary-v[N].md`
 
-Once those exist, close out Cowork, open a **Claude Code session** (repo on `main`, current), and build + serve the viewer as the first thing you do (Session setup, below). That hand-off — Synthesis done → viewer up — is the boundary between Steps 3 and 4a.
+Once those exist, the agent builds and serves the viewer (Session setup, below) and tells you to open it in Chrome. That hand-off — Synthesis done → viewer up — is the boundary between Steps 3 and 4a.
 
 **How the edit step works — act by act, with the agent as a live partner:**
 - **Quotes are clay; the timeline is the work product.** Data model is segments + timeline entries; splitting is implicit (in the viewer, Split breaks #N → #Na/#Nb and Rejoin merges them back verbatim).
@@ -326,10 +311,10 @@ Once those exist, close out Cowork, open a **Claude Code session** (repo on `mai
 - `handoffs/act-structure-v[N].md`
 - `handoffs/creative-brief-summary-v[N].md`
 - `handoffs/transcript-summary-v[N].md`
-- For re-entry rounds: `handoffs/review-notes.md` (your notes from watching the previous FCPXML)
+- For round 2+: `handoffs/review-notes.md` (your notes from watching the previous FCPXML)
 - `documentary-junior-editor/reference-examples/INDEX.md`, then in full only the reference examples of the same type as this film (`SKILL-edit.md`, "Reference Examples")
 
-**Session setup — build + serve the viewer.** Build the viewer with `build_quotes_viewer.py`, then start the app server: `python3 scripts/viewer_save_server.py --serve <handoffs/<slug>/<slug>_quotes_view.html> --root <ssd-root>`, and open `http://127.0.0.1:8765/` in Chrome. The server serves the viewer AND persists everything it writes — edits, steps, the tweak log, and the live `edits/<edit>/current.json` the agent reads each turn. The strip's **● Synced** pill confirms the channel is live (Offline = the server isn't running). Full kickoff in `EDIT-SESSION-KICKOFF.md`.
+**Session setup — build + serve the viewer.** The agent builds the viewer with `build_quotes_viewer.py`, then starts the app server: `python3 scripts/viewer_save_server.py --serve <handoffs/<slug>/<slug>_quotes_view.html> --root <ssd-root>`. You open `http://127.0.0.1:8765/` in Chrome. The server serves the viewer AND persists everything it writes — edits, steps, the tweak log, and the live `edits/<edit>/current.json` the agent reads each turn. The strip's **● Synced** pill confirms the channel is live (Offline = the server isn't running). The exact commands, and the steps for a fresh Edit session, are in `EDIT-SESSION-KICKOFF.md`.
 
 **Variant: edit in the browser (hosted viewer / Storyboard Ops).** Instead of the local viewer, edit at **`https://storyboard-ops-app.vercel.app/p/<slug>`** from any browser — same contract, cloud store, files travel via `djed sync` (note: the hosted viewer still speaks the legacy v5.13 file contract — `viewer-state.json` / `editing-versions/` — until the edit/step model is ported to the app, a flagged follow-up) (agent side: `SKILL-edit.md` §"The cloud loop"; app details: `~/Desktop/storyboard-ops-app/START-HERE.md`). Differences from the local flow:
 1. **Seed instead of serve.** After Synthesis, skip the local build/serve; run `~/Desktop/storyboard-ops-app/scripts/djed sync --slug <slug> --ssd-root <ssd-root>` once (full mode — assembles `viewer-data.json` from the handoffs and pushes it, plus cuts and handoff JSONs; the token comes from the app repo's `.env.local`). The project auto-creates in the cloud on first save.
@@ -340,26 +325,26 @@ Keep the Mac session + SSD up for the whole edit — the browser is the surface,
 
 **How an edit session runs, start to finish:**
 
-1. **Launch the viewer** — build + serve (commands above), open `http://127.0.0.1:8765/` in Chrome, confirm the **● Synced** pill. Keep the SSD mounted the whole session (if it unmounts, the server can't read its files — remount and restart the server).
-2. **Kick off the Edit Agent** — paste the round-1 starter prompt (it is in `EDIT-SESSION-KICKOFF.md`; see below), set model to Opus 4.7. Name the first act to start on.
+1. **Open the viewer** — once the agent has built and served it, open `http://127.0.0.1:8765/` in Chrome and confirm the **● Synced** pill. Keep the SSD mounted the whole session (if it unmounts, the server can't read its files — remount and restart the server).
+2. **Name the first act to start on.** A separate Intro act is opt-in, so the first act is whichever one you name.
 3. **Work through the cadence — the agent goes first** (SKILL-edit "The cadence"). You set two things, and can change them at any time: whether the agent assembles **one act** before handing back (default) or roughs out **the whole film**; and who tightens — **you alone**, **the agent after a rubric check** (default), or **the agent asking about each cut**. The beats: quick categorize check → **Beat 1** agent assembles the over-inclusive Timeline (every entry with a reason, every omission with an `agent_note`) → **Beat 2** your assembly feedback (selection + order) → **Beat 3** tightening, once the whole film is arranged. When the agent tightens, it first shows you **how it intends to cut** (its rubric, with quoted examples) and asks about the calls it is least sure of; then it makes the finer cut, moving each cut to the Cuts bin with a reason and listing every one in chat — restore what you disagree with → **Beat 4** your own pass. Every sequenced proposal passes a **cold-read critic** first — a fresh-context subagent that reads the cut exactly as a viewer would (no transcripts, no rationale) and flags Rule-2 breaks; its note rides with the proposal and unresolved catches surface as seam-flags. **You direct; the agent edits.** Give a note in chat and the agent makes the change. Or change something yourself in the viewer to show it what you mean: it tells you what it thinks the change teaches and carries that through the rest of its cut. The session ends when you approve the agent's edit. In the viewer: drag to reorder within the act, **Cut → Cuts**, **Drop → Library**, **✎ Trim**, **Split/Rejoin**, **Point at this** to reference an exact quote. Beats are conversational turns, not UI gates.
 4. **Queue an Export when you want to watch a cut.** The viewer's **Export to Final Cut** writes the cut JSON + `export-request.json`; the Edit Agent picks it up on its turn and **launches the FCPXML Agent itself** (Step 4b, via the Task tool), then tells you where the `.fcpxml` landed. Import it with **File → Import → XML**. Each import adds a new copy of the multicams to your library — Final Cut does that on every direct import, and it is expected. If the copies become a problem, `SKILL-fcpxml-params.md` ("Multicam clips on import") describes an optional routine that avoids them.
-5. **Watch, then iterate.** Approve the cut, or append notes to `handoffs/review-notes.md` and re-enter for round N+1 (re-entry prompt below). Loop 4a ↔ 4b until you approve.
+5. **Watch, then iterate.** Approve the cut, or append notes to `handoffs/review-notes.md` and start round N+1 (loop-back prompt below). Loop 4a ↔ 4b until you approve.
 6. **At close** — the Edit Agent writes `edit-agent-lessons-v[N].md`; proceed to Step 5.
 
-**Starter prompt — round 1 (set model to Opus 4.7):** the prompt is the quoted block in `EDIT-SESSION-KICKOFF.md`, step 3. Paste it with `<slug>` and `<ssd-root>` filled in, and make its last line name the act you want to start on. A separate Intro act is opt-in, so the first act is whichever one you name.
+**Starting the edit in a fresh session:** follow `EDIT-SESSION-KICKOFF.md` — build the viewer, serve it, then paste the quoted prompt in its step 3 with `<slug>` and `<ssd-root>` filled in, and make its last line name the act you want to start on.
 
-**Re-entry prompt — round 2+ (after watching FCPXML in FCP):**
+**Loop-back prompt — a fresh session for round 2+, after watching the FCPXML in Final Cut:**
 
-> You are the Edit Agent. Read `documentary-junior-editor/SKILL-edit.md` and follow it exactly. This is round [N+1]. Read `handoffs/edit-handoff-v[N].md`, `handoffs/review-notes.md` (my notes from the FCPXML cut), the latest `handoffs/trimmed-quotes-v[N].json`, and `handoffs/pipeline-state.json`. Rebuild + re-serve the viewer (the Main edit and its History carry forward); read `edits/<open edit>/current.json` / write `agent-cursor.json` each turn as in round 1. Work the revisions act by act. Save `handoffs/edit-handoff-v[N+1].md`, `handoffs/trimmed-quotes-v[N+1].json`, and update `pipeline-state.json`.
+> You are the Edit Agent. Read `documentary-junior-editor/SKILL-edit.md` and follow it exactly. The project folder is `<ssd-root>`, slug `[project-slug]`. This is round [N+1]. Read `handoffs/[project-slug]/edit-handoff-v[N].md`, `handoffs/review-notes.md` (my notes from the FCPXML cut), the latest `handoffs/[project-slug]/trimmed-quotes-v[N].json`, `handoffs/[project-slug]/drafts/edit-session-corrections.md`, and `handoffs/[project-slug]/pipeline-state.json`. Rebuild + re-serve the viewer (the Main edit and its History carry forward); read `handoffs/[project-slug]/edits/<open edit>/current.json` / write `handoffs/[project-slug]/agent-cursor.json` each turn as in round 1. Work the revisions act by act. Save `handoffs/[project-slug]/edit-handoff-v[N+1].md`, `handoffs/[project-slug]/trimmed-quotes-v[N+1].json`, and update `pipeline-state.json`.
 
-**Outputs saved to `handoffs/` per round:**
+**Outputs saved to `handoffs/[project-slug]/` per round:**
 - `edit-handoff-v[N].md` — structured handoff for the FCPXML Agent (paper cut state, notes, key files)
 - `trimmed-quotes-v[N].json` — the round's timeline of entries with `segments[]` and `membership`, saved by the Edit Agent at round close. (The viewer's **Export to Final Cut** writes separate per-edit files, `trimmed-quotes-<edit>-tight.json` for the Timeline and `trimmed-quotes-<edit>.json` for the full timeline; those are what an export is built from.)
 - `[project-slug]_quotes_view.html` — the built viewer served as the app (rebuilt per round; same name across rounds).
 - `edits/<edit>/current.json` / `agent-cursor.json` — the live-partner channel (working state ↔ read-acknowledgement). `edits/<edit>/steps/NNN-<who>-<label>.json` — the step history; `edits/<edit>/edit.json` — the edit's name + `forked_from`.
 
-**Viewer Export behavior:** Export writes the cut JSON per edit (Timeline → `trimmed-quotes-<edit>-tight.json`, full timeline → `trimmed-quotes-<edit>.json`) and **queues** `handoffs/<slug>/export-request.json`. The **Edit Agent fulfils it** — on its turn it reads the request and launches the FCPXML Agent itself via the Task tool, then marks the request `built`. No copy-paste, no new Cowork session; the viewer does **not** build FCPXML itself.
+**Viewer Export behavior:** Export writes the cut JSON per edit (Timeline → `trimmed-quotes-<edit>-tight.json`, full timeline → `trimmed-quotes-<edit>.json`) and **queues** `handoffs/<slug>/export-request.json`. The **Edit Agent fulfils it** — on its turn it reads the request and launches the FCPXML Agent itself via the Task tool, then marks the request `built`. No copy-paste, no new session; the viewer does **not** build FCPXML itself.
 
 **At project close (once, not per round):**
 - `edit-agent-lessons-v[N].md` — the Edit Agent's own capture of editorial lessons, structural patterns, and schema/tooling gaps from the session (SKILL-edit.md Phase 7, item 5). This is the Edit Agent's own account of the session; Skill Review reads it together with the corrections log, and it stands on its own if Skill Review never runs.
@@ -367,8 +352,7 @@ Keep the Mac session + SSD up for the whole edit — the browser is the surface,
 #### Step 4b: FCPXML Agent
 
 **Skill file:** `SKILL-fcpxml.md` (+ `SKILL-fcpxml-params.md` for reference IDs)
-**Model:** Sonnet 4.6
-**Session type:** normally a sub-agent launched by the Edit Agent (Task tool, via `export-request.json`); standalone Claude Code (or Cowork) for surgical re-runs — mostly autonomous
+**Runs as:** a sub-agent launched by the Edit Agent on a faster model (Task tool, via `export-request.json`) — mostly autonomous. A by-hand run in its own session is for surgical re-runs only
 
 **How generation works:**
 - **Branched generation by `clip_type`.** Multicam → `<mc-clip>` references with angle selection (existing). Single-clip → `<asset-clip>` references directly with format, tcFormat, audioRole. Captions match against direct children of `<asset-clip>` in the single-clip case. Mixed projects handled per-interview.
@@ -381,23 +365,22 @@ Keep the Mac session + SSD up for the whole edit — the browser is the surface,
 - **`--verify` report (always pass it).** Emits `<output_basename>.verify.json` next to the output: per-speaker clip counts vs. expected, per-entry segment clip counts, clip_type sanity checks, truncated sentences, and act-divider count. The agent reads this report instead of hand-counting clips in the output XML.
 - **Title cards, interstitials and context beats are rendered.** Each becomes a titled gap in the timeline for its estimated duration; a context beat reads `[CONTEXT BEAT: <intent>]` until you replace it. Act-boundary divider cards are added automatically as well.
 
-**Starter prompt — round N (set model to Sonnet 4.6):**
+**Starter prompt — by-hand build, only when you run this step in its own session:**
 
-> You are the FCPXML Agent, run by hand with no export request. Read `documentary-junior-editor/SKILL-fcpxml-params.md` and `documentary-junior-editor/SKILL-fcpxml.md` and follow them exactly (the "When run by hand" case). The project folder is mounted. Per `handoffs/pipeline-state.json`, read the latest `handoffs/fcpxml-params-v[N].md`, `handoffs/trimmed-quotes-v[N].json`, `handoffs/act-structure-v[N].md`, and `handoffs/edit-handoff-v[N].md` if it exists. Run `build_fcpxml.py` with `--verify` and read the `.verify.json` report rather than hand-counting clips. If the script exits non-zero (truncation = exit 4, speaker miss / zero clips = exit 6 — the file is still written), report exactly what failed; do not pass `--allow-partial` without my explicit say-so. Save the output to `XML/imports/[project-slug]_rough_cut_v[N].fcpxml`. Update `handoffs/pipeline-state.json`.
+> You are the FCPXML Agent, run by hand with no export request. Read `documentary-junior-editor/SKILL-fcpxml-params.md` and `documentary-junior-editor/SKILL-fcpxml.md` and follow them exactly (the "When run by hand" case). The project folder is `<ssd-root>`, slug `[project-slug]`. Per `handoffs/[project-slug]/pipeline-state.json`, read the latest `handoffs/[project-slug]/fcpxml-params-v[N].md`, `handoffs/[project-slug]/trimmed-quotes-v[N].json`, `handoffs/[project-slug]/act-structure-v[N].md`, and `handoffs/[project-slug]/edit-handoff-v[N].md` if it exists. Run `build_fcpxml.py` with `--verify` and read the `.verify.json` report rather than hand-counting clips. If the script exits non-zero (truncation = exit 4, speaker miss / zero clips = exit 6 — the file is still written), report exactly what failed; do not pass `--allow-partial` without my explicit say-so. Save the output to `XML/imports/[project-slug]_rough_cut_v[N].fcpxml`. Update `handoffs/[project-slug]/pipeline-state.json`.
 
 **Output:**
 - On an export: the request's output path, `XML/imports/[slug]_<edit>_<window>_cut.fcpxml`. On a by-hand run: `XML/imports/[project-slug]_rough_cut_v[N].fcpxml`. Either is ready to import into Final Cut Pro.
 - `<output_basename>.verify.json` alongside it — the `--verify` report the agent reads to confirm per-speaker/per-entry clip counts, clip_type sanity, and act-divider count
 
-**Done when:** Jeff imports the FCPXML into FCP, watches it, and either approves (proceed to Step 5) or appends notes to `handoffs/review-notes.md` and re-launches the Edit Agent for the next round.
+**Done when:** Jeff imports the FCPXML into FCP, watches it, and either approves (proceed to Step 5) or appends notes to `handoffs/review-notes.md` and starts the next edit round (Step 4a, loop-back prompt).
 
 ---
 
 ### Step 5: Skill Review Agent (post-project)
 
 **Skill file:** `SKILL-review.md`
-**Model:** Opus 4.7
-**Session type:** Claude Code (or Cowork) — runs after Jeff approves the final cut
+**Runs in:** a fresh session on the most capable model, after Jeff approves the final cut
 
 **Scope:** everything the project taught. *Editorial:* it reads the session record (the corrections log, the step history, the Edit Agent's lessons), asks you about any lesson whose scope you never gave, proposes each lesson you marked **universal** as an edit to the Edit Agent's instructions — one at a time, for your approval — writes the editing and viewer sections of the project's lessons, and files viewer problems in the roadmap. *Pipeline:* technical issues, system design observations, a Capability Audit, your forward-looking ideas, and the reference-example contribution.
 
@@ -406,9 +389,9 @@ Keep the Mac session + SSD up for the whole edit — the browser is the surface,
 - **MANDATORY approval gate (Phase 6):** no SKILL file is written before Jeff approves the specific change. The agent presents the proposed edits in chat one at a time, each as a diff-style before/after, waits for approval or rejection of each before showing the next, and applies only approved edits.
 - **Drift linter:** `python3 scripts/lint_skill_drift.py` runs before proposing edits and again after applying them — agent counts, dead file references, retired symbols. All findings must be clean or explicitly acknowledged by Jeff.
 
-**Starter prompt — paste into a new session, Claude Code or Cowork (set model to Opus 4.7):**
+**Starter prompt — paste into a fresh session:**
 
-> You are the Skill Review Agent. Read `documentary-junior-editor/SKILL-review.md` and follow it exactly. This project is complete and I've approved the final cut. Start with the Review Legibility summary — tell me what you're reading and which checks you'll run. Read the session record: `handoffs/drafts/edit-session-corrections.md`, the step history under `handoffs/edits/`, and `handoffs/edit-agent-lessons-v[N].md`. Review `handoffs/pipeline-state.json` for the round-by-round trajectory plus the handoff files (the highest version of each, and prior versions only where `pipeline-state.json` shows meaningful re-runs). Editorial lessons first: ask me about any lesson whose scope I never gave, propose each lesson I marked universal as an edit to the Edit Agent's instructions, and file viewer problems in the roadmap. Then the pipeline review — technical issues, system design, the Capability Audit, my forward-looking ideas. One question or proposed edit at a time throughout. Write every section of `lessons-learned.md`. Create `Final_Edit.txt` under `documentary-junior-editor/reference-examples/[project-name]/`, copy the raw transcripts there, move the finished `lessons-learned.md` there, and add the project's row to `reference-examples/INDEX.md`. For skill-file updates: run `python3 scripts/lint_skill_drift.py` first, propose the edits to me one at a time, each as a diff-style before/after, wait for my approval or rejection of each before showing the next, apply only approved edits, then re-run the linter until clean. End with the Push to GitHub block.
+> You are the Skill Review Agent. Read `documentary-junior-editor/SKILL-review.md` and follow it exactly. This project is complete and I've approved the final cut. Start with the Review Legibility summary — tell me what you're reading and which checks you'll run. The project folder is `<ssd-root>`, slug `[project-slug]`. Read the session record: `handoffs/[project-slug]/drafts/edit-session-corrections.md`, the step history under `handoffs/[project-slug]/edits/`, and `handoffs/[project-slug]/edit-agent-lessons-v[N].md`. Review `handoffs/[project-slug]/pipeline-state.json` for the round-by-round trajectory plus the handoff files (the highest version of each, and prior versions only where `pipeline-state.json` shows meaningful re-runs). Editorial lessons first: ask me about any lesson whose scope I never gave, propose each lesson I marked universal as an edit to the Edit Agent's instructions, and file viewer problems in the roadmap. Then the pipeline review — technical issues, system design, the Capability Audit, my forward-looking ideas. One question or proposed edit at a time throughout. Write every section of `lessons-learned.md`. Create `Final_Edit.txt` under `documentary-junior-editor/reference-examples/[project-name]/`, copy the raw transcripts there, move the finished `lessons-learned.md` there, and add the project's row to `reference-examples/INDEX.md`. For skill-file updates: run `python3 scripts/lint_skill_drift.py` first, propose the edits to me one at a time, each as a diff-style before/after, wait for my approval or rejection of each before showing the next, apply only approved edits, then re-run the linter until clean. End with the Push to GitHub block.
 
 **This is the self-learning loop** — every completed project makes the skill smarter for the next one. **Don't skip the commit step that follows** (see [After Session Review](#after-session-review-commit-skill-updates-back-to-github) below) — without it, the lessons stay trapped on whichever machine ran the review.
 
@@ -416,18 +399,20 @@ Keep the Mac session + SSD up for the whole edit — the browser is the surface,
 
 ## Quick Reference
 
-| Step | Agent | Model | Collaborative? | Key Output |
-|------|-------|-------|----------------|------------|
-| 0 | Transcription | Sonnet 4.6 | Light (speaker confirmation) | .txt transcripts + summary |
-| 1 | Creative Context | Opus 4.7 | Yes | act-structure-v[N].md (with Phase 0 Discovery) |
-| 2 | Orchestrator | Sonnet 4.6 | Light (plan confirmation only) | launches FCPXML Params + Transcript Agent (×N) as parallel sub-agents; validates 4N+1 output files |
-| 3 | Synthesis | Sonnet 4.6 | Light | merged tagged-quotes-v[N].json |
-| 4a | Edit (round N) — **Claude Code** (viewer served locally or hosted); viewer served locally | Opus 4.7 | Yes — heavy (live viewer app) | trimmed-quotes-v[N].json + edit-handoff-v[N].md at round close; trimmed-quotes-<edit>[-tight].json on each Export |
-| 4b | FCPXML (round N) | Sonnet 4.6 | None on an export (launched by the Edit Agent) | [slug]_<edit>_<window>_cut.fcpxml + .verify.json report |
+| Step | Agent | Runs as | Collaborative? | Key Output |
+|------|-------|---------|----------------|------------|
+| 0 | Transcription | Main session | Light (speaker confirmation) | .txt transcripts + words .json files + summary |
+| 1 | Creative Context | Main session | Yes | act-structure-v[N].md (with Phase 0 Discovery) |
+| 2 | Orchestrator | Main session; FCPXML Params + Transcript Agent (×N) run as its sub-agents on a faster model | Light (plan confirmation only) | launches the sub-agents in parallel; validates 4N+1 output files |
+| 3 | Synthesis | Main session | Light | merged tagged-quotes-v[N].json |
+| 4a | Edit (round N) — viewer served locally or hosted | Main session, or a fresh Edit session | Yes — heavy (live viewer app) | trimmed-quotes-v[N].json + edit-handoff-v[N].md at round close; trimmed-quotes-<edit>[-tight].json on each Export |
+| 4b | FCPXML (round N) | Sub-agent of the Edit Agent, on a faster model | None on an export (launched by the Edit Agent) | [slug]_<edit>_<window>_cut.fcpxml + .verify.json report |
 | ↺ | (Jeff watches; loops 4a → 4b until approved) |  |  |  |
-| 5 | Skill Review | Opus 4.7 | Yes (one question or proposed edit at a time) | lessons-learned.md; approved skill edits; viewer roadmap entries; reference-examples/[project]/ + INDEX row |
+| 5 | Skill Review | Fresh session | Yes (one question or proposed edit at a time) | lessons-learned.md; approved skill edits; viewer roadmap entries; reference-examples/[project]/ + INDEX row |
 
-`pipeline-state.json` in `handoffs/` tracks current versions and dependency edges throughout. Stale-state warnings surface in agent launches.
+The main session runs on the most capable model available (Opus class); the sub-agents run on a faster model (Sonnet class).
+
+`pipeline-state.json` in `handoffs/[project-slug]/` tracks current versions and dependency edges throughout. Stale-state warnings surface when an agent starts its step.
 
 ---
 
@@ -474,21 +459,21 @@ git pull
 
 **Transcription Agent fails with "AssemblyAI API key file is missing":** Create `documentary-junior-editor/.env` on this Mac with one line: `ASSEMBLYAI_API_KEY=<your-key>`. Get the key from https://www.assemblyai.com/app/account. The `.env` file is gitignored, so it doesn't travel via `git clone` — but it does travel via `cp -R` from your Desktop clone to a new project SSD.
 
-**Launcher fails with "Could not open source directory" or sandbox-side bash errors:** Claude doesn't have Full Disk Access. Open System Settings → Privacy & Security → Full Disk Access, add Claude, toggle ON, quit Claude entirely (Cmd+Q), and relaunch. One-time per Mac.
+**Claude cannot read the project drive:** grant the Claude app Full Disk Access in System Settings → Privacy & Security, then quit Claude entirely (Cmd+Q) and relaunch.
 
-**Launcher returns 403 Forbidden from AssemblyAI:** The key in `.env` is invalid, revoked, or has hit a quota. Rotate the key in the AssemblyAI dashboard, update `.env`, re-run.
+**Transcription returns 403 Forbidden from AssemblyAI:** The key in `.env` is invalid, revoked, or has hit a quota. Rotate the key in the AssemblyAI dashboard, update `.env`, re-run.
 
 **SSD disconnect / reconnect mid-session — agents keep asking for folder access:** The session's permission grant to the project folder is tied to the mount. If you unmount and remount the SSD partway through the pipeline, every subsequent agent session will need you to re-select the workspace folder, and any in-flight tool calls may fail. **Keep the SSD continuously mounted across the pipeline.** If a remount is unavoidable, expect to re-grant folder access on each agent's first turn, and verify the project's `pipeline-state.json` is intact before continuing.
 
 **Transcription Agent skips files unexpectedly:** It skips audio files that already have a matching .txt in `transcripts/text/`. To force re-transcription, delete or rename the existing .txt first.
 
-**Creative Context Agent says "audio detected without transcripts":** Run the Transcription Agent first using the launch prompt the agent gave you. Then return to Creative Context and re-launch.
+**Creative Context Agent says "audio detected without transcripts":** Tell the agent to run the transcription (Step 0) now, then carry on with Creative Context.
 
-**Creative Context Discovery doesn't find Drive/Gmail content:** Check that the Google Drive and Gmail MCP connectors are connected to the session's host (Cowork or Claude Code). If not, connect them or paste the relevant docs manually — Discovery falls back gracefully.
+**Creative Context Discovery doesn't find Drive/Gmail content:** Check that the Google Drive and Gmail MCP connectors are connected in Claude Code. If not, connect them or paste the relevant docs manually — Discovery falls back gracefully.
 
 **Transcript Agent or Synthesis Agent surfaces a stale-state warning:** An upstream agent has run since this agent last did. Either re-run from the upstream version (the warning's recommendation), or proceed with the mismatch acknowledged. The warning includes both options.
 
-**Synthesis Agent flags missing files:** Each speaker needs four `-v[N]` files in `handoffs/`. Go back to the Transcript Agent session for the flagged speaker and verify all files were saved at the expected version.
+**Synthesis Agent flags missing files:** Each speaker needs four `-v[N]` files in `handoffs/[project-slug]/`. Ask the agent to re-run the Orchestrator for only the flagged speaker (Step 2, "Re-run patterns"), then run Synthesis again.
 
 **Edit Agent's first pass is too short / hits target on first try:** The agent is treating the act's first build as a draft instead of an over-inclusive rough cut. Per act, the wide build (Timeline + Cuts) should run ~1.5×–2× target; winnowing happens later by Cutting to the Cuts bin, not by pre-trimming. Quotes should be wide-tagged.
 

@@ -1,17 +1,15 @@
 # Edit-stage kickoff
 
-How to start the redesigned **Edit Agent + live viewer** on a project that has
-already cleared the upstream pipeline. This is the act-by-act live-partner flow
-(merged to `main` 2026-07-02) — see `SPEC-viewer-edit-redesign.md` and
-`SKILL-edit.md`.
+How to start the **Edit Agent + live viewer** in a fresh Claude Code session, on a
+project whose earlier steps are already done. See `SKILL-edit.md` for how the edit
+itself runs.
 
 ## When to use
-After the upstream agents (Transcript → Synthesis → Creative Context → FCPXML
-Params) have run and written their handoffs to the project's SSD
-folder. Those steps are unchanged by this redesign. This note covers only the
-**edit stage**, which runs here (a Claude Code session on the branch) because the
-redesigned flow needs a persistent local app + an agent that reads/writes disk —
-the model we moved to, off Cowork's chat artifact.
+When the edit starts in its own session: coming back to a project on another day,
+or after an earlier session's context was summarized. (When the whole pipeline has
+run in one session, the agent builds and serves the viewer itself and carries
+straight on; you do not need this file.) The Transcript, Synthesis, Creative Context
+and FCPXML Params steps must have written their handoffs to the project folder.
 
 ## Prereqs
 - Upstream handoffs are on the mounted SSD under `<ssd-root>/handoffs/` (slugged

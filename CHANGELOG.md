@@ -213,9 +213,20 @@ still open; C1–C11 were noticed while fixing and are not fixed). No new editor
   described once, as optional. Removed: SKILL-fcpxml's claim that UID-stable references
   prevent duplicates, "the editor never imports pipeline XMLs directly", and the
   "superseded" and "historical detail" blocks in the Params file.
-- Deliberately untouched, pending B-decisions: lesson-to-rule
-  thresholds, version-footer bumps and the linter rule, the Coach's role, the multicam import
-  text, the Cowork premise of the Transcription file, and the guide's session model.
+- **B9 and B10 decided — Claude Code only, one session by default.** Jeff no longer uses
+  Cowork for any step. `SKILL-transcription.md` is rewritten: the agent confirms the file
+  list with Jeff (a paid call), runs `scripts/transcribe.py` itself in the background and
+  reads its printed result; handing Jeff a Terminal command is the fallback when the run is
+  blocked. Creative Context runs the transcription step itself when it finds audio without
+  transcripts. `editing-session-guide.md` is rewritten around one session: one opening
+  prompt, a resume prompt, stated conditions for starting a fresh session, models chosen
+  once (sub-agents launched on the faster model — now stated in the Orchestrator), the
+  three-session grouping and per-step prompts removed. `SKILL.md` gains "Where the Pipeline
+  Runs" in place of "Running in Cowork vs n8n", a corrected repo location and setup steps.
+  `README.md` is rewritten from scratch for the current setup. Every remaining Cowork
+  reference in the agent files is gone except the frozen `SKILL-edit-pipeline.md`.
+- **All ten B-decisions are closed.** Open items are the C-list in
+  `skill-review-2026-11-30.md`.
 
 ## v5.17 — Valley Community Response: Jeff's editing method, recurring ideas, TC offset — 2026-10-26
 

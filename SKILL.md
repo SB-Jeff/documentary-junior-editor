@@ -103,8 +103,8 @@ Transcription Agent      →  transcripts/text/[speaker].txt + transcription-sum
 Creative Context Agent   →  Phase 0 — Discovery (Drive + Gmail)
                             creative-brief-summary-v[N].md + act-structure-v[N].md  ← Jeff approves
         ↓
-Orchestrator Agent       →  launches parallel sub-agents (single Cowork session,
-                            replaces v5.4 N+1-session manual fan-out)
+Orchestrator Agent       →  launches the sub-agents below in parallel and
+                            validates what they write
         ↓
 ┌───────────────────────────────────────────────────────────────┐
 │  Parallel sub-agents launched by Orchestrator                 │
@@ -191,10 +191,9 @@ agent writes to this file on emit, recording which upstream versions it consumed
 During orchestrated fan-out, sub-agents do not write this file — the Orchestrator is
 the single writer for their entries.
 
-In Cowork today, stale-state warnings are surfaced to Jeff so he can decide pace and
-order. In the n8n + Claude API build (Phase 4 of the storyboard-ops roadmap), the same
-file becomes the orchestrator's work queue and the cascade automates. The skill is
-identical in both worlds; only the orchestrator differs.
+Stale-state warnings are surfaced to Jeff so he can decide pace and order. (In the
+planned n8n + Claude API build, the same file becomes the work queue and the cascade
+automates; the skill files are the same either way.)
 
 The schema:
 
@@ -257,7 +256,7 @@ documentary-junior-editor/
 ├── quotes-viewer-roadmap.md        ← viewer change queue (Skill Review writes; viewer dev consumes)
 ├── CHANGELOG.md                    ← version history
 ├── .env                            ← ASSEMBLYAI_API_KEY=... (gitignored, per-Mac)
-├── start-editing                   ← one-command host-side launcher (no extension)
+├── start-editing                   ← Terminal launcher for the transcription (fallback; the agent normally runs transcribe.py itself)
 ├── design-samples/                 ← reference fixtures for skill implementation
 │   └── single-clip/                ← Ben + Sample (Nanos 2026 Boston) — single-clip FCPXML reference
 ├── reference-examples/             ← knowledge base of completed projects
@@ -267,7 +266,7 @@ documentary-junior-editor/
 │       ├── lessons-learned.md
 │       └── transcripts/            ← present for most projects
 └── scripts/
-    ├── transcribe.py               ← audio → transcripts + word timings (AssemblyAI; run on the host via start-editing)
+    ├── transcribe.py               ← audio → transcripts + word timings (AssemblyAI)
     ├── fill_timecodes.py           ← writes segment + quote timecodes from the word timings
     ├── validate_timecodes.py       ← timecode-sanity gate on tagged quotes
     ├── generate_quotes.py
@@ -296,6 +295,7 @@ reads from and writes to this folder.
 ```
 [Project Name]/
 ├── documentary-junior-editor/      ← copy of skill folder for this project
+├── transcripts/audio/              ← interview audio, one file per subject (+ optional names.json)
 ├── transcripts/text/               ← raw interview transcripts (one per interview)
 ├── transcripts/words/              ← word-level timings for each transcript (segment timecodes are computed from these)
 ├── xml/                            ← source FCPXMLs with captions + generated paper cuts
@@ -405,7 +405,7 @@ After every completed project, the Skill Review Agent automatically:
 2. Updates any SKILL files that need to change based on lessons learned
 3. Updates CHANGELOG.md with a summary of what changed
 
-The GitHub repo (storyboard-ops/skills/) is the single source of truth for the knowledge base.
+The GitHub repo (`SB-Jeff/documentary-junior-editor`, cloned at `~/Desktop/documentary-junior-editor`) is the single source of truth for the knowledge base.
 After updates, commit and push to GitHub. When you copy the skill folder to a new project,
 run `git pull` first to ensure you have the full knowledge base including all past projects —
 regardless of which computer you are working on.
@@ -424,19 +424,15 @@ Before starting a new editing session:
    Always pull from the repo — never from a previous project folder. This ensures you
    always have the latest skill files regardless of which Mac you're on.
 
-2. **One-time per Mac: grant Claude Full Disk Access.** macOS otherwise blocks the
-   Cowork sandbox from reading external SSDs (the Read tool works through Cowork's
-   broker, but the Bash sandbox bind-mount fails with "Could not open source
-   directory" until Full Disk Access is granted). Open *System Settings → Privacy
-   & Security → Full Disk Access*, add Claude, toggle it ON, then quit and relaunch
-   Claude. Verify by running `ls /sessions/.../mnt/` from the Bash tool — the SSD
-   project folder should appear.
+2. **Mount the project SSD and check Claude can read it.** If Claude cannot list or
+   read the project folder on an external drive, grant the Claude app Full Disk
+   Access (*System Settings → Privacy & Security → Full Disk Access*, add Claude,
+   toggle it on, quit and relaunch Claude). That is a one-time step per Mac.
 
 3. **One-time per Mac: create `documentary-junior-editor/.env`.** A single line:
    `ASSEMBLYAI_API_KEY=<your-key>`. The key comes from the AssemblyAI dashboard
    at https://www.assemblyai.com/app/account. The `.env` file is gitignored and
-   read by `scripts/transcribe.py` via python-dotenv. There is no git-crypt
-   step in v5.1+.
+   read by `scripts/transcribe.py` via python-dotenv.
 
 4. **Confirm required files are present** in the project folder. The Transcription Agent
    handles the audio-to-text path; the rest you provide:
@@ -451,57 +447,46 @@ Before starting a new editing session:
      Discovery searches Google Drive and Gmail for these automatically — you can also
      drop them into the project folder if discovery isn't connected.
 
-5. **Start a Creative Context Agent session** in Cowork.
-   - Point Cowork at the project folder on your SSD.
-   - On launch, the Creative Context Agent checks for audio without transcripts.
-     If found, it pauses and gives you the launch prompt for the Transcription Agent.
-     Run that in a separate Cowork session, then return.
-   - With transcripts present, Creative Context runs Phase 0 — Discovery (Drive + Gmail
-     search for project context), then iterates with you on the act structure until
-     approved.
+5. **Open a Claude Code session on the project folder and start.** One session
+   runs the whole pipeline by default; `editing-session-guide.md` has the opening
+   prompt and says when to start a fresh session.
+   - If there is audio without transcripts, the Transcription Agent's step runs
+     first: it confirms speaker names with you, runs the transcription, and
+     reports.
+   - Creative Context then runs Phase 0 — Discovery (Drive + Gmail search for
+     project context) and iterates with you on the act structure until approved.
    - All outputs are versioned (`creative-brief-summary-v[N].md`, `act-structure-v[N].md`)
      and tracked in `pipeline-state.json`.
 
-6. **The pipeline cascades from there.** FCPXML Params Agent and one Transcript Agent per
-   interview run in parallel. Synthesis Agent merges. Edit Agent and FCPXML Agent run as
-   a multi-round loop until the cut is right. Skill Review Agent runs at the end to
-   capture lessons and update the knowledge base.
+6. **The pipeline continues from there in the same session.** The Orchestrator
+   launches the FCPXML Params Agent and one Transcript Agent per interview as
+   parallel sub-agents. Synthesis merges. The Edit Agent works with you until the
+   cut is right, launching the FCPXML Agent as a sub-agent each time you export.
+   Skill Review runs at project close to carry lessons into the skill and add the
+   project to the knowledge base.
 
-   In Cowork today, each agent is a separate session — handoff documents and
-   `pipeline-state.json` are the shared memory. In n8n + Claude API (Phase 4 of the
-   storyboard-ops roadmap), the same `pipeline-state.json` becomes the orchestrator's
-   work queue and the cascade automates.
+   The project folder is the shared memory: handoff documents and
+   `pipeline-state.json` carry everything a later step, or a fresh session, needs.
 
 ---
 
-## Running in Cowork vs n8n
+## Where the Pipeline Runs
 
-This skill is designed to work in both environments:
+**Claude Code (current).** Jeff runs every step in Claude Code, by default in a
+single session. Each step follows its own `SKILL-*.md` file. Three agents run as
+sub-agents launched by another: the Transcript Agents and the FCPXML Params Agent
+(by the Orchestrator) and the FCPXML Agent (by the Edit Agent, on each export).
+The main session runs on the most capable model; sub-agents are launched on the
+model named in their SKILL frontmatter. A step can also be run in a session of its
+own — every handoff document closes with a "Next agent + launch prompt" footer for
+that case.
 
-**Cowork (current):** Each agent in the pipeline is a separate Cowork session (the
-Orchestrator at Step 2 is the exception — it launches the Transcript and FCPXML Params
-Agents as parallel sub-agents within one session). The
-Transcription Agent runs first when audio is present. The Creative Context Agent then
-runs Discovery + brief construction. After Creative Context, the FCPXML Params Agent and
-each Transcript Agent (one per interview) run in parallel — these can be run in any
-order since they're independent. Then Synthesis Agent merges. Edit Agent and FCPXML
-Agent run as a multi-round loop until the cut is approved. Skill Review Agent runs at
-the end. The project folder (with `pipeline-state.json` as the spine) is the shared
-memory between sessions.
-
-Every agent declares its required model in its SKILL frontmatter. Every handoff document
-closes with a "Next agent + model + launch prompt" footer so you copy-paste the next
-session's prompt and pick the right model from muscle memory.
-
-**n8n + Claude API (Phase 4 build):** The pipeline runs automatically. n8n reads
-`pipeline-state.json` as the work queue, calls agents via the Claude API with the model
-declared in each SKILL frontmatter, runs Transcript Agents and the FCPXML Params Agent in
-parallel, fans in at the Synthesis Agent, pauses at human-in-the-loop points, and
-notifies Jeff via the dashboard. The SKILL files, handoff document structure, and
-`pipeline-state.json` schema are identical — only the orchestration mechanism changes.
-
-The v5.0 skills are backward-compatible with Cowork. The Cowork workflow serves as a
-fallback if n8n has issues.
+**n8n + Claude API (planned).** The pipeline would run automatically: n8n reads
+`pipeline-state.json` as the work queue, calls each agent through the Claude API,
+runs the Transcript Agents and the FCPXML Params Agent in parallel, pauses at the
+human-in-the-loop points, and notifies Jeff. The SKILL files, handoff documents
+and `pipeline-state.json` schema are the same; only what launches the agents
+changes.
 
 ---
 

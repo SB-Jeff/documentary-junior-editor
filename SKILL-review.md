@@ -356,7 +356,7 @@ for:
 - New API capabilities (e.g., extended thinking, computer use, parallel
   tool use, vision capabilities)
 - New agent SDK features
-- New Cowork / Claude Code features (sub-agents, scheduled tasks,
+- New Claude Code features (sub-agents, scheduled tasks,
   artifacts as input/output surfaces, plugin marketplaces)
 - Pricing / context window changes that affect orchestration tradeoffs
 
@@ -365,7 +365,7 @@ change the design of?
 
 ### Check 2 — MCP and connector ecosystem
 
-Search the Cowork MCP registry and connector list for new tools
+Search the MCP registry and connector list for new tools
 relevant to the pipeline's needs:
 
 - File / storage connectors (alternatives to current Drive / Box flows)
@@ -391,7 +391,7 @@ now possible:
   efficient?
 - Could the entire pipeline run end-to-end via n8n + Claude API now
   that more building blocks exist? What's the current gap between
-  Cowork orchestration and full automation?
+  running it in Claude Code and full automation?
 
 ### Capability Audit output
 

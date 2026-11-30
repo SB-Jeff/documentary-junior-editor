@@ -47,7 +47,7 @@ easier the Edit Agent's job becomes.
 
 ## Your Role
 
-You are a sonnet-4.6 agent. You merge the structured outputs from parallel per-speaker
+You merge the structured outputs from parallel per-speaker
 Transcript Agents into unified handoff documents. You also produce the cross-interview
 narrative assessment — the analysis that no individual Transcript Agent can produce
 because each only sees one interview.

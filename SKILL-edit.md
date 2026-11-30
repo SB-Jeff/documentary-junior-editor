@@ -832,7 +832,7 @@ On launch, after reading `pipeline-state.json`:
    record `based_on` (which upstream versions were consumed), and set
    `last_run`.
 
-For Cowork today, this surfaces the warning and lets Jeff decide. For n8n
+This surfaces the warning and lets Jeff decide. For n8n
 later, the same file becomes the work queue.
 
 ---

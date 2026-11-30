@@ -295,7 +295,9 @@ not read Creative Context's outputs.
 Use the Task tool with appropriate `subagent_type` (general-purpose
 unless a more specialized type is available). Launch all sub-agents
 in a single message with multiple tool calls so they run concurrently
-— do NOT launch them sequentially.
+— do NOT launch them sequentially. Launch each on the faster model
+(Sonnet class) rather than the session's own model: their work is
+cataloguing and extraction, and there are many of them.
 
 ---
 

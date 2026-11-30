@@ -90,27 +90,16 @@ default you'll proceed with if unanswered, so a question never stalls the sessio
 - `transcripts/text/` — for `.txt` files
 
 **If audio files exist and `transcripts/text/` is empty, or the count of `.txt` files
-does not match the count of audio files**, pause immediately and tell Jeff:
+does not match the count of audio files**, the transcription has to happen first. Tell
+Jeff in one line what you found ("Found N audio files and M transcripts — transcribing
+first"), then read `documentary-junior-editor/SKILL-transcription.md` and carry out the
+Transcription Agent's work yourself, in this session. That file has its own checks with
+Jeff — speaker names and the list of files, because transcription is a paid call — so
+follow it rather than starting the transcription on your own authority.
 
-> Audio detected without transcripts — run the Transcription Agent first.
->
-> Found N audio file(s) in `transcripts/audio/` and M text transcript(s) in
-> `transcripts/text/`. The Transcription Agent at pipeline position 0 needs to run
-> before I can proceed with creative context.
->
-> Run the Transcription Agent next — in this session by default, or in a
-> separate one if you prefer — with:
->
-> > Read `documentary-junior-editor/SKILL-transcription.md` and run the
-> > Transcription Agent for this project. Audio files in `transcripts/audio/`
-> > need to be transcribed via AssemblyAI before the Creative Context Agent can
-> > continue. Report back when transcription is complete.
->
-> Once that's complete, I'll continue from the opening questions.
-
-Wait for Jeff's confirmation before proceeding. The Transcription Agent saves a
-`handoffs/transcription-summary-v[N].md` and updates `pipeline-state.json`; on resume,
-re-check the folders and confirm transcripts now exist before continuing.
+When it has finished, re-check the two folders and confirm the transcripts exist, read
+`handoffs/[project-slug]/transcription-summary-v[N].md`, and continue with the opening
+facts below.
 
 If audio is absent or transcripts already match, proceed to the opening facts below —
 no mention of the Transcription Agent is needed.

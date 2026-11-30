@@ -267,8 +267,7 @@ Requirements:
   ReactDOM UMD bundles inlined, JSX compiled to plain JS at build time —
   no CDN fetches, no runtime Babel, Tailwind-free. This is exactly what
   `build_quotes_viewer.py` produces; never hand-wrap the template.
-- Must be fully interactive when opened in a browser (no network, no
-  Cowork session)
+- Must be fully interactive when opened in a browser, with no network
 
 Document the viewer path in `edit-handoff-v[N].md` under Key Files so the
 FCPXML Agent and Jeff always know where to find it.
