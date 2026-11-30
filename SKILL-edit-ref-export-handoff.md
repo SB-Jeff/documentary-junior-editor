@@ -308,4 +308,4 @@ reviewer (or Jeff) can act on is the whole requirement. The uploaded
 
 ---
 
-*Edit Agent reference — documentary-junior-editor v5.17. Opened from `SKILL-edit.md`.*
+*Edit Agent reference — documentary-junior-editor. Opened from `SKILL-edit.md`.*

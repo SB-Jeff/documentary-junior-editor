@@ -525,4 +525,4 @@ Update `handoffs/[project-slug]/pipeline-state.json`.
 
 ---
 
-*Orchestrator Agent — documentary-junior-editor v5.17. Read `SKILL.md` first for pipeline overview and folder structure.*
+*Orchestrator Agent — documentary-junior-editor. Read `SKILL.md` first for pipeline overview and folder structure.*

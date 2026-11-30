@@ -488,8 +488,7 @@ This is a hard requirement, not a courtesy. The sequence:
 1. **Determine the proposed changes** from Phase 1, 2, and 3 findings —
    but do not apply anything yet.
 2. **Run the drift linter:** `python3 scripts/lint_skill_drift.py`. It
-   checks version footers, agent counts, dead file references, and
-   retired symbols. Fold any findings into your proposed changes.
+   checks agent counts, dead file references, and retired symbols. Fold any findings into your proposed changes.
 3. **Present the proposed edits to Jeff IN CHAT, one at a time.** Each is
    a summary plus a diff-style before/after (the exact text being replaced
    and the exact text replacing it). Show one edit, wait for Jeff to
@@ -541,12 +540,15 @@ approved-and-applied changes only — never on proposals.
 ### Versioning
 
 After any skill file changes:
-1. Increment the version footer in the affected file
-2. Add or extend the CHANGELOG.md entry for this release
-3. Bump the version in the master `SKILL.md` header line
+1. Add or extend the CHANGELOG.md entry for this release
+2. Bump the version in the master `SKILL.md` header line
    (`### Version X.Y | Month Year`) if this is a release-level update
-   (vs. a patch documenting a single fix). History goes in `CHANGELOG.md`
-   only.
+   (vs. a patch documenting a single fix).
+
+The version number lives only in that header and the history only in
+`CHANGELOG.md`. Do not add a version note, a date, a "new in" tag or a
+"no changes for this agent" line to any skill file: each file states its
+instructions as they are now.
 
 ---
 
@@ -778,4 +780,4 @@ Update `pipeline-state.json` to record Skill Review's run:
 
 ---
 
-*Skill Review Agent — documentary-junior-editor v5.17. Read `SKILL.md` first for the pipeline overview and folder structure. Then, before anything else from the project, read Coach's `skill-review-notes.md` if Coach ran; if it did not, read the Edit Agent's `edit-agent-lessons-v[N].md` and `drafts/edit-session-corrections.md`. Version history is in `CHANGELOG.md`.*
+*Skill Review Agent — documentary-junior-editor. Read `SKILL.md` first for the pipeline overview and folder structure. Then, before anything else from the project, read Coach's `skill-review-notes.md` if Coach ran; if it did not, read the Edit Agent's `edit-agent-lessons-v[N].md` and `drafts/edit-session-corrections.md`. Version history is in `CHANGELOG.md`.*

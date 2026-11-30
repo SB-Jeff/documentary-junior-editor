@@ -1,5 +1,4 @@
 # Documentary Junior Editor — Editing Session Guide
-### Version 5.17 | October 2026
 
 ## Overview
 
@@ -423,7 +422,7 @@ Coach can also run **between-rounds** during Step 4 — invoke it after any Edit
 **How the review runs:**
 - **Review Legibility:** the agent opens with a "What I'm reviewing" summary (inputs read, inputs absent, checks about to run) and closes by restating what it looked at — the review is not a black box.
 - **MANDATORY approval gate (Phase 6):** no SKILL file is written before Jeff approves the specific change. The agent presents the proposed edits in chat one at a time, each as a diff-style before/after, waits for approval or rejection of each before showing the next, and applies only approved edits.
-- **Drift linter:** `python3 scripts/lint_skill_drift.py` runs before proposing edits and again after applying them — version footers, agent counts, dead file references, retired symbols. All findings must be clean or explicitly acknowledged by Jeff.
+- **Drift linter:** `python3 scripts/lint_skill_drift.py` runs before proposing edits and again after applying them — agent counts, dead file references, retired symbols. All findings must be clean or explicitly acknowledged by Jeff.
 
 **Starter prompt — paste into a new session, Claude Code or Cowork (set model to Opus 4.7):**
 
@@ -543,4 +542,4 @@ git pull
 
 ---
 
-*Editing Session Guide — documentary-junior-editor v5.17. Version history is in `CHANGELOG.md`.*
+*Editing Session Guide — documentary-junior-editor. Version history is in `CHANGELOG.md`.*

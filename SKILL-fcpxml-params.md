@@ -552,4 +552,4 @@ Cowork; the agent completes in a few minutes for typical projects.
 
 ---
 
-*FCPXML Params Agent — documentary-junior-editor v5.17. Read `SKILL.md` first for pipeline overview and folder structure.*
+*FCPXML Params Agent — documentary-junior-editor. Read `SKILL.md` first for pipeline overview and folder structure.*

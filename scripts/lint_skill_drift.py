@@ -2,8 +2,9 @@
 """Drift linter for the documentary-junior-editor skill system (S2/W7).
 
 Catches the documentation-drift class found in skill-review-2026-06-10.md:
-stale version footers, wrong agent counts, references to files that don't
-exist, and retired symbols/instructions that keep resurfacing.
+wrong agent counts, references to files that don't exist, and retired
+symbols/instructions that keep resurfacing. (The version is checked only for
+being present in the SKILL.md header.)
 
 Run from the skill folder root (or pass the root as the first argument):
 
@@ -24,8 +25,7 @@ from pathlib import Path
 SKILL_GLOB = "SKILL*.md"
 GUIDE = "editing-session-guide.md"
 
-# SKILL files exempt from the version-footer sync requirement, with the
-# marker string that must appear instead (near the top of the file).
+# Frozen SKILL files, with the marker string that must appear near the top.
 FROZEN = {
     "SKILL-edit-pipeline.md": "frozen",  # v5.0 fossil; banner required (Q10)
 }
@@ -110,15 +110,15 @@ def lint(root: Path):
         text = path.read_text(encoding="utf-8", errors="replace")
         lines = text.splitlines()
 
-        # 1. Version footer sync (last 12 lines must mention the current version).
+        # 1. Frozen files must keep their banner. (There is deliberately no
+        #    per-file version check: the version lives in the SKILL.md header and
+        #    the history in CHANGELOG.md. Requiring every file to mention the
+        #    current version forced a "no changes for this agent" line into each
+        #    one on every release — removed 2026-11-30.)
         if name in FROZEN:
             head = "\n".join(lines[:40]).lower()
             if FROZEN[name] not in head:
                 findings.append((name, f"frozen file is missing its '{FROZEN[name]}' banner near the top"))
-        elif name != "SKILL.md":
-            tail = "\n".join(lines[-12:])
-            if f"v{version}" not in tail and f"Version {version}" not in tail and version not in tail:
-                findings.append((name, f"footer does not mention current version {version}"))
 
         # 2. Agent-count language.
         for i, line in enumerate(lines, 1):

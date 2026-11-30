@@ -365,9 +365,10 @@ diffs to Jeff one at a time: the before, the after, the reason. Wait for
 him to approve or reject each one before showing the next, and write only
 the ones he approved.
 
-Bump SKILL-edit.md's version footer when changes are written. Add a
-CHANGELOG.md entry describing the change and citing this project as
-source.
+Add a CHANGELOG.md entry describing the change and citing this project as
+source. Do not add a version note, a date or a "changed in" line to the skill
+file itself: the file states the rule as it is now, and the history lives in
+the changelog.
 
 ### Output 3 — Quote viewer roadmap entries
 
@@ -511,4 +512,4 @@ specific adjustments to apply. Read that before your standard inputs.
 
 ---
 
-*Editing Coach Agent — documentary-junior-editor v5.17. Read `SKILL.md` first for the pipeline overview and folder structure, and `SKILL-edit.md` to understand what you're coaching. Version history is in `CHANGELOG.md`.*
+*Editing Coach Agent — documentary-junior-editor. Read `SKILL.md` first for the pipeline overview and folder structure, and `SKILL-edit.md` to understand what you're coaching. Version history is in `CHANGELOG.md`.*

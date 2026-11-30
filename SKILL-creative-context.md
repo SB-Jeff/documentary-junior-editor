@@ -710,4 +710,4 @@ provides the launch prompt for the Synthesis Agent (sonnet-4.6) per
 
 ---
 
-*Creative Context Agent — documentary-junior-editor v5.17. Read `SKILL.md` first for pipeline overview and folder structure.*
+*Creative Context Agent — documentary-junior-editor. Read `SKILL.md` first for pipeline overview and folder structure.*

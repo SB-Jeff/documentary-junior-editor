@@ -241,4 +241,4 @@ record of the latest round; Jeff can open it in any browser at any time.
 
 ---
 
-*Edit Agent reference — documentary-junior-editor v5.17. Opened from `SKILL-edit.md`.*
+*Edit Agent reference — documentary-junior-editor. Opened from `SKILL-edit.md`.*

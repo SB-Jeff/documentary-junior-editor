@@ -239,4 +239,4 @@ Cut a frame-accurate set of cuts to land on.
 
 ---
 
-*Edit Agent reference — documentary-junior-editor v5.17. Opened from `SKILL-edit.md`.*
+*Edit Agent reference — documentary-junior-editor. Opened from `SKILL-edit.md`.*

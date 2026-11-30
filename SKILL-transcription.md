@@ -574,4 +574,4 @@ transcribe, validate, save, emit handoff, update state.
 
 ---
 
-*Transcription Agent — documentary-junior-editor v5.17. Read `SKILL.md` first for pipeline overview and folder structure.*
+*Transcription Agent — documentary-junior-editor. Read `SKILL.md` first for pipeline overview and folder structure.*

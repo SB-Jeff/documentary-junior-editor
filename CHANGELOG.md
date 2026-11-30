@@ -183,6 +183,12 @@ still open; C1–C11 were noticed while fixing and are not fixed). No new editor
   thresholds, "the first becomes a rule", and the ungated "draft a diff for every entry" are
   removed from the Coach, Skill Review and the lessons-doc instructions; the in-session
   "sighting count" is replaced by the scope.
+- **B6 decided — no version notes in skill files.** `lint_skill_drift.py` no longer requires
+  each SKILL file's last lines to mention the current version (the check that forced a "no
+  changes for this agent" line into every file on every release). The version lives in the
+  `SKILL.md` header, the history here. Coach and Skill Review are told not to add version
+  notes, dates or "new in" tags to skill files; the remaining one-line footers and the
+  guide's header no longer carry a version number.
 - Deliberately untouched, pending B-decisions: lesson-to-rule
   thresholds, version-footer bumps and the linter rule, the Coach's role, the multicam import
   text, the Cowork premise of the Transcription file, and the guide's session model.

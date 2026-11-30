@@ -2091,5 +2091,5 @@ still apply.
 
 ---
 
-*Edit Agent — documentary-junior-editor v5.17.*
+*Edit Agent — documentary-junior-editor.*
 *Read `SKILL.md` first for the pipeline overview and folder structure. Version history is in `CHANGELOG.md`.*

@@ -706,4 +706,4 @@ depends on Jeff's review of the cut in Final Cut Pro.
 them from the source format; the duplicate-media-ref-ID rule is under review
 (see `SKILL-fcpxml-params.md` Completeness Check).*
 
-*FCPXML Agent — documentary-junior-editor v5.17. Read `SKILL.md` first for pipeline overview and folder structure.*
+*FCPXML Agent — documentary-junior-editor. Read `SKILL.md` first for pipeline overview and folder structure.*
