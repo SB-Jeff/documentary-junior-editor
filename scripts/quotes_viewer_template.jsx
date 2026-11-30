@@ -1094,6 +1094,18 @@ export default function QuotesView() {
     });
   }
 
+  // ====== Overwrite guard (V2) ======
+  // A proposal never lands underneath a trim or split Jeff has open: it is
+  // HELD (a bar says so) until he saves or cancels. And any edit he made
+  // while the proposal was arriving — during a hold, or in the few seconds
+  // between the agent writing it and this page noticing — is re-applied on
+  // top of the proposal instead of being silently lost.
+  const [heldProposal, setHeldProposal] = useState(null);   // { seq, label }
+  const [keptEdits, setKeptEdits] = useState(0);            // edits re-applied at the last adoption
+  const busyRef = useRef(false);        // a trim or split panel is open (set each render)
+  const forceAdoptRef = useRef(false);  // "Show it now" — adopt even though busy
+  const recentEdits = useRef([]);       // [{ ts, mutator }] — Jeff's latest edits, replayable
+
   // Compare `step` with the step before it and show the result as marks.
   // Reads only its arguments and refs — the poll timer calls it too.
   async function loadReview(editObj, steps, step, opts) {
@@ -1227,11 +1239,28 @@ export default function QuotesView() {
       const claudeSteps = d.steps.filter((x) => x.who === "claude" && typeof x.seq === "number");
       const newest = claudeSteps.reduce((m, x) => (x.seq > (m ? m.seq : -1) ? x : m), null);
       if (newest && newest.seq > lastAdoptedClaudeSeq.current && lastAdoptedClaudeSeq.current >= 0) {
+        if (busyRef.current && !forceAdoptRef.current) {
+          // Jeff is mid-trim or mid-split: hold the proposal, don't swap the
+          // cut under him. Re-checked every poll and the moment he finishes.
+          setHeldProposal((h) => (h && h.seq === newest.seq ? h : { seq: newest.seq, label: newest.label || "a new proposal" }));
+          return;
+        }
+        forceAdoptRef.current = false;
         lastAdoptedClaudeSeq.current = newest.seq;
         let stepJson = null;
         try { stepJson = await readJson(newest.path || `${editPathOf(open)}/steps/${newest.stem}.json`); } catch (_) {}
         if (stepJson && Array.isArray(stepJson.entries)) {
-          setWorkingByRound((prev) => ({ ...prev, [idx]: JSON.parse(JSON.stringify(stepJson.entries)) }));
+          // Re-apply Jeff's edits made since just before the step was written
+          // (1.5 s covers an edit whose autosave had not reached disk yet, so
+          // the store's stale-cut check could not see it).
+          const entries = JSON.parse(JSON.stringify(stepJson.entries));
+          const since = (Date.parse(newest.created_at || stepJson.created_at || "") || Date.now()) - 1500;
+          const mine = recentEdits.current.filter((x) => x.ts > since);
+          mine.forEach((x) => { try { x.mutator(entries); } catch (_) { /* entry gone — skip */ } });
+          recentEdits.current = [];
+          setKeptEdits(mine.length);
+          setHeldProposal(null);
+          setWorkingByRound((prev) => ({ ...prev, [idx]: entries }));
           // Mark what changed (V1). The plain one-line toast is the fallback
           // when there is nothing to compare against.
           const marked = await loadReview(open, d.steps, newest, { stepJson });
@@ -1314,6 +1343,10 @@ export default function QuotesView() {
   // the persisted tweak log: entry_id, change_type, before/after state, and an
   // optional free-text note. change_type defaults to opTag when not supplied.
   const applyLocalEdit = useCallback((opTag, mutator, description, meta) => {
+    // Kept so an edit made while a proposal is arriving can be re-applied on
+    // top of it (overwrite guard).
+    recentEdits.current.push({ ts: Date.now(), mutator });
+    if (recentEdits.current.length > 200) recentEdits.current.shift();
     setWorkingByRound((prev) => {
       const tl = JSON.parse(JSON.stringify(prev[roundIndex] || []));
       mutator(tl);
@@ -1355,6 +1388,18 @@ export default function QuotesView() {
   const [splittingEntryId, setSplittingEntryId] = useState(null);
   const [splitMarkers, setSplitMarkers] = useState([]);
   const [reassigningEntryId, setReassigningEntryId] = useState(null);
+  // Overwrite guard: "busy" = a trim or split panel is open.
+  busyRef.current = !!(editingEntryId || splittingEntryId);
+  useEffect(() => {
+    if (heldProposal && !editingEntryId && !splittingEntryId) refreshEdits();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [heldProposal, editingEntryId, splittingEntryId]);
+  function showHeldProposalNow() {
+    forceAdoptRef.current = true;
+    setEditingEntryId(null); setEditCuts([]);
+    setSplittingEntryId(null); setSplitMarkers([]);
+    refreshEdits();
+  }
 
   // === Live-partner agent panel state (M5 redesign) ===
   // The old clipboard "Send batch" model is gone. The agent reads the viewer's
@@ -2702,6 +2747,11 @@ export default function QuotesView() {
             {review.readOnly && <span className="chg-b-sub"> · compared with {review.prevLabel}</span>}
           </span>
           {review.note && <span className="chg-b-note">“{review.note}”</span>}
+          {!review.readOnly && keptEdits > 0 && (
+            <span className="chg-b-kept">
+              Your {keptEdits === 1 ? "edit" : `${keptEdits} edits`} made while this arrived {keptEdits === 1 ? "was" : "were"} kept on top of it.
+            </span>
+          )}
           <div className="chg-counts">
             {reviewCounts.map((t) => <span className="chg-count" key={t}>{t}</span>)}
           </div>
@@ -4835,6 +4885,12 @@ export default function QuotesView() {
       background: var(--surface-2); }
     .chg-ghost-q { margin:2px 0 0; font-size:13.5px; line-height:1.55; color: var(--text-muted);
       text-decoration:line-through; text-decoration-color: var(--text-subtle); max-width:80ch; }
+    .chg-b-kept { font-size:12.5px; font-weight:600; color:#15803d; }
+    .chg-held { position:fixed; left:50%; transform:translateX(-50%); bottom:18px; z-index:80; max-width:min(720px, calc(100vw - 32px));
+      display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; padding:10px 14px; font-size:13px; line-height:1.45;
+      background:#ede9fe; border:1px solid #c4b5fd; border-left:4px solid #6d28d9; border-radius:10px;
+      box-shadow:0 10px 30px rgba(0,0,0,.18); color: var(--text); }
+    .chg-held span { flex:1 1 300px; min-width:0; }
     .chg-flash { animation: chgFlash 1.3s ease-out; }
     @keyframes chgFlash { 0% { box-shadow:0 0 0 3px #6d28d9; } 100% { box-shadow:0 0 0 3px rgba(109,40,217,0); } }
     .tb-step-note { font-size:12px; color: var(--text-muted); line-height:1.4; }
@@ -4854,6 +4910,16 @@ export default function QuotesView() {
           <span className="hdr-grow"></span>
           <button onClick={restoreStep}>Restore as new step</button>
           <button className="primary" onClick={backToNow}>Back to now</button>
+        </div>
+      )}
+      {heldProposal && (
+        <div className="chg-held" role="status">
+          <span>
+            Claude has a new proposal: <b>{heldProposal.label}</b>. It is waiting while you
+            finish this {splittingEntryId ? "split" : "trim"} — {splittingEntryId ? "split or cancel and it loads" : "save or cancel and it loads, with your trim kept"}.
+          </span>
+          <button className="chg-btn" onClick={showHeldProposalNow}
+            title="Loads the proposal now and drops what is unsaved in the open panel">Show it now (drops the unsaved {splittingEntryId ? "split" : "trim"})</button>
         </div>
       )}
       {renderReviewBanner()}
