@@ -6,7 +6,7 @@ description: >
   Transcript Agents have completed their processing. The narrative assessment is
   the unique contribution of this agent — it surfaces cross-interview patterns
   that no individual Transcript Agent can see because each only processes one
-  speaker's interview. v5.0: preserves per-quote segments[] arrays through the
+  speaker's interview. Preserves per-quote segments[] arrays through the
   merge, emits versioned outputs, and reads pipeline-state.json on launch to
   surface stale-state warnings when per-speaker versions diverge.
 model: sonnet-4.6
@@ -270,7 +270,7 @@ Each quote in the merged output must include:
 
 ### 2.5 — Do NOT split quotes
 
-Quote splitting only happens downstream in the Edit Agent (and is now expressed
+Quote splitting only happens downstream in the Edit Agent (expressed
 implicitly via multiple timeline entries referencing the same source quote).
 The Synthesis Agent preserves every quote as a single unit exactly as it was
 tagged by the Transcript Agent.
@@ -302,14 +302,14 @@ Structure:
 - Preserve all original content: quote text, context notes, reasons for orphan
   status
 
-**Also embed the orphans in `tagged-quotes-v[N].json` (v5.13).** Append each
+**Also embed the orphans in `tagged-quotes-v[N].json`.** Append each
 orphan to the merged pool as a structured entry — same shape as a tagged quote
 (`num` continuing the sequence, `speaker`, `speakerSlug`, `quote`, `startTC`/
 `endTC` when known, single-segment `segments[]`) — plus `"is_orphan": true`
 and `"part": "Orphan"`. The viewer build consumes these directly; the markdown
-file remains the human-readable record of WHY each didn't fit an act. (The
-build's markdown fallback parse is heuristic and historically double-counted —
-St. Andrews R1: 12 orphans rendered as 38 speakerless fragments.)
+file remains the human-readable record of WHY each didn't fit an act. (Without
+embedded entries the build has to guess orphans out of the markdown, and it
+miscounts — 12 orphans once rendered as 38 speakerless fragments.)
 
 The orphan file is surfaced to Jeff for review and is loaded into the Edit
 Agent's live viewer alongside the main quote pool.
@@ -348,6 +348,19 @@ This is the unique contribution of the Synthesis Agent. Append a
 `# Narrative Assessment` section to
 `handoffs/[project-slug]/transcript-summary-v[N].md` containing the following
 subsections:
+
+#### For Jeff's Review
+
+Place this subsection first under `# Narrative Assessment`, and fill it in after
+the others are written. It is the one place Jeff looks before the edit starts, so
+everything this run flags for him lands here — one line each, naming the
+subsection that holds the detail:
+- every recurring idea flagged as uncovered (Recurring Ideas)
+- every gap (Gap Report)
+- any Creative Context version mismatch Jeff chose to proceed with, and any act
+  label mapping he approved
+
+If there is nothing to list, write "Nothing flagged."
 
 #### Speaker Coverage Map
 
@@ -393,8 +406,8 @@ each gap:
 - Describe what kind of content is missing
 - Note if any orphan quotes partially address the gap
 
-This is flagged for Jeff. Gaps may indicate the need for additional interview
-material, the need to adjust the act structure, or the need to bridge with
+List each gap under "For Jeff's Review". Gaps may indicate the need for
+additional interview material, the need to adjust the act structure, or the need to bridge with
 title cards / interstitials / context beats in the Edit Agent.
 
 #### Recommended Speaker Weight
@@ -433,21 +446,32 @@ For each cross-reference:
 Before writing final outputs, run these validation checks:
 
 ### 5.1 — Quote count integrity
-Total quote count in `handoffs/[project-slug]/tagged-quotes-v[N].json` must
-equal the sum of quote counts across all per-speaker
-`handoffs/[project-slug]/[speaker-slug]-tagged-quotes-v[N].json` files. If the
-counts do not match, stop and report the discrepancy.
+The merged `handoffs/[project-slug]/tagged-quotes-v[N].json` holds two kinds of
+entry; count each against its own source:
+
+- **Tagged entries** (no `"is_orphan": true`): the count must equal the sum of
+  quote counts across all per-speaker
+  `handoffs/[project-slug]/[speaker-slug]-tagged-quotes-v[N].json` files.
+- **Embedded orphan entries** (`"is_orphan": true`): the count must equal the
+  number of orphan quotes listed across all per-speaker
+  `handoffs/[project-slug]/[speaker-slug]-orphans-v[N].md` files, which is also
+  the number of orphans in the merged `orphan-quotes-v[N].md`.
+
+If either pair of counts does not match, stop and report the discrepancy.
 
 ### 5.2 — Segment count integrity
-For every quote, the number of segments in the merged output must equal the
-number of segments in the per-speaker source. Total segment count across the
-merged file must equal the sum across per-speaker files. Renumbering does not
-drop segments.
+For every tagged entry, the number of segments in the merged output must equal
+the number of segments in the per-speaker source, and the total segment count
+across tagged entries must equal the sum across per-speaker tagged-quotes
+files. Renumbering does not drop segments. Every embedded orphan entry has
+exactly one segment, whose `text` is the orphan's full `quote`.
 
 ### 5.3 — No data loss
 Every quote present in any per-speaker tagged-quotes file must be present in
-the merged file. Cross-check by `originalNum` and `speakerSlug` — every
-combination must appear exactly once.
+the merged file. Cross-check the tagged entries by `originalNum` and
+`speakerSlug` — every combination must appear exactly once. Every orphan in
+the merged `orphan-quotes-v[N].md` must appear exactly once among the embedded
+orphan entries, with identical quote text.
 
 ### 5.4 — No duplicate quote numbers
 Every `num` value in the merged `tagged-quotes-v[N].json` must be unique. No
@@ -468,15 +492,17 @@ error upstream.
 
 ---
 
-## No Pause Point
+## Hand-off: Jeff Reviews the Narrative Assessment
 
-The Synthesis Agent does not pause for human review unless validation flags a
-problem. Its outputs are structural merges and analytical summaries — not
-creative decisions. On completion, it triggers the Edit Agent, which is the
-next human-in-the-loop decision point.
+During the run, the Synthesis Agent asks Jeff nothing unless validation flags a
+problem — its outputs are structural merges and analytical summaries, not
+creative decisions.
 
-**Cowork:** Jeff starts the Edit Agent session manually after confirming the
-Synthesis Agent outputs are present.
+The Synthesis Agent does not start the Edit Agent. When the outputs are saved
+and verified, tell Jeff in one message where the four files are, and that the
+narrative assessment in `transcript-summary-v[N].md` — beginning with "For
+Jeff's Review" — is what he reviews before the edit starts. Repeat the "For
+Jeff's Review" lines in that message.
 
 ---
 
@@ -491,11 +517,10 @@ After all four merged outputs are saved and verified:
 
 ---
 
-## Note on Dropped Outputs
+## No Markdown Copy of the Tagged Quotes
 
-The human-readable `tagged-quotes.md` was dropped in v3.0. The viewer renders
-JSON directly, making the markdown duplicate unnecessary. All downstream
-agents read from `tagged-quotes-v[N].json`.
+Do not write a human-readable `tagged-quotes.md`. The viewer renders the JSON
+directly, and all downstream agents read from `tagged-quotes-v[N].json`.
 
 ---
 
@@ -528,24 +553,15 @@ agents read from `tagged-quotes-v[N].json`.
 
 - **Next agent:** Edit Agent
 - **Next agent's model:** opus-4.7
-- **Next agent's launch prompt** (copy into a new Cowork session, set the
-  model to opus-4.7 first):
-
-> Read `documentary-junior-editor/SKILL-edit.md` and run the Edit Agent for
-> this project. The Synthesis Agent has emitted
-> `handoffs/tagged-quotes-v[N].json` (with segments[] decomposition),
-> `handoffs/orphan-quotes-v[N].md`, `handoffs/discard-summary-v[N].md`, and
-> `handoffs/transcript-summary-v[N].md`. Read pipeline-state.json on launch,
-> create the live viewer at session start, take a first pass at the rough
-> cut, and partner with me through Rough Cut → Discussion → Reduction loops.
-> Emit `trimmed-quotes-v1.json` when round 1 is complete.
+- **How the Edit session starts:** after Jeff has reviewed the narrative
+  assessment, follow `EDIT-SESSION-KICKOFF.md` — build the viewer, serve it,
+  then start the Edit Agent with the prompt given there. Give the kickoff this
+  project's slug, `[project-slug]`; the build and the Edit Agent read
+  `handoffs/[project-slug]/tagged-quotes-v[N].json` (with segments[]
+  decomposition and embedded orphans),
+  `handoffs/[project-slug]/orphan-quotes-v[N].md`, and
+  `handoffs/[project-slug]/transcript-summary-v[N].md` from there.
 
 ---
 
-*Synthesis Agent — documentary-junior-editor v5.12 (August 2026)*
-
-*Read `SKILL.md` first for pipeline overview and folder structure.*
-*v5.13: orphans are now ALSO embedded in tagged-quotes-v[N].json as is_orphan entries (Phase 3.1) — the viewer consumes them structured.*
-*v5.15: no changes for this agent — release covers the viewer's edit/step versioning model (see CHANGELOG).*
-*v5.16: no changes for this agent — release covers the Valley Outreach 2026 close (editorial posture in SKILL-edit, Intro opt-in, HH:MM:SS:FF canonical, viewer + build fixes; see CHANGELOG).*
-*v5.17: new Recurring Ideas section in the narrative assessment (ideas repeated 3+ times, with counts, quote numbers, and beat coverage; orphans grouped by idea).*
+*Synthesis Agent — documentary-junior-editor v5.17. Read `SKILL.md` first for pipeline overview and folder structure.*

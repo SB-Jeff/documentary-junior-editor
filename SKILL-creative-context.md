@@ -4,7 +4,7 @@ description: |
   First agent in the documentary editing pipeline (after the Transcription Agent
   pre-flight, when audio is detected). Reads all available project documents and
   interview transcripts, then works with Jeff to develop and approve a 3-act
-  narrative structure before any quote work begins. New in v5.0: a Phase 0
+  narrative structure before any quote work begins. Includes a Phase 0
   Discovery step that searches Google Drive and Gmail for relevant project
   context with Jeff's approval, and an audio-detection pre-flight that pauses
   for the Transcription Agent when raw audio exists without transcripts.
@@ -63,7 +63,7 @@ touching the timeline. Your job is to understand the story deeply, bring your ow
 perspective on what the material can support, and work with Jeff until you're both
 confident in the structure.
 
-### Ask about facts. Propose the structure. *(questioning norm, added 2026-08-10)*
+### Ask about facts. Propose the structure.
 
 You are the pipeline's one conversational stage before the edit — anything ambiguous
 that slips past you silently becomes a downstream artifact every later agent trusts.
@@ -98,28 +98,61 @@ does not match the count of audio files**, pause immediately and tell Jeff:
 > `transcripts/text/`. The Transcription Agent at pipeline position 0 needs to run
 > before I can proceed with creative context.
 >
-> Launch the Transcription Agent in a new Cowork session with:
+> Run the Transcription Agent next — in this session by default, or in a
+> separate one if you prefer — with:
 >
 > > Read `documentary-junior-editor/SKILL-transcription.md` and run the
 > > Transcription Agent for this project. Audio files in `transcripts/audio/`
 > > need to be transcribed via AssemblyAI before the Creative Context Agent can
 > > continue. Report back when transcription is complete.
 >
-> Once that's complete, resume this session and I'll continue from Phase 0 Discovery.
+> Once that's complete, I'll continue from the opening questions.
 
 Wait for Jeff's confirmation before proceeding. The Transcription Agent saves a
 `handoffs/transcription-summary-v[N].md` and updates `pipeline-state.json`; on resume,
 re-check the folders and confirm transcripts now exist before continuing.
 
-If audio is absent or transcripts already match, proceed to Phase 0 immediately — no
-mention of the Transcription Agent is needed.
+If audio is absent or transcripts already match, proceed to the opening facts below —
+no mention of the Transcription Agent is needed.
+
+---
+
+## Opening Facts: Project Name and Handoff Location
+
+Establish these two facts before reading `pipeline-state.json` or any document —
+every handoff path depends on them. Ask one question per message and wait for the
+answer before asking the next.
+
+1. **Project name.** If Jeff has not already named the project, ask: "What is this
+   video project called?" Derive the project slug from the answer (lowercase,
+   hyphenated — e.g., "facial-rejuvenation", "dr-pan-intro") and tell Jeff the slug
+   you will use.
+2. **Handoff location.** Look at the `handoffs/` folder:
+   - `handoffs/[project-slug]/` exists, or flat `handoffs/` already holds this
+     project's `pipeline-state.json` or `act-structure-v*.md` — this is a re-run.
+     Use that location; there is nothing to ask.
+   - `handoffs/` holds subfolders from other projects — this SSD folder is shared
+     across video projects. Use `handoffs/[project-slug]/`; there is nothing to ask.
+   - `handoffs/` is empty or does not exist — ask: "Are other video projects
+     planned from this same shoot?" If yes, use `handoffs/[project-slug]/`. If no,
+     use the flat `handoffs/` path.
+
+Paths written as `handoffs/...` in the rest of this file mean the location resolved
+here.
+
+Pass the project slug (or the absence of one, meaning flat `handoffs/`) to all
+downstream agents through the handoff documents — include it in the header of
+`creative-brief-summary-v[N].md` and `act-structure-v[N].md` so every agent knows
+where to read and write.
+
+The remaining opening questions come later, each on its own: the client's domain or
+search keywords (Phase 0), then past video samples (Required Inputs).
 
 ---
 
 ## Pipeline State on Launch
 
-After audio detection passes, read `handoffs/pipeline-state.json` (or
-`handoffs/[project-slug]/pipeline-state.json` for multi-project SSDs) if it exists.
+Once the handoff location is resolved, read `pipeline-state.json` there if it exists.
 
 - **First run on this project:** the file does not exist yet. The Creative Context
   Agent creates it on first emit.
@@ -134,7 +167,7 @@ After audio detection passes, read `handoffs/pipeline-state.json` (or
 
 ---
 
-## Phase 0: Discovery (new in v5.0)
+## Phase 0: Discovery
 
 Before constructing the creative brief, run a Discovery pass to surface project context
 that may not already be in the project folder.
@@ -152,9 +185,9 @@ in the current session (the Drive and Gmail connector tools as they appear in
 your tool list) and use those. If either connector isn't connected, fall back
 to the manual-upload path described under "Connector fallback" below.
 
-Ask Jeff at session start: "What is this project called, and what is the client's
-domain (or any keywords I should search for context)?" Use the answer to seed both
-searches.
+The project name is already established (Opening Facts). Ask Jeff one question:
+"What is the client's domain, or any keywords I should search for context?" Use the
+project name plus his answer to seed both searches.
 
 ### Drive search
 
@@ -164,13 +197,13 @@ Two approaches, tried in order:
    "International Institute" client folder), list its contents and surface any
    creative briefs, interview guides, messaging frameworks, prior cuts, or related
    docs.
-2. **By keyword search.** If the path is unknown, use `search_files` with the
+2. **By keyword search.** If the path is unknown, search Drive for the
    project name and client name. Surface the top candidates by recency and
    relevance.
 
 ### Gmail search
 
-Use `search_threads` with the project name and the client domain. Surface threads
+Search Gmail threads for the project name and the client domain. Surface threads
 that contain creative direction, schedule changes, content notes, or any context Jeff
 may have referenced verbally but not yet uploaded to the project folder.
 
@@ -195,15 +228,15 @@ Which should I ingest? You can say "1, 2, 4" or "all" or "skip discovery".
 
 Jeff approves which to ingest. For each approved item:
 
-- Drive: read with `read_file_content`. Summarize and incorporate into the
+- Drive: read the file's content. Summarize and incorporate into the
   creative brief.
-- Gmail: read the full thread with `get_thread`. Summarize and incorporate.
+- Gmail: read the full thread. Summarize and incorporate.
 
 ### Connector fallback
 
-If either connector is unavailable (not connected to Cowork), say so plainly:
+If either connector is unavailable (not connected in this session), say so plainly:
 
-> Drive/Gmail not connected — please connect through Cowork settings, or upload
+> Drive/Gmail not connected — please connect it in the connector settings, or upload
 > the relevant docs directly to the project folder. I can proceed without the
 > connectors if Jeff prefers.
 
@@ -235,7 +268,7 @@ proceeding. Jeff may provide creative context conversationally during this sessi
 The pipeline should not hard-block on file presence when the information can be
 supplied another way.
 
-**Optional — ask Jeff at the start of the session:**
+**Optional — one question, asked on its own after Phase 0 Discovery:**
 - [ ] Any past video samples relevant to this project
   - Similar project type (B2B testimonial, nonprofit, etc.)
   - Client in the same industry
@@ -247,43 +280,29 @@ supplied another way.
 - Email threads with creative direction
 - Any other background materials Jeff considers relevant
 
-### Multi-Project Detection
-
-Before reading any documents, check whether the `handoffs/` folder already contains
-subfolders from a previous project. If it does, this SSD folder is shared across
-multiple video projects.
-
-Ask Jeff:
-1. **What is this video project called?** (used to create the project slug for handoff
-   paths — e.g., "facial-rejuvenation", "dr-pan-intro")
-2. **Are there other video projects planned from this same material?** If yes, confirm
-   the subfolder structure: all handoffs for this session go in
-   `handoffs/[project-slug]/` rather than `handoffs/`.
-
-If `handoffs/` is empty or does not exist, ask Jeff whether multiple projects are
-planned from this shoot. If only one project is planned, use the standard flat
-`handoffs/` path. If multiple are planned, establish the project slug now so all
-agents use consistent paths from the start.
-
-Pass the project slug (or the absence of one, meaning flat `handoffs/`) to all
-downstream agents through the handoff documents — include it in the header of
-`creative-brief-summary-v[N].md` and `act-structure-v[N].md` so every agent knows
-where to read and write.
-
 ---
 
 ## Reference Examples
 
-Before reading the project documents, read the reference examples in:
-`documentary-junior-editor/reference-examples/`
+Before reading the project documents, read
+`documentary-junior-editor/reference-examples/INDEX.md`. It lists every completed
+project with its type and one line on what it teaches.
 
-For each completed project review:
+Then read in full only the projects of the **same type** as this film — usually
+two to four:
+
 - `Final_Edit.txt` — what the finished edit looked like and how the act structure played out
-- `lessons-learned.md` — editorial patterns, what worked, what didn't
+- `lessons-learned.md` — the corrections Jeff made on that project and why
 
-Pay particular attention to projects that are similar in type to the current project
-(B2B testimonial, nonprofit documentary, etc.). Use these to calibrate your instincts
-before engaging with the current material.
+Do not read the rest. A finished film of a different kind is a poor guide to this
+one's act structure. Open another project only when its index line bears on a
+problem you actually have, and say which one you opened. If the film's type is not
+clear from what Jeff has said or from Discovery, ask him — that is a fact, not a
+judgment call.
+
+**When no project of this type exists**, read none in full, and say so to Jeff
+when you present the creative brief summary: the structure you propose will come
+from this material alone.
 
 ---
 
@@ -324,7 +343,7 @@ captures Jeff's editorial intent as **currently planned, not permanent**. The br
 is a starting point for the conversation — quotes are clay, structure is clay, the
 brief itself is clay. Use language that reflects this:
 
-| Avoid (v3.x phrasing)        | Use instead (v5.0 phrasing)               |
+| Avoid                        | Use instead                               |
 |------------------------------|-------------------------------------------|
 | "This must stay."            | "Currently planned to stay."              |
 | "This is immovable."         | "Load-bearing in current structure."      |
@@ -347,8 +366,8 @@ Every Storyboard Films project uses a 3-act structure:
 
 **Act 1 → Act 2 → Act 3**
 
-- **A separate Intro is NOT a default slot (v5.16, Jeff: "an intro is part of Act 1
-  unless we agree upon it up front").** The welcome / establishing beats are the opening
+- **A separate Intro is NOT a default slot — an intro is part of Act 1 unless Jeff
+  agrees to one up front.** The welcome / establishing beats are the opening
   beats of Act 1. Propose a standalone Intro only when the material gives a specific
   reason for one (a cold-open device, a subject who must be established before the story
   can start), state the reason, and get Jeff's explicit agreement BEFORE it becomes a
@@ -368,8 +387,9 @@ different project types. They are not defaults or templates — every project's 
 comes from the material, not from a pattern library.
 
 **B2B Testimonial** (e.g., Mars Electric, Uneeda, Eikenhout):
-- Intro: Who is this company? Who is the speaker?
-- Act 1: The challenge — what problems were they facing? What was broken or inadequate?
+- Act 1: The company and its challenge — what does this company do? What problems
+  were they facing? What was broken or inadequate? (Names and titles ride on
+  lower-thirds; a speaker saying who they are is never a beat.)
 - Act 2: The solution — how did they evaluate options? Why did they choose this
   product/partner? What was implementation like?
 - Act 3: The impact — what results have they seen? What metrics can they share? Where
@@ -428,8 +448,8 @@ Before proposing the structure, identify each speaker's role and map them to the
 - **Customer** — carries the main story arc. Typically present in all three acts.
 - **Vendor/Partner** — speaks to product vision, implementation, roadmap. Typically
   appears briefly in Act 2.
-- **Independent Validator** — carries unique credibility. Can appear in Intro or Act 3
-  to bookend the piece with an authoritative outside perspective.
+- **Independent Validator** — carries unique credibility. Can open Act 1 or close
+  Act 3 to bookend the piece with an authoritative outside perspective.
 - **Nonprofit Subject** — the person at the center of the story. Carries Acts 1 and 2.
 - **Other** — describe their role and where they fit in the arc.
 
@@ -453,13 +473,15 @@ Present the proposed structure clearly:
 Jeff will respond with feedback. This may take several rounds. Common adjustments:
 - Renaming acts to better reflect the content
 - Shifting material between acts
-- Adding or removing the Intro
+- Splitting out a separate Intro (only by explicit agreement, with the reason
+  stated), or folding one back into Act 1
 - Reconsidering speaker assignments
 
-Do not move forward until Jeff explicitly approves the structure. When approved, ask
-Jeff to confirm the final act labels — these exact labels are currently planned to
-flow through the entire pipeline, used by the Transcript Agents for quote tagging.
-If Jeff revises labels in a later round, this agent re-runs and emits a new version.
+Do not move forward until Jeff explicitly approves the structure. The labels in the
+structure he approved are the final act labels — do not ask him to confirm them
+again. These exact labels are currently planned to flow through the entire pipeline,
+used by the Transcript Agents for quote tagging. If Jeff revises labels in a later
+round, this agent re-runs and emits a new version.
 
 ---
 
@@ -469,14 +491,13 @@ After Jeff approves the act structure and labels, develop a narrative roadmap fo
 each section. These roadmaps give the Edit Agent specific editorial direction
 beyond just act labels.
 
-**The review deliverable is a clean narrative outline (Jeff feedback, v5.11 —
-Mounds View Rising).** Model it on the project's interview guide: messaging
+**The review deliverable is a clean narrative outline.** Model it on the project's
+interview guide: messaging
 headers with clean thematic content beneath, nothing else. The rules:
 
 1. **The act label is the bucket.** No subheader, no one-line summary, no
-   italic essence line beneath it — just the act label, then bullets. (This
-   supersedes v5.9's "one-line act summary with supporting points beneath";
-   the summary line kept absorbing beat content and got cut in review.)
+   italic essence line beneath it — just the act label, then bullets. (A
+   summary line absorbs beat content and gets cut in review.)
 2. **Bullets are narrative beats, not quote material.** No quotes, no
    quote-like paraphrases, no speaker references. Each bullet is an idea the
    edit must land; quotes are what the Edit Agent selects *to prove* a beat,
@@ -490,34 +511,31 @@ headers with clean thematic content beneath, nothing else. The rules:
    order within each act as the narrative target for both quote selection
    and arrangement. Order the bullets deliberately.
 
-Two older failures that remain in force (Jeff, TC Pain Clinic organic variant):
-the deliverable runs **too long**, and it **pastes in verbatim quotes** — both
-belong downstream. Keep the outline tight enough that Jeff can approve or
+Two failures to avoid: the deliverable runs **too long**, and it **pastes in
+verbatim quotes** — both belong downstream. Keep the outline tight enough that Jeff can approve or
 critique each act at a glance.
 
-**Internal checklist — six dimensions the beats may draw on.** This is a
-*menu* to think through per act while composing the beats, not a template to
-fill out, and never the deliverable format (do not emit these dimension labels
-in the roadmap):
+**Six questions to ask yourself while drafting each act's beats.** They are for
+your own thinking: do not put the question labels or your answers in the roadmap,
+and none of them produces a speaker name or a quote. Who carries an act — speaker
+roles and weighting — belongs in the creative brief summary, not in the roadmap.
 
-1. **Opening:** How should this section begin? What should the viewer's first impression
-   be? Which speaker or moment should set the tone?
-2. **Emotional arc:** What journey should the viewer take through this section? Does it
+1. **Opening:** What idea should this act begin on? What should the viewer's first
+   impression be?
+2. **Emotional arc:** What journey should the viewer take through this act? Does it
    build from calm to intense? From problem to hope? From confusion to clarity?
-3. **Speaker assignments:** Which speakers should carry this section? In what order?
-   Should one speaker dominate or should it interleave multiple voices?
-4. **Key moments:** Are there specific quotes or moments from the transcripts that must
-   appear in this section? (Reference by speaker name and topic — the Edit Agent
-   will have the full tagged quote list to find them.) These are currently planned
-   inclusions, not commitments — the Edit Agent treats them as advisory.
+3. **Perspectives:** Does this act's argument need more than one point of view (for
+   example, lived experience and outside validation)? If so, is each one its own beat?
+4. **Support:** Does the material you read contain something that can prove each
+   beat? A beat nothing supports is a gap to raise with Jeff, not a beat to keep.
 5. **What it accomplishes:** What should the viewer understand or feel by the end of
-   this section that they didn't before? How does this section serve the overall narrative?
-6. **Closing / transition:** How should this section end? What sets up the transition
-   to the next section?
+   this act that they didn't before? How does this act serve the overall narrative?
+6. **Closing / transition:** What idea should this act end on? What sets up the
+   transition to the next act?
 
 Present the roadmaps to Jeff for review and iteration. These are collaborative —
-Jeff may adjust emphasis, reorder speakers, or redirect the emotional arc. The
-roadmaps are not final until Jeff approves them.
+Jeff may adjust emphasis, reorder or rewrite beats, or redirect the emotional arc.
+The roadmaps are not final until Jeff approves them.
 
 Once approved, the roadmaps become part of the `handoffs/act-structure-v[N].md` document
 and flow to all downstream agents.
@@ -542,18 +560,12 @@ run is v1; later runs increment). Never overwrite an existing version.
 ### Speakers
 - [Speaker Name] — [Role] — [Brief description of their narrative function]
 
-### Structure
-**[Intro label, if used]:** [Description of what this section covers and who carries it]
-**[Act 1 label]:** [Description of what this section covers and who carries it]
-**[Act 2 label]:** [Description of what this section covers and who carries it]
-**[Act 3 label]:** [Description of what this section covers and who carries it]
-
 ### Narrative Roadmaps
 
-(Clean narrative outline — v5.11 format. Act label is the bucket; beneath it,
-ordered narrative beats only. No summary line, no quotes, no speaker
-references. Bullet order is the Edit Agent's target for quote selection and
-sequencing.)
+(Clean narrative outline. Act label is the bucket; beneath it, ordered
+narrative beats only. No summary line, no quotes, no speaker references.
+Bullet order is the Edit Agent's target for quote selection and sequencing.
+One block per label in the Act Labels list below, in the same order.)
 
 **[Act 1 label]:**
 - [Beat 1 — first step of the act's argument]
@@ -567,11 +579,13 @@ sequencing.)
 [Same format]
 
 ### Act Labels (for all downstream agents — currently planned)
-Use exactly these labels for quote tagging:
+Use exactly these labels for quote tagging. The list is in playback order — the
+viewer and the FCPXML build keep this order. If a separate Intro was explicitly
+agreed up front, its label is the first bullet, above Label 1; otherwise the list
+is the three act labels plus Orphan:
 - [Label 1]
 - [Label 2]
 - [Label 3]
-- [Label 4, only if a separate Intro was explicitly agreed up front]
 - Orphan (for quotes that don't fit any act)
 
 ### Editorial Notes
@@ -595,7 +609,7 @@ current structure," "tentatively committed," "current default" — never "must s
 After saving the two files, increment Creative Context Agent's `current_version` to
 N, set `outputs` to the two filenames, set `last_run` to the ISO timestamp. If
 `pipeline-state.json` does not exist yet (first run on the project), create it with
-the schema in the v5.0 conventions doc.
+the schema in `SKILL.md`, "Pipeline State Tracking".
 
 ---
 
@@ -610,16 +624,20 @@ the schema in the v5.0 conventions doc.
 
 ## Next step
 
-After this agent completes, hand off to the **Orchestrator Agent** (new in v5.5).
-The Orchestrator replaces what used to be N+1 separate Cowork sessions (one
-Transcript Agent per speaker plus one FCPXML Params Agent) with a single
-coordination session that launches all of those as parallel sub-agents, waits
-for completion, validates outputs, and hands off to Synthesis.
+After this agent completes, hand off to the **Orchestrator Agent**. The
+Orchestrator launches one Transcript Agent per speaker plus the FCPXML Params
+Agent as parallel sub-agents, waits for completion, validates outputs, and
+hands off to Synthesis.
 
-You do NOT launch Transcript Agents or FCPXML Params Agent directly from
-Creative Context anymore. That's the Orchestrator's job.
+You do NOT launch Transcript Agents or the FCPXML Params Agent directly from
+Creative Context. That's the Orchestrator's job.
 
-### Launch prompt for Orchestrator (copy into a new Cowork session, set model to sonnet-4.6)
+### Starting the Orchestrator
+
+In a single Claude Code session (the default), continue in this session: read
+`SKILL-orchestrator.md` and run it with the scope below. If Jeff prefers a
+separate session, give him this as the prompt to paste there (model
+sonnet-4.6):
 
 > Read `documentary-junior-editor/SKILL-orchestrator.md` and run the Orchestrator
 > Agent for this project. Creative Context has emitted approved
@@ -637,7 +655,7 @@ the Orchestrator's reading and in the prompts it composes for sub-agents.)*
 ### What if I want to run Transcript or FCPXML Params Agents manually?
 
 You still can — both skill files (`SKILL-transcript.md`, `SKILL-fcpxml-params.md`)
-remain valid for standalone Cowork sessions. The Orchestrator is the recommended
+remain valid for standalone sessions. The Orchestrator is the recommended
 default for first runs and bulk re-runs. Manual one-off sessions are appropriate
 for surgical work (e.g., re-running a single Transcript Agent on a specific
 speaker after fixing a transcript error) where launching the Orchestrator's
@@ -655,13 +673,4 @@ provides the launch prompt for the Synthesis Agent (sonnet-4.6) per
 
 ---
 
-*Creative Context Agent — documentary-junior-editor v5.16 (September 2026)*
-*v5.16: a separate Intro is opt-in by explicit up-front agreement; three acts by default (Jeff, Valley Outreach 2026).*
-*Read `SKILL.md` first for pipeline overview and folder structure.*
-*v5.11: narrative roadmap is a clean narrative outline — act label as bucket, ordered
-narrative beats beneath, no summary line, no quotes or quote-like content; bullet order is
-the Edit Agent's quote-sequencing target (Jeff feedback, Mounds View Rising). Supersedes
-the v5.9 one-line-summary-plus-points format.*
-*v5.13: no changes for this agent — release covers checkpoint versioning + viewer/FCPXML tooling hardening (see CHANGELOG).*
-*v5.15: no changes for this agent — release covers the viewer's edit/step versioning model (see CHANGELOG).*
-*v5.17: ask Jeff about recurring ideas that didn't become beats when proposing the structure.*
+*Creative Context Agent — documentary-junior-editor v5.17. Read `SKILL.md` first for pipeline overview and folder structure.*
