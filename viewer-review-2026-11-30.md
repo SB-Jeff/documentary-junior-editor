@@ -270,14 +270,14 @@ is named.
 - **Suggested fix:** the closed card gets two buttons, Trim and Split, each
   opening the card in that mode; closed split parts carry the tag.
 
-### V19. Two different things are both called "edit" in the header — small
+### V19. Two different things are both called "edit" in the header — small — **FIXED 2026-11-30** ("Projects on this drive")
 
 - **Where:** the large headline opens "Edits on this SSD" (2395–2433), which
   lists *projects*; the chip beside it opens "Edits of …" (2437–2477), which
   lists the real edits (Main, Tighter cut).
 - **Suggested fix:** call the first one "Projects on this drive".
 
-### V20. The viewer and the skill files use different words — small
+### V20. The viewer and the skill files use different words — small — **PARTLY DONE 2026-11-30**: scroll-to-quote is now real (`focus` in `agent-cursor.json`), the Send-button and message-box claims are true again, title cards say "✎ Edit"; the wording table for card controls is rewritten with V18; Drop / Discard naming left as is
 
 | Skill file says | Viewer shows |
 |---|---|
@@ -303,7 +303,7 @@ Also: the title-card button is labelled "✎ Trim" but opens a text box
 you sure", Discard does not (2102 vs 3621), and both are undoable only by
 finding the quote in the Library again.
 
-### V21. Accessibility basics — medium as a batch
+### V21. Accessibility basics — medium as a batch — **PARTLY DONE 2026-11-30**: Escape closes menus; Cmd-Z / Ctrl-Z undoes Jeff's edits (50 deep). Faint controls and small text: mockup first
 
 - **Faint controls.** Cut, Drop and Trim on closed cards are drawn at 60 %
   opacity until the mouse is over the card (`build_quotes_viewer.py` 1786).
@@ -323,7 +323,7 @@ finding the quote in the Library again.
 - **Suggested fix:** full-strength controls, 12 px floor, Escape closes
   menus, and one-level undo (Cmd-Z) for the last change.
 
-### V22. Layout at narrower widths — small
+### V22. Layout at narrower widths — small — **FIXED 2026-11-30** (header drops to a second row instead of wrapping inside buttons; the side panel stays to 820px, see V5)
 
 - At 800 px wide (a likely size beside the Claude window) the header buttons
   wrap to two lines ("Quote / Library", "Export to Final / Cut"). The pinned
@@ -331,7 +331,7 @@ finding the quote in the Library again.
 - **Suggested fix:** shorten labels at narrow widths; let the side panel
   become a drawer instead of vanishing.
 
-### V23. History rows say little — small
+### V23. History rows say little — small — **DONE with V1** (step note, Timeline count and its change). Runtime per row not done: the step list does not carry what is needed to compute it
 
 - Each row shows "9 entries", which counts Timeline and Cuts together and was
   the same on every row in testing. Timeline count and runtime ("27 in

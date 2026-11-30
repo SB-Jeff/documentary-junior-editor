@@ -276,8 +276,9 @@ Changes reach the viewer four ways:
   Dana's 'flying blind' line ahead of the budget quote") and make it on his yes.
 
 On every write: snapshot Jeff's state first, start from the current entries, and
-name the quotes you touched — the viewer auto-scrolls to and highlights whatever
-quote you name, so he finds it instantly.
+name the quotes you touched. A proposal's changes are marked on their cards by
+the viewer; to point him at any other quote, list its id under `focus` in your
+read-acknowledgement (below) and the viewer scrolls to it and flashes it.
 
 **The staleness cue is honest — and there is no Send button.** The viewer's
 agent panel shows "✓ Reading your live edits" until Jeff edits after your last
@@ -614,14 +615,18 @@ setup. The standing rules, every session:
   turn — they clear once you write your read-acknowledgement.
 - **Then drop your read-acknowledgement: write
   `handoffs/[project-slug]/agent-cursor.json`** = `{ "read_at": "<ISO now>",
-  "message": "<one line on what you just did>" }`. The viewer polls this file and
+  "message": "<one line on what you just did>", "focus": ["<entry_id>", …] }`
+  (`focus` is optional: the quotes you are talking about this turn — entry ids,
+  or `q-<num>` for a Library quote; the viewer scrolls to the first and flashes
+  them all, unless Jeff is mid-trim). The viewer polls this file and
   flips its staleness cue from amber back to green the moment your `read_at` is
   newer than Jeff's last edit — this is what makes the live loop honest and
   automatic (there is no Send button). Write it every turn you read the state.
 - **Referring to a quote (agent → Jeff):** use natural language — speaker plus a
-  few words ("Dana's 'flying blind' line") — never a bare quote number. Naming a
-  quote makes the viewer auto-scroll to and highlight that card. Numeric ids stay
-  under the hood (hover fallback).
+  few words ("Dana's 'flying blind' line") — never a bare quote number. To make
+  the viewer scroll to and highlight that card, put its id in `focus` in
+  `agent-cursor.json` the same turn; naming it in chat alone does nothing in the
+  viewer. Numeric ids stay under the hood.
 - **Jeff referring to a quote (Jeff → agent):** he uses the per-card **"Point at
   this"** action, which tags the exact quote (speaker + first words + hidden id);
   `current.json` carries it under `pending_message.pointed_at`, and he says what
@@ -1032,8 +1037,8 @@ and *sequence* on the Timeline; both audits need your reasoning visible inline.
 ### Referring to quotes, and full text on first reference
 
 When you reference a specific entry or source quote by natural-language handle
-(speaker + a few words), the viewer auto-scrolls to it and highlights the card —
-Jeff doesn't hunt for it. Inline the full quote text in chat on the **first**
+(speaker + a few words), also list its id under `focus` in `agent-cursor.json`,
+so the viewer scrolls to it and highlights the card — Jeff doesn't hunt for it. Inline the full quote text in chat on the **first**
 reference to any quote; afterward, shorthand (speaker + first words) is fine once
 Jeff has seen the full text. This prevents the failure mode where Jeff must flip
 to the viewer just to know which quote you mean.
