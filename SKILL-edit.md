@@ -575,7 +575,7 @@ setup. The standing rules, every session:
   proposal by reading the step file and `current.json`, never by rendering.
 - **Close Jeff's step when he hands off** (`edits_store.py snapshot`) — when he
   says an act is done, and always before you land a proposal on top of his work.
-- **Land every proposal as a step** (`edits_store.py propose`), starting from the
+- **Land every proposal as a step** (`edits_store.py read`, edit that file, then `edits_store.py propose`; it refuses a proposal built on a cut Jeff has since changed), starting from the
   current entries so Jeff's trims, splits and title cards survive your pass. The
   viewer adopts it live — no rebuild, no reload.
 - **Steps are append-only** — never rewrite or delete one.

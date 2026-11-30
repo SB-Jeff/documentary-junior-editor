@@ -55,7 +55,7 @@ is named.
   same comparison answers the open roadmap item "What changed since export".
   Needs a mockup first.
 
-### V2. A proposal can land on top of work in progress — medium
+### V2. A proposal can land on top of work in progress — medium — **BUILT 2026-11-30 (`aee2375` + viewer commit after it): stale proposals refused, proposals held during a trim or split, edits made while one arrives are kept; fixture-verified only**
 
 - **Where:** 951–964 (adopts whenever a newer `claude` step exists); the trim
   draft state `editingEntryId` / `editCuts` 1066–1067 is not cleared;

@@ -64,6 +64,9 @@ button for persistence — the viewer autosaves; **you write the history.**
 - **Land every proposal as a step.** Beat 1 (opening assembly), Beat 3 (your
   tightening pass), every change one of Jeff's notes calls for, and any larger
   restructure go through
+  `python3 scripts/edits_store.py read --root <ssd-root> --slug <slug> --edit
+  <open edit> --out <proposal.json>` (the current entries plus a `base`
+  fingerprint — **always build a proposal by editing this file**), then
   `python3 scripts/edits_store.py propose --root <ssd-root> --slug <slug>
   --edit <open edit> --entries <proposal.json> --label "Act 2 proposal"
   --note "<one line>"`. The entries file is a JSON list (or `{"entries":
@@ -77,6 +80,17 @@ button for persistence — the viewer autosaves; **you write the history.**
   latest step it writes a `jeff` step ("before <label>") ahead of yours, so the
   step before a proposal is always exactly what he had. Still run `snapshot`
   with a proper label when he hands an act back.
+- **`propose` refuses a proposal built on a stale cut.** It compares the
+  file's `base` with the cut on disk; if Jeff has edited since your `read`
+  (or the file has no `base`), it prints "proposal REFUSED", exits non-zero
+  and writes nothing. Run `read` again, redo the proposal on top of his
+  changes, and propose that. Never hand-build the entries list from an older
+  copy to get round it; `--no-base-check` is for Jeff's use only.
+- **The viewer protects what Jeff is doing.** If he has a trim or split open
+  when your proposal arrives, the viewer holds it and tells him; it loads when
+  he finishes. Any edit he made while the proposal was arriving is re-applied
+  on top of it. So after a proposal, `current.json` may differ from your step:
+  re-read it before you describe the cut.
 - **Give a reason for every change.** The entries file may be an object:
   `{"entries": [...], "change_notes": {"<entry_id>": "<one plain sentence>"}}`.
   Write one `change_notes` line for each entry your proposal cut, trimmed,
