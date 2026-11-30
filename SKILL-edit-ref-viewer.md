@@ -260,8 +260,8 @@ The viewer autosaves the open edit's full working state (debounced) to
 "edit-current"`, `edit`, `written_by: "viewer"`). This is your window into the
 cut: **read it at the top of every turn.** It contains the open edit, the full
 Timeline (all tiers, with trims and splits), the edits Jeff has made since the latest step (`pending_ops`; the session's
-full list, with before/after, is in `edits/<edit>/tweak-log.json`), since your last
-read, his Library recategorizations, the act/view/mode he is on, and any message
+full list, with before/after, is in `edits/<edit>/tweak-log.json`), his Library
+recategorizations, the act/view/mode he is on, and any message
 or "Point at this" reference he is composing. You never write into the viewer
 silently: every write of yours — a proposal, a change one of Jeff's notes calls
 for, a lesson carried through — is announced and lands as a step (below).
