@@ -1322,7 +1322,10 @@ export default function QuotesView() {
           if (entryActOf(tl[fromIdx]) !== entryActOf(tl[toIdx])) return;
           const [m] = tl.splice(fromIdx, 1);
           const newToIdx = tl.findIndex((x) => x.entry_id === overId);
-          tl.splice(newToIdx, 0, m);
+          // Dragging DOWN lands the card after the one it was dropped on;
+          // dragging UP lands it before. (Always inserting before made a
+          // one-place drag down a no-op and the bottom of an act unreachable.)
+          tl.splice(fromIdx < toIdx ? newToIdx + 1 : newToIdx, 0, m);
         },
         `Reordered: moved ${draggedId} to ${overId}'s position`,
         {
