@@ -223,7 +223,7 @@ is named.
   "Synced". Jeff's call: whether he ever wants to type to the agent from the
   viewer.
 
-### V15. The tweak log is rewritten on every autosave for a retired reader — small
+### V15. The tweak log is rewritten on every autosave for a retired reader — small — **FIXED 2026-11-30** (written only when it grows; reloaded on page load; `pending_ops` now lists edits since the latest step)
 
 - **Where:** `writeTweakLog` 2139–2170, called at 1574; comments naming the
   Editing Coach at 1026, 1572, 2134–2137, 2152.
@@ -236,14 +236,14 @@ is named.
   Jeff changed since the last step" is exactly what the agent draws lessons
   from. Update the comments.
 
-### V16. The Cowork save path is dead code — small
+### V16. The Cowork save path is dead code — small — **FIXED 2026-11-30** (removed)
 
 - **Where:** 497–513, 583–591; comments 30–41, 519–527, 1238–1245; indicator
   text 1135.
 - **Suggested fix:** remove the first save tier and its comments;
   `SKILL-edit-ref-viewer.md` 206 then loses its "leftover path" paragraph.
 
-### V17. Out-of-date comments, unused state, unused styles — small
+### V17. Out-of-date comments, unused state, unused styles — small — **FIXED 2026-11-30** (header rewritten, unused state removed, 47 unused style rules removed; internal names `roundIndex` / `cuts` / `workingByRound` left as they are and explained in the header)
 
 - **Where:** the file header (17–41) describes rounds, "Save as new round" and
   "Send batch", all gone; unused state `batchByRound` 1021, `exportCopied`

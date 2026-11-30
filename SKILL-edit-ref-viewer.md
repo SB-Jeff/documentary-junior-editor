@@ -259,7 +259,8 @@ The viewer autosaves the open edit's full working state (debounced) to
 `handoffs/[slug]/edits/<edit>/current.json` on every edit (`kind:
 "edit-current"`, `edit`, `written_by: "viewer"`). This is your window into the
 cut: **read it at the top of every turn.** It contains the open edit, the full
-Timeline (all tiers, with trims and splits), the pending tweaks since your last
+Timeline (all tiers, with trims and splits), the edits Jeff has made since the latest step (`pending_ops`; the session's
+full list, with before/after, is in `edits/<edit>/tweak-log.json`), since your last
 read, his Library recategorizations, the act/view/mode he is on, and any message
 or "Point at this" reference he is composing. You never write into the viewer
 silently: every write of yours — a proposal, a change one of Jeff's notes calls
@@ -276,16 +277,14 @@ Jeff to save, open, or reload.
 ### Viewer persistence — persistFile()'s tiers
 
 All viewer disk writes (edits, steps, exports, the tweak log, the live
-`current.json` autosave) go through `persistFile()`, which tries writers
-most-robust-first and reports which one wrote:
+`current.json` autosave) go through `persistFile()`, which has two writers and
+reports which one wrote:
 
-1. **A host bridge**, if the page finds one (`window.cowork`) — a leftover path
-   in the viewer code that is never present when the viewer is served locally.
-2. **App server** — the local server (`scripts/viewer_save_server.py`) on
+1. **App server** — the local server (`scripts/viewer_save_server.py`) on
    `127.0.0.1:8765`, which serves the viewer AND writes files to the correct
-   project-relative path. This is the primary tier; when it serves the viewer,
-   writes are same-origin.
-3. **Browser download** — the never-lose-data fallback when neither writer is
+   project-relative path (each file is swapped in whole, so you never read a
+   half-written one). When it serves the viewer, writes are same-origin.
+2. **Browser download** — the never-lose-data fallback when the server is not
    reachable. Best-effort writes (the tweak log, the live-state autosave) skip
    this tier rather than spam downloads — so if the app server is down, the
    `current.json` channel simply goes quiet (indicator shows "Offline").
