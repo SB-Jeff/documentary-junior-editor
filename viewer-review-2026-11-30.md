@@ -115,7 +115,7 @@ is named.
 
 ## B. Bugs and places work can be lost
 
-### V6. Splitting an already-split quote creates duplicate IDs — small (confirmed)
+### V6. Splitting an already-split quote creates duplicate IDs — small (confirmed) — **FIXED 2026-11-30 (`f62a7a2` + follow-up)**
 
 - **Where:** `executeSplit` 1755–1801; new IDs are always source number +
   a, b, c (1773), whatever the card being split is called.
@@ -127,7 +127,7 @@ is named.
 - **Suggested fix:** letter the new parts from the letters already in use for
   that source quote, in source order.
 
-### V7. Dragging a card down onto the next card does nothing — small (confirmed)
+### V7. Dragging a card down onto the next card does nothing — small (confirmed) — **FIXED 2026-11-30 (`1bd2240`)**
 
 - **Where:** `finishPointerDrag` 1315–1343; the card is always inserted
   *before* the card it is dropped on (1329–1331).
@@ -136,7 +136,7 @@ is named.
   works, which is probably why this has gone unreported.
 - **Suggested fix:** when moving down, insert after the target.
 
-### V8. The "another viewer is open" warning can never appear — small (confirmed)
+### V8. The "another viewer is open" warning can never appear — small (confirmed) — **warning FIXED 2026-11-30 (`ccce9f3`); the stronger "older tab goes read-only" idea is still open**
 
 - **Where:** the viewer looks for `instance_id` in the poll result (942–947);
   `edits_store.py` `list_edits` 162–167 does not send it. Also, the code that
