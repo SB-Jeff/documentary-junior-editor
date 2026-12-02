@@ -100,11 +100,12 @@ Paste this to a new session:
   agent writes as you move act to act ("Claude: Act 1 proposal", "Jeff: Act 1
   revision") — View any step read-only, Restore it as a new step. **Save as**
   forks an alternative edit; the agent assists on whichever edit is open.
-- **agent_note + seam-flags are baked at build time** (from
-  `edit-agent-notes-v[N].json`). After the agent writes that file it must re-run
-  the build (step 1); reload the tab to see the reasons/flags. (Cut membership,
-  trims, splits, edits and steps are live via `current.json` / History and do
-  NOT need a rebuild — only the agent's notes do.)
+- **Everything the agent sends is live — no rebuild, no reload.** Its
+  left-out notes and seam flags ride in each proposal (`by_num`, `seam_flags`
+  in the proposal file), like cuts, trims, splits and steps.
+- **Cut quotes stay in the Timeline** as grey rows where they were, each with
+  **Add back**, while **Show cut quotes in place** is on; each act header
+  shows how many are cut.
 - **Export** never leaves the session: the viewer queues `export-request.json`;
   the Edit Agent fulfils it by launching the FCPXML Agent (Task tool).
 - The live loop is validated (H+S IBEW 2026-06-30; hosted §7 test 2026-07-17)

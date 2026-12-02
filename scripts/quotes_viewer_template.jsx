@@ -1449,12 +1449,17 @@ export default function QuotesView() {
   const openEditKey = "odv-open-edit-" + PROJECT_META.slug;
   const editsPolled = useRef(false);
   const openEditRestored = useRef(false);
+  // Flips once the restore check has run, so the write below fires on the
+  // first load too (it used to wait for Jeff to switch edits, so on a project
+  // with only the Main edit open-edit.json was never written — Epicor run).
+  const [openEditReady, setOpenEditReady] = useState(false);
   useEffect(() => {
     if (openEditRestored.current || !editsPolled.current) return;
     let want = null;
     try { want = localStorage.getItem(openEditKey); } catch (_) {}
     const idx = want ? cuts.findIndex((c) => c.slug === want) : -1;
     openEditRestored.current = true;
+    setOpenEditReady(true);
     if (idx >= 0 && idx !== roundIndex) {
       openCut(idx);
       setNotice({ text: `Reopened “${cuts[idx].name}”, the edit you were last working in.`, cls: "" });
@@ -1470,7 +1475,7 @@ export default function QuotesView() {
       JSON.stringify({ schema_version: 1, edit: c.slug, edit_name: c.name, at: new Date().toISOString() }, null, 2),
       { allowDownload: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roundIndex, cuts.length]);
+  }, [roundIndex, cuts.length, openEditReady]);
 
   // On mount: the on-disk current.json of the open edit is the truth (it may
   // have moved on in another tab or under the agent since this page was

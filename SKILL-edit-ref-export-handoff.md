@@ -19,7 +19,10 @@ the same way the Orchestrator launches downstream agents:
 
 1. Read `handoffs/[slug]/export-request.json`. Shape:
    `{ status, window, label, round, edit, cut_name, cut_file, out_fcpxml, entry_count }`
-   (`out_fcpxml` = `XML/imports/[slug]_<edit>_<window>_cut.fcpxml`).
+   (`out_fcpxml` = `<xml folder>/imports/[slug]_<edit>_tight_cut.fcpxml`, with the
+   XML folder spelled as it is on the drive — `xml` or `XML`; `window` is always
+   `tight`: the button exports the Timeline in one click, and cut quotes are
+   never exported).
    Act **only when `status == "requested"`** — if it's already `"built"`, do
    nothing (this is what prevents rebuilding the same export every turn).
 2. **Verify the export is verbatim before anything else:**
@@ -47,8 +50,10 @@ the same way the Orchestrator launches downstream agents:
    (Cardinal Rule 1) re-check before handoff.** Entries under "FIDELITY NOTES"
    have **mid-segment interior cuts** that head/tail word-trims cannot represent
    (the v5.7 limitation): the converter keeps the widest contiguous span, so at
-   those points the FCPXML **plays slightly wider than the viewer shows** — it
-   retains the interior words the editor cut (e.g. epicor #68/#130). Confirm the
+   those points the FCPXML retains the interior words the editor cut (e.g.
+   epicor #68/#130). The viewer already labels those cards **trim in Final
+   Cut** and counts the words in its running time, so the header and the
+   built timeline agree. Confirm the
    retained words don't change meaning, note them in the edit-handoff so the
    editor refines the in/out in Final Cut Pro, and only then proceed. This is
    accepted behavior, not a build failure. (The converter is the exact inverse

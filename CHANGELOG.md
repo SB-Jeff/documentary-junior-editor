@@ -1,5 +1,65 @@
 # Documentary Junior Editor — Changelog
 
+## v5.19 — first real-project run (Epicor Sightline): 12 editorial lessons, wide pass with cuts marked, viewer changes — 2026-12-02
+
+v5.18 ran end to end on Epicor Sightline (30 quotes, three acts; exported, imported and finished
+in Final Cut). Jeff then reviewed every lesson and viewer problem one item at a time on
+2026-12-02; everything below is his decision. Source files, on the project drive under
+`handoffs/epicor-sightline/`: `edit-agent-lessons-v1.md`, `drafts/viewer-first-run-notes.md`,
+`drafts/edit-session-corrections.md`. On branch `skill-edit-consolidation`; not pushed.
+
+**Editorial lessons in the skill (L1, L3–L13), in Jeff's general wording:**
+- **Governing principle (L13)** — new section at the top of `SKILL-edit.md`: know who the film is
+  for and what they are deciding, and read every line as they would. Creative Context now writes
+  an `## Intended audience` section in the brief summary.
+- **New standard start for any act (L1)** — one wide pass with the agent's suggested cuts already
+  marked in place. Switch "Show cut quotes in place" off to read the refined cut, on to see
+  everything else where it would sit. Replaces the "over-inclusive first assembly"; the cadence,
+  Phase 3 and the rubric section are rewritten (the rubric now rides with the cut, and Jeff's
+  request for something out of order wins).
+- **No word-trim pass (L11)** — fat-only trims with no loss of meaning are Jeff's in Final Cut.
+  The agent trims inside a quote only when the trim changes what the film says.
+- **No running-time target unless Jeff explicitly asks (L10)** — a length in the brief is
+  information; the agent reports the length a cut leaves.
+- Judge a line by what it does where it sits (L3); keep one of several lines making the same
+  point (L4); test an act by what it carries, not its count (L7); follow a logical sequence,
+  splitting a quote if needed (L6); end the problem act on its strongest line (L5); open the
+  results act on the ultimate impact (L9); do not give away the resolution early (L12); the
+  middle act takes the middle ground on the hard part (L8). L5, L8, L9, L12 are also in
+  `SKILL-creative-context.md`.
+- **How lessons are captured** — written at a level that holds on an unrelated film; the agent
+  does not guess the reason for Jeff's change but shows him the cuts and asks; lessons are
+  reviewed as a one-at-a-time conversation at a pause. The per-correction "universal or this
+  film?" question is gone. Skill Review Phase 0 matches.
+
+**Viewer:**
+- Cut quotes stay in the Timeline as grey rows, in place, whichever step cut them, each with
+  **Add back**; the switch moved to the Edit toolbar; each act header shows its cut count.
+- Unreviewed changes from earlier proposals stay highlighted when a new proposal lands
+  (`proposal_review.carried_from`).
+- Undoing a quote the agent added makes it a cut, keeping its left-out reason; `propose` merges
+  `by_num` so a reason is never lost.
+- **Export to Final Cut** is one click, Timeline only. The "Full timeline" export is gone.
+- **Running time** is counted per clip from word timings (new `scripts/runtime.py`, also
+  `edits_store.py runtime`; the build attaches word times to the viewer's data). Mid-clip trims
+  are still counted and labelled **trim in Final Cut**. `current.json` carries `counts.seconds`
+  and per-act counts. On Epicor Sightline the header now reads 4:26, the length of the built
+  timeline (it read 3:39). The figure includes a fixed 0.64 s a clip for the widening the build
+  adds when it snaps to caption lines — measured on this one project; re-check on the next export.
+- `open-edit.json` is now written on first load (it never appeared when only Main existed).
+- Trims: no change (Jeff declined a whole-Timeline "show trimmed words" switch).
+
+**Scripts and docs:** `fill_timecodes.py` accepts "Speaker B" as well as "B"; `extract_fcpxml.py
+--help` works; the export's `out_fcpxml` uses the project's own `xml`/`XML` spelling; counts in
+`current.json` are right immediately after a propose; `SKILL-edit-ref-viewer.md` gains a worked
+`current.json` entry, the `_editCuts` offsets, how to cut in a proposal, and the script-path
+note; `EDIT-SESSION-KICKOFF.md` no longer contradicts it; the FCPXML Agent tells the editor
+before `.fcpxmld` packages are moved; `propose` is joined to its build step with `&&`.
+
+**Open:** whether to remove the Cuts tab (Jeff's call). Not done from the run notes: a notes
+field in the tagged-quote schema, a fixed orphan format for Synthesis, old model names in
+`SKILL-transcription.md`, the build's "spoken-quote entries" wording.
+
 ## v5.18 — full design review: consolidation, agent-edits model, computed timecodes, nine agents — 2026-11-30
 
 Merged to `main` 2026-11-30 (branch `skill-edit-consolidation`, 23 commits). Everything below was

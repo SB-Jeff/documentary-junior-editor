@@ -21,8 +21,10 @@ button for persistence — the viewer autosaves; **you write the history.**
   pipeline). `main` is the Main edit; the viewer's **Save as** forks
   alternatives (`tighter-cut`, …), each with its own steps. **Work on the
   OPEN edit only** — `handoffs/[project-slug]/open-edit.json` (`{edit,
-  edit_name, at}`, written by the viewer whenever Jeff opens or switches
-  edits) says which; the viewer reopens that edit after a reload. Never write `editing-versions/`, `checkpoints/`, or
+  edit_name, at}`) says which. The viewer writes it a few seconds after the
+  page first loads and again whenever Jeff switches edits; **if the file is
+  not there, Jeff has not opened the viewer since the build — work on `main`**.
+  The viewer reopens that edit after a reload. Never write `editing-versions/`, `checkpoints/`, or
   `viewer-state.json` (retired in v5.15; the build migrates a legacy layout
   once). `scripts/edits_store.py list --root <ssd-root> --slug <slug>` prints
   every edit with its steps.
@@ -129,11 +131,65 @@ button for persistence — the viewer autosaves; **you write the history.**
   meant** arrive in `current.json` as `lessons_disputed` (`[{id, text}]`):
   stop applying them, ask him, then fix or remove them in this file.
 - **Read what Jeff did with your changes.** Each change has **OK** and an undo
-  ("Put it back", "Undo this trim", "Move it back", "Take it out"). An undo
+  ("Add back", "Undo this trim", "Move it back", "Cut it"). An undo
   reverses that one change and appears in `current.json` twice: as a
   `pending_ops` line ("Undid Claude's change to 6 (trimmed)") and under
   `proposal_review.undone` (`[{entry_id, kinds}]`, with `seen` beside it). An
-  undone change is a correction: state the lesson, and do not re-apply it.
+  undone change is a correction: ask him what was behind it, and do not
+  re-apply it. **Undoing a quote you added cuts it** — the entry stays in the
+  list as `loose`, with the left-out reason it had as its `notes`.
+- **A new proposal does not wipe his marks on the last one.** Changes from
+  your earlier proposals that Jeff has not yet marked OK or undone stay
+  highlighted (tagged "earlier: <label>") when a new proposal lands;
+  `proposal_review.carried_from` lists the steps they came from. So
+  `proposal_review.seen` is not proof he accepted a proposal — he may have
+  answered in chat — and you may propose again while he is mid-review.
+- **Cut quotes stay on screen, in place.** Every `loose` entry shows in the
+  Timeline as a grey row where it sits in the list, with its `notes` as "Cut
+  because …" and an **Add back** button, while **Show cut quotes in place**
+  (Edit toolbar, on by default) is on. Each act header shows its cut count.
+  This is what makes the wide first pass work: to cut a quote in a proposal,
+  set `"membership": "loose"` and `"notes": "<why>"` on its entry **and leave
+  the entry where it is in the list** — its position is where the grey row
+  appears and where Add back returns it.
+- **Running time.** `current.json` carries `counts.seconds` (what plays, as
+  the header shows it) and `counts.acts` (`[{act, timeline, cuts, seconds}]`).
+  After your own `propose` those two are absent until the viewer rewrites the
+  file a few seconds later; `python3 scripts/edits_store.py runtime --root
+  <ssd-root> --slug <slug>` gives the same figure at once. It is counted from
+  the word timings of the words kept, one clip per kept segment, plus the
+  widening the Final Cut build adds to each clip; a trim in the middle of a
+  clip cannot be exported, so those words are still counted and the card is
+  labelled **trim in Final Cut**. Never quote a running time worked out from
+  word count.
+- **What one entry looks like.** `current.json.entries` (and the file `read`
+  gives you) is a flat list in playing order, cut entries included:
+
+  ```json
+  { "entry_id": "60", "_subLabel": null, "source_quote_id": 60,
+    "type": "spoken", "speaker": "Jon", "part": "The Stakes",
+    "membership": "tight",
+    "_editCuts": [[0, 44], [94, 244]],
+    "notes": "",
+    "why": "Says what the company makes, in seven words, before the venue names." }
+  ```
+
+  `entry_id` is the quote number as a string (`"75a"`, `"75b"` for the parts
+  of a split, with `_subLabel` `"a"` / `"b"`); `part` is the act;
+  `membership` is `tight` (plays) or `loose` (cut); `notes` is the cut reason;
+  `why` is why it sits where it does. A title card has `type: "title_card"`,
+  `text` and `estimated_seconds` instead of a source quote.
+  **`_editCuts` are character ranges that are CUT**, `[start, end)`, counted
+  over the source quote's segment texts joined by single spaces. Above, the
+  quote's first 44 characters and characters 94–244 are trimmed away, so
+  characters 44–94 play. To trim, add a range that starts and ends on word
+  boundaries; to restore words, remove or shrink a range; `[]` plays the whole
+  quote. `verify_verbatim.py … --playback` prints what the ranges leave.
+- **Run every script from the project folder with the skill's path in front.**
+  Commands in these files are written `scripts/…`; on a project drive the
+  skill is a subfolder, so the command is
+  `python3 documentary-junior-editor/scripts/…`. `edits_store.py` always needs
+  `--root <ssd-root> --slug <slug>`.
 - **`propose` checks Cardinal Rule 1 before it writes.** It runs
   `scripts/verify_verbatim.py` on your entries against the newest
   `tagged-quotes-v*.json`; if any entry fails, it prints the failures, exits
@@ -149,7 +205,9 @@ button for persistence — the viewer autosaves; **you write the history.**
   `by_num` shows on not-used Library cards. **Every proposal replaces the
   flags**, so delete the ones your changes resolve and re-anchor any whose
   quote moved; a flag pointing at an entry not in the proposal is refused.
-  `by_num` is kept as it was when you leave it out. Jeff can dismiss a flag;
+  `by_num` is kept as it was when you leave it out, and a note you drop from
+  it is kept too — never delete a quote's note because you added the quote to
+  the Timeline. Jeff can dismiss a flag;
   `current.json` lists those under `seam_flags_dismissed` — do not raise the
   same one again. The old sidecar file (`edit-agent-notes-v[N].json`, baked at
   build time) is only a fallback for a project with no live flags yet. A
@@ -312,10 +370,9 @@ reports which one wrote:
 - **Save as** — forks the current state into a new named edit (a long cut plus
   social shorts drawn from the same pool). The edit branched from is untouched;
   the agent assists on whichever edit is open.
-- **Export to Final Cut** writes the cut JSON per edit
-  (`trimmed-quotes-<edit>-tight.json` for the Timeline window;
-  `trimmed-quotes-<edit>.json` for the full timeline — separate filenames so the
-  two never overwrite each other; the `round` field carries the edit's step
+- **Export to Final Cut** is one click and exports the Timeline only — cut
+  quotes are never exported (Jeff, 2026-12-02). It writes the cut JSON per edit
+  (`trimmed-quotes-<edit>-tight.json`; the `round` field carries the edit's step
   count) and **queues an
   export request on disk** — `handoffs/[slug]/export-request.json` — for YOU to
   fulfil. No copy-paste and no separate session. The

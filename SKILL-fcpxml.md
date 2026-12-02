@@ -216,6 +216,13 @@ This script does the following for each `.fcpxmld` package:
 If `.fcpxml` files already exist (e.g., from a previous extraction), the
 script skips them automatically.
 
+**Tell the editor before this runs, not after.** His `.fcpxmld` packages are
+about to move into the `original fcpxmld files` subfolder, leaving `.fcpxml`
+copies beside it. One line, before the command: "This moves your `.fcpxmld`
+packages into `xml/original fcpxmld files/`; nothing is deleted." (Jeff,
+2026-12-02: moving them is fine; he wants to hear first.) When the Edit Agent
+launches this agent as a sub-agent, the Edit Agent says it to Jeff.
+
 **Important:** Do not attempt to parse `.fcpxmld` packages directly — they
 are directories, not XML files. Always extract first.
 

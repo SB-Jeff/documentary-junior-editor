@@ -1135,8 +1135,8 @@ next. When Jeff asks for a whole-film pass, build every act before handing back.
 
 ### Two layers in one proposal
 
-*(Jeff, 2026-12-02 — this replaces the "over-inclusive first assembly" that
-ran through v5.18.)* The old first pass was wide and uncut: on Epicor Sightline
+*(Jeff, 2026-12-02 — this replaces the earlier "over-inclusive first
+assembly".)* The old first pass was wide and uncut: on Epicor Sightline
 it gave Jeff an 8-minute act with "a ton of fat" and nothing to react to but
 its length. A first pass that was only tight had the opposite fault: he could
 not see what else there was. The standard start for any act is both at once.
