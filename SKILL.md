@@ -146,8 +146,8 @@ Skill Review Agent       →  editorial lessons Jeff marked universal → propos
 The pipeline is nine agents long. The Orchestrator runs Step 2 as a single
 coordination session that launches the Transcript Agents and the FCPXML Params
 Agent as parallel sub-agents. Editorial learning happens in two places: during
-the edit, the Edit Agent asks Jeff whether each lesson he teaches it is universal
-or specific to this film; at project close, Skill Review carries the universal
+the edit, the Edit Agent asks Jeff what was behind his changes and reviews the
+lessons with him one at a time; at project close, Skill Review carries the universal
 ones into the skill.
 
 ### Human-in-the-Loop Pause Points

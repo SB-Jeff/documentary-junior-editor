@@ -290,8 +290,8 @@ what this session taught.
 Capture, in your own structure, whatever the session surfaced:
 
 - **Editorial-philosophy lessons** — corrections Jeff made to your defaults,
-  with the reasoning and the scope Jeff gave each one when you asked:
-  **universal**, **this film**, or **not answered**. For a universal lesson,
+  each worded so it would hold on an unrelated film, with Jeff's own words
+  quoted and its scope: **universal**, **this film**, or **not answered**. For a universal lesson,
   suggest where it belongs (which `SKILL-*.md` section). Do not upgrade a
   lesson's scope yourself; a reviewer asks Jeff about the unanswered ones.
 - **Structural patterns worth naming** for cross-project reuse, with the

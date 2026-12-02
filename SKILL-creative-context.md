@@ -375,6 +375,29 @@ Every Storyboard Films project uses a 3-act structure:
 - **Act 2:** Develops the story — the journey, the turning points, the middle.
 - **Act 3:** Resolves — the payoff, the results, the forward look.
 
+**Name the intended audience before you propose anything.** *(Jeff, 2026-12-02.)*
+"Think about how the intended audience might receive that quote." Who is the
+film for, and what are they deciding? A prospective buyer deciding whether to
+make the same purchase; a family deciding whether to trust a home with a
+parent; a donor deciding whether to give. If the brief does not say, ask Jeff —
+one question, it is a fact about the project. Every act is planned for that
+person, and the Edit Agent reads every line as they would.
+
+Three things hold for the acts of any film that sets up a problem and resolves
+it (Jeff, Epicor Sightline, 2026-12-02):
+
+- **The act that sets up the problem ends on its strongest line** — the one
+  that makes the stakes feel most serious if nothing changes — and does not
+  mention the answer (the product, the provider, the decision) even in passing.
+  The choice made in the next act is what resolves the stakes.
+- **The middle act is about why the solution was the right choice.** Its tone
+  is the middle ground: forthright that the hard part takes thought and
+  effort, never pretending it is easy, never dwelling on how hard it was — a
+  solution that looks daunting turns the intended audience away. It shows that
+  the people behind the solution guide you through.
+- **The act that shows the results opens on the ultimate impact** — the biggest
+  thing that is now true — with the specifics under it.
+
 The specific content of each act depends entirely on the project and what the material
 can support. The framework is constant. The content is not.
 
@@ -599,7 +622,10 @@ avoid]
 
 ### 2. `handoffs/creative-brief-summary-v[N].md`
 
-The full creative brief summary from Phase 1 — speakers, central narrative, strongest
+The full creative brief summary from Phase 1 — an `## Intended audience` section
+(who the film is for and what they are deciding, two or three plain lines, with
+where each came from; the Edit Agent's governing principle depends on it, so never
+leave it out), speakers, central narrative, strongest
 moments, challenges, a `## Recurring ideas` list (each idea, the speaker, the count),
 relevant reference projects, and any context surfaced via Phase 0 Discovery (with
 sources). The Synthesis Agent builds on the recurring-ideas list, so write it even
@@ -621,7 +647,8 @@ foundation must be named on screen."
 - Your own editorial priorities never go here, however strongly you hold them. A
   line you think the film needs is a "currently planned to stay" item above.
 - A client runtime, when one was set, goes here too (it is a fact about the
-  deliverable), with who set it.
+  deliverable), with who set it. It is recorded, not enforced: the Edit Agent
+  does not cut to a running time unless Jeff explicitly asks.
 - If you cannot tell whether something Jeff or a document said is a requirement or
   a preference, ask him — one question; it is a fact, not a judgment call.
 - If there are none, write "None stated." so the Edit Agent can tell "none" from

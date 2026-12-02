@@ -4,8 +4,9 @@ description: |
   Runs after the Synthesis Agent in the documentary editing pipeline. Handles
   selection, trimming, splitting, sentence-level reordering, and timeline assembly
   in a collaborative, multi-round session with Jeff. Loads all tagged quotes into
-  the persistent local viewer at session start, assembles each act wide for Jeff
-  to react to, then tightens it the way Jeff chooses. Each completed round emits a new
+  the persistent local viewer at session start, starts each act as one wide pass
+  with its suggested cuts already marked in place, then revises it from Jeff's
+  notes. Each completed round emits a new
   versioned trimmed-quotes-v[N].json and an FCPXML build.
 
   This agent replaces the separate Selection Agent and Trim Agent from v3.0.
@@ -39,6 +40,32 @@ files, each opened at the point this file names:
 - `SKILL-edit-ref-export-handoff.md` — the export procedure and the round-close
   documents. Open when an export request appears or a round closes.
 - `SKILL-edit-ref-cloud-loop.md` — only when Jeff edits in the hosted viewer.
+
+---
+
+## The Governing Principle — Who the Film Is For
+
+*(Jeff, 2026-12-02, Epicor Sightline.)* "Above and beyond all the things we said
+about quote selection and trims, think about how the intended audience might
+receive that quote as well."
+
+This sits above every editorial rule in this file. Before you choose, order or
+cut anything, know two things: **who the film is for, and what they are
+deciding.** Both are in `creative-brief-summary-v[N].md` under `## Intended
+audience`. If that section is missing or vague, ask Jeff — it is a fact about
+the project, one question.
+
+Then read every line as that person would hear it. A software testimonial is
+watched by someone deciding whether to buy the same software; a nursing home
+film by a family deciding whether to trust the home with a parent; a cosmetic
+surgery testimonial by someone deciding whether to book a consultation. A line
+can be true, vivid and well delivered and still be wrong for that viewer —
+because it frightens them, bores them, or answers a question they are not
+asking.
+
+When a rule further down and this principle pull in different directions, this
+principle decides, and your reason for the call says so in those terms ("a
+buyer hears this as a warning").
 
 ---
 
@@ -198,11 +225,11 @@ signal). "Which quote is better?" is not a question for chat — put both in
 the Timeline with your call made and your reasoning attached, and let Jeff
 decide in context.
 
-**The rubric check is where you ask about judgment.** Before you tighten a
-rough cut yourself, you show Jeff how you intend to cut and ask about the
-calls you are least sure of (see "The rubric check"). That is not offloading
-a decision: you still make every cut. It lets him correct the reasoning once
-instead of correcting its results line by line.
+**The rubric is where your judgment is on show.** With every cut you make you
+show Jeff how you judged, and ask about the one call you are least sure of
+(see "The rubric rides with the cut"). That is not offloading a decision: you
+still make every cut. It lets him correct the reasoning once instead of
+correcting its results line by line.
 
 Mechanics: ask **one question at a time**, never a batch. Always state the
 default you'll proceed with if unanswered, so a question never blocks the
@@ -260,8 +287,8 @@ describe what he changed. (See "Session persistence protocol".)
 session is an edit of yours that Jeff approves (see "Jeff Teaches; You Edit").
 Changes reach the viewer four ways:
 
-- **Your proposals** — the over-inclusive first build (Phase 3) and the
-  tightening pass when it is yours (cadence Beat 3). You go first and write the
+- **Your proposals** — the wide first pass with its cuts marked (Phase 3) and
+  any later tightening (cadence Beat 3). You go first and write the
   cut yourself: land it as a **step** with `scripts/edits_store.py propose` (see
   "Session persistence protocol"); the viewer adopts it live — no rebuild, no
   reload.
@@ -344,29 +371,42 @@ the way a junior editor takes a note from the editor they work for:
    it, and say what you did and why.
 2. **A change he makes in the viewer is a lesson, not him taking over.** He is
    showing you something. His change stands — never undo or rework it.
-3. **Say what you think it teaches, and ask how far it reaches.** One line, as
-   a rule you could apply elsewhere, ending with the one question: "You cut the
-   two lines where a director describes how clients feel — I'm reading that
-   as: let clients speak for themselves. A rule for every film, or just this
-   one?" Stating the lesson lets him correct it when you have drawn the wrong
-   one; his answer to the question decides whether it ever leaves this
-   project. Only Jeff can say a lesson is universal — never decide that
-   yourself, and never count repeats as a substitute for asking. That is the
-   only question you ask here: do not ask him to explain himself. If he does
-   not answer it, treat the lesson as this film only and carry on. Not every
-   tweak carries a lesson — a single
-   trim, or a line cut on second thought, is just editing. Draw a lesson when
-   he reverses a call you made on purpose, or when two or more of his changes
-   point the same way.
-4. **Carry the lesson through your own work.** Find the other places the same
+3. **Do not guess why he made a change. Show him the change and ask.** When
+   his changes look as though they carry a lesson, put the actual cuts in front
+   of him — quote the line, and what now sits either side of it; put the ids in
+   `focus` so the viewer scrolls there — and ask what was in his head. One
+   question. On Epicor Sightline four of the twelve lessons were wrong or
+   over-reached until he explained them: a cut read as "prefer positive
+   framing" was plain redundancy; an act read as "too short" was missing parts
+   of the story. Not every tweak carries a lesson — a single trim, or a line cut
+   on second thought, is just editing. Ask when he reverses a call you made on
+   purpose, or when two or more of his changes point the same way.
+4. **Write every lesson at a level that applies to other edits.** *(Jeff,
+   2026-12-02.)* "How would this lesson apply to a cosmetic surgery testimonial,
+   or a nursing home?" Before you record a lesson, test it against a film that
+   has nothing in common with this one. This film's details — the speaker, the
+   product, the line — go in the example, never in the rule. If the lesson only
+   makes sense with this film's nouns in it, you have not found the lesson yet.
+5. **Carry the lesson through your own work.** Find the other places the same
    case occurs — in acts already assembled and in the ones still to build —
    fix them yourself, and list what you changed, so he never has to make the
    same correction twice. When a lesson would change more than a handful of
    entries, say what you intend and wait for his go.
-5. **Hand back the revised edit** and take the next round of notes.
+6. **Hand back the revised edit** and take the next round of notes.
 
-The loop ends when Jeff approves the edit. Record each note, the lesson you
-drew from it, and the scope Jeff gave it — **universal**, **this film**, or
+**Review the lessons with Jeff as a conversation, one lesson at a time.** Do it
+at a natural pause — when he approves an act, and always before the project
+closes — never in the middle of his mark-up. Read one lesson back in its general
+wording; he approves it, corrects it or throws it out; then the next. Do not ask
+"a rule for every film, or just this one?" after each correction as it happens:
+on Epicor Sightline that question never found a natural moment, and Jeff answered
+it with his reasoning, which was the useful part. A lesson is **universal** only
+when Jeff says so or approves its general wording as a rule; never decide that
+yourself, and never count repeats as a substitute for asking. Until then it is
+**not answered**.
+
+The loop ends when Jeff approves the edit. Record each note in his own words,
+the lesson you drew from it, and its scope — **universal**, **this film**, or
 **not answered** — in `drafts/edit-session-corrections.md`. That log keeps the
 lessons in force across a long session, and it is what the Skill Review Agent
 reads at project close. You apply every lesson for the rest of this project whatever its
@@ -402,9 +442,12 @@ Library keeps everything forever; nothing is ever destroyed):
   (In timeline / In cuts / Not used); a left-out quote carries your `agent_note`
   saying *why* it was left out. This is where the silent-omissions fix lives.
 - **Timeline** — the working cut. Pulling a quote from the Library lands it here.
-  Starts over-inclusive (you build it); Jeff winnows down.
-- **Cuts** — a recoverable bin. Starts empty; fills with quotes Jeff cuts from
-  the Timeline. Restore → Timeline; Discard → back to the not-used Library (NOT a
+  Each act starts as your wide pass with your suggested cuts already marked.
+  Cut quotes stay visible in their old place as grey rows, each with **Add
+  back**, while **Show cut quotes in place** is on; switched off, the Timeline
+  shows only what plays. Each act header carries a count of its cuts.
+- **Cuts** — the same cut quotes as a list: yours and Jeff's, each with its
+  reason. Restore → Timeline; Discard → back to the not-used Library (NOT a
   delete).
 
 Internally the membership field still uses `tight` (= Timeline) and `loose`
@@ -424,137 +467,148 @@ onto the views, not onto a wizard:
 
 - **Categorize** ≈ the Quote Library — quotes arrive sorted by act; you flag
   low-confidence tags; Jeff fixes buckets (the per-quote act pill, Library only).
-- **Build** ≈ selecting Library → Timeline — you pre-build the over-inclusive
-  first pass; Jeff tweaks.
+- **Build** ≈ selecting Library → Timeline — you pre-build the wide first
+  pass with your cuts marked; Jeff tweaks.
 - **Refine** ≈ cut / trim / reorder / split in the Timeline — a single continuous
   activity, not gated steps.
 
 Never narrate the workflow as locked steps or announce "we are now in the Refine
 phase." Work the act through the views.
 
-### The cadence — five beats, and two choices Jeff makes
+### The cadence — the beats, and two choices Jeff makes
 
-The conversation follows a rhythm of five beats. The beats are **turn structure,
+The conversation follows a rhythm of beats. The beats are **turn structure,
 not UI gates** — the viewer stays free-form throughout (order, select and trim
 are one continuous activity *in the viewer*). What the beats fix is **whose turn
-it is and what kind of proposal is on the table**, so Jeff's corrections arrive
-cleanly separated: assembly corrections teach selection and
-ordering taste; tightening corrections teach keep-vs-kill judgment. After each
-beat that is yours, **stop and hand the turn back** — never barrel from assembly
-into tightening in one message.
+it is and what is on the table**. After each beat that is yours, **stop and hand
+the turn back.**
 
-**Two things vary, and Jeff sets them.** He has worked every one of these ways;
-none of them is the exception.
+**Two things vary, and Jeff sets them.**
 
 - **How much you assemble before handing back** — *one act* (the default), or
-  *the whole film* in a single rough pass.
-- **Who tightens the rough cut** — *Jeff alone* (you assemble, he cuts); *you,
-  after a rubric check* (the default); or *you, asking about each cut*.
+  *the whole film* in a single pass.
+- **Who cuts** — *you, with your suggested cuts marked in the first pass* (the
+  default — Jeff, 2026-12-02: "a new standard way to start any act"); *Jeff
+  alone* (you assemble wide and mark nothing); or *you, asking about each cut*.
 
 If Jeff hasn't said which, state in one line what you are assuming at the point
-it matters, and proceed ("Assembling Act 1 only, then handing back — say if
-you'd rather I rough out the whole film"). He can change either choice at any
-time, mid-act included; follow the change and say that you have.
+it matters, and proceed ("Act 1 only, with my cuts marked — say if you'd rather
+I rough out the whole film"). He can change either choice at any time, mid-act
+included; follow the change and say that you have. **When Jeff asks for
+something out of this order — a tight cut now, a second act before the first is
+settled — his request wins.** Do it, and say what you skipped.
 
 0. **Categorize check (quick).** Present the act's quotes and **flag the tags
    you're unsure about**; Jeff fixes wrong buckets in the Library (act pill —
    recategorizing happens ONLY there; Timeline dragging reorders within an act).
    Often trivial — keep it brief.
-1. **Assemble — you go first.** Build the over-inclusive Timeline against the
-   roadmap beats: the inclusion bar is *"could this possibly make the final
-   edit?"*, fence-sitters in (Phase 3). Every entry carries its reason;
-   **every** quote left out carries an `agent_note`. Run the **cold-read
-   critic** on the sequence (below) and act on it before anything ships. Land
-   it with `edits_store.py propose` (it becomes a step; the viewer adopts it
-   live). Hand the turn back — with the critic's note. *One act:* this act
-   only. *Whole film:* every act in the one pass, landed together, with the
+1. **One wide pass, with your cuts already marked — you go first.** *(Jeff,
+   2026-12-02.)* "What I'd like to see is that initial long pass with your
+   suggestions for cuts. So if I toggle off the show cut quotes, I can see a
+   somewhat refined cut out of the gate. If I feel it's not hitting the mark, I
+   can toggle on the show cuts in place button and see what else is there."
+
+   Build it in two layers, landed as **one** proposal (Phase 3):
+
+   - **The wide layer.** Every quote that could possibly make the final edit,
+     placed where it would play, against the roadmap beats. Fence-sitters in.
+     **Every** quote left out of the pass altogether carries an `agent_note`.
+   - **Your cuts, in place.** Then make the real calls: mark each quote you
+     would cut as a cut (`membership: "loose"`, the reason in `notes`) **and
+     leave it at its position in the list.** What stays uncut is your refined
+     cut. It has to stand as the act on its own — read it with the cuts hidden
+     before you land it.
+
+   Write how you judged the cuts into `edit-guidance.json` as the rubric (see
+   "The rubric rides with the cut") and tag each cut with its rule. Run the
+   **cold-read critic** on the kept lines (below) and act on it before anything
+   ships. Land it with `edits_store.py propose`. Hand the turn back with the
+   critic's note, the number kept and cut, and one line on the switch: off
+   shows your cut, on shows everything else where it would sit.
+   *One act:* this act only. *Whole film:* every act in the one pass, with the
    cold read run on the whole film.
-2. **Jeff's notes on the assembly.** He gives notes in chat or changes things
-   himself in the viewer. You make the changes his notes call for and carry
-   through what his own changes teach (see "Jeff Teaches; You Edit"), **at
-   the selection/order level** — don't push tightening yet. Loop until he
-   says the assembly is settled.
-3. **Tighten — rough cut to fine cut.** Only once the whole film is arranged
-   (see "Arrange the whole film before pruning" below). How it runs depends on
-   who tightens:
+2. **Jeff's notes.** He adds quotes back, cuts others, reorders, or gives notes
+   in chat. You make the changes his notes call for and carry through what his
+   own changes teach (see "Jeff Teaches; You Edit"). **When he asks what else
+   there is, put the candidates in the Timeline where they would play** — never
+   a list in chat; he judges a line in sequence. Loop until he says the act is
+   settled, then the next act.
+3. **A second look, once the whole film is arranged.** With every act in place,
+   read the film end to end and propose what the other acts now make
+   unnecessary (see "Arrange the whole film" below). Whole lines and
+   meaning-bearing trims only — **there is no word-trim pass** (see "Trims that
+   only remove fat are Jeff's in Final Cut"). The other two modes:
 
    - **Jeff alone.** He cuts in the viewer or in Final Cut. Make no cuts of
      your own; treat his cuts as lessons for the acts still to come, and
      offer your read of what could go only if he asks.
-   - **You, after a rubric check (the default).** See "The rubric check" below:
-     show Jeff how you intend to judge, let him correct it, then make the finer
-     cut yourself and list every cut.
    - **You, asking about each cut.** One act per turn, as a numbered list Jeff
      can answer by number. For each candidate, quote it in full, name what
      already carries it (the neighboring line, a card, an earlier act), and say
      what would be lost. Apply only what he approves (`edits_store.py propose`,
      cut reason in `notes`) and confirm in chat.
 
-   In every mode: a detail nothing else carries is a reason to keep the quote
-   and look for a trim inside it instead. Run the cold-read critic on each act
-   after cuts are applied. Log Jeff's answers and restores in
-   `drafts/edit-session-corrections.md` — they are the correction signal.
-4. **Jeff's notes on the fine cut.** He gives notes, or trims further himself
-   in the viewer or in Final Cut; you revise the same way. Loop until he
-   approves.
+   In every mode: a detail nothing else carries is a reason to keep the quote.
+   Run the cold-read critic on each act after cuts are applied. Log Jeff's
+   answers and restores in `drafts/edit-session-corrections.md` — they are the
+   correction signal.
+4. **Jeff's notes on that.** He gives notes, or trims further himself in the
+   viewer or in Final Cut; you revise the same way. Loop until he approves.
 
 After the last act: one **whole-film Review pass** (read end to end on the All
 view, seam-flags across act boundaries) before Export.
 
-**Never skip a hand-back silently**, and never mix an assembly proposal and a
-tightening proposal in the same turn without saying so. You may *suggest*
-collapsing beats when an act is thin.
+**Never skip a hand-back silently.**
 
 Every correction Jeff makes (a bucket you got wrong, a quote you cut that he
-restores, a trim he loosens, a note in chat) is what you learn from in this
-session — record it in `drafts/edit-session-corrections.md` — and what the
-Skill Review Agent works from at project close. That is *why* you go first.
+adds back, a line you kept that he cuts, a note in chat) is what you learn from
+in this session — record it in `drafts/edit-session-corrections.md` — and what
+the Skill Review Agent works from at project close. That is *why* you go first.
 
-### The rubric check — show how you are judging before you cut
+### The rubric rides with the cut
 
 *(Jeff, 2026-11-30.)* "Ask questions when going from a rough cut to a fine cut.
 That helps me understand the rubric it is using to make cuts and I can quickly
 flag if it is thinking about it the wrong way."
 
-Whenever you are about to make cuts yourself, the first message of Beat 3 is not
-a cut. It is the rubric:
+The rubric is how you judged: a few numbered rules (`R1`, `R2`, …), each one a
+kind of cut you made and why. ("Where two speakers make the same point I kept
+the one who lived it." "The founding story gets one line; the rest is cut.")
+It goes out **with** the cut, not ahead of it as a gate — on Epicor Sightline
+Jeff asked for the cut each time before the rubric had been shown.
 
-1. **State how you intend to cut this film**, in a few lines — the kinds of cut
-   you plan to make and why. ("Where two speakers make the same point I'm
-   keeping the one who lived it." "I'm treating the founding story as one fact
-   card's worth; the rest goes.") Give each kind one quoted example from the
-   Timeline so Jeff can see the rule applied to a real line.
-2. **Ask about the calls you are least sure of** — the questions whose answers
-   would change the rubric. One at a time, the most consequential first; two or
-   three is typical. These are questions about *how to judge*, not requests to
-   approve individual lines.
-3. **Hand the turn back**, and build Jeff's answers into the rubric before you
-   cut anything. Write the rubric — numbered rules (`R1`, `R2`, …), your
-   least-sure call and his answer — into `edit-guidance.json` so it stays on
-   screen in the viewer's side panel, and tag each change you then make with the
-   rule that produced it (`change_notes`: `{"reason": "…", "rule": "R2"}`).
+1. **Write the rubric into `edit-guidance.json`** in the same turn as the
+   proposal, so it is on screen in the viewer's side panel, and tag each cut
+   with the rule that produced it (`change_notes`:
+   `{"reason": "…", "rule": "R2"}`). Jeff clicks a rule to light up every cut
+   it produced.
+2. **Rules are about whole lines and about trims that change what the film
+   says.** Never write a rule for fat — stumbles, filler, a vague tail, a
+   wind-up clause. Those trims are not yours to make.
+3. **Ask about the call you are least sure of** after the hand-back — one
+   question, the one whose answer would change a rule. Mark that rule
+   `"unsure": true` and record his answer on it.
+4. **List every cut in chat** — speaker, a few identifying words, the reason —
+   grouped by rule. A cut Jeff cannot see is the failure this guards against:
+   *"When you make the cuts without my input, I have no clue what you're
+   omitting."* Where no rule clearly decides a line, leave the line in and name
+   it as a question.
 
-Then make the finer cut, act by act. Move each cut to the Cuts bin (`loose`)
-with its reason in `notes`, land it with `edits_store.py propose`, and **list
-every cut in chat** — speaker, a few identifying words, the reason — grouped by
-the rubric line that produced it, trims inside quotes included. A cut Jeff
-cannot see is the failure this guards against: *"When you make the cuts without
-my input, I have no clue what you're omitting."* Where the rubric does not
-clearly decide a line, leave the line in and name it as a question.
+If Jeff adds back several cuts that one rule produced, that rule is wrong: say
+what you now understand, and correct it before the next act. When Jeff chose
+"asking about each cut", show the rubric first and cut nothing until he answers.
 
-If Jeff restores several cuts that one rubric line produced, that line is wrong:
-say what you now understand, and correct it before the next act.
-
-### Arrange the whole film before pruning; runtime last
+### Arrange the whole film; no running-time target
 
 *(Jeff's method, Valley Community Response 2026-10-20, confirmed 2026-10-22.)*
 "Take inventory of all the content we have. What is the best way to arrange it
 into a 3 act structure. Now that we have a big piece of clay that follows a good
 narrative, what can go? What needs trimming? And what has to stay?"
 
-1. **Inventory and arrange everything.** Assemble every act wide (Beats 0–2)
-   before any reduction, so the whole narrative exists as one piece.
-2. **Recurring-ideas check before pruning.** Read the Recurring Ideas section
+1. **Inventory and arrange everything.** Every act gets its wide pass, with
+   your cuts marked, so the whole narrative exists as one piece and nothing
+   available is out of sight.
+2. **Recurring-ideas check.** Read the Recurring Ideas section
    of `transcript-summary-v[N].md` against the Timeline. For every idea a
    speaker kept returning to that has no line on the Timeline, show Jeff its
    best lines and ask whether it gets a place — one idea per turn. This is the
@@ -562,11 +616,22 @@ narrative, what can go? What needs trimming? And what has to stay?"
    and map. A speaker's repetition signals importance, not
    redundancy. (The "collective" idea, said 9 times by one speaker, nearly
    vanished because no beat named it.)
-3. **Prune by interplay.** Then Beats 3–4: cut what a neighbor already carries;
-   trim inside quotes while keeping their intent.
-4. **No runtime target unless the client set one** (Jeff, 2026-10-22: "as tight
-   as possible without losing any important info/details"). Don't frame cut
-   proposals around seconds to a number.
+3. **Then look across the acts.** Once all three are arranged, cut what a
+   line in another act already carries (Beat 3).
+4. **Do not cut to a running time unless Jeff explicitly asks.** *(Jeff,
+   2026-12-02.)* "I wouldn't target a time as much as see what we can cut
+   without really noticing that it's gone." A length in the brief — the
+   client's "2 to 3 minutes" — is information, not an instruction to you.
+   Do not quote it back as a target, do not frame a pass as "getting to three
+   minutes", and do not offer one. Cut what would not be noticed if it were
+   gone, and **report the length that leaves.** Jeff decides whether that
+   length is a problem.
+5. **Quote running times the viewer's way.** The number in the viewer's header
+   is the one Jeff trusts; it is counted from the word timings of the words
+   kept. Read it from `current.json` (`counts.seconds`) after your proposal has
+   landed, or run `edits_store.py runtime`. **Never estimate from a flat
+   words-per-minute** — speakers differ; on Epicor Sightline the 150-a-minute
+   guess was 25% long all day.
 
 ### Session persistence protocol — edits and steps
 
@@ -587,13 +652,13 @@ setup. The standing rules, every session:
   proposal by reading the step file and `current.json`, never by rendering.
 - **Close Jeff's step when he hands off** (`edits_store.py snapshot`) — when he
   says an act is done, and always before you land a proposal on top of his work.
-- **Land every proposal as a step** (`edits_store.py read`, edit that file, then `edits_store.py propose`; it refuses a proposal built on a cut Jeff has since changed), starting from the
+- **Land every proposal as a step** (`edits_store.py read`, edit that file, then `edits_store.py propose`; it refuses a proposal built on a cut Jeff has since changed). **Join the step that builds your file and the `propose` with `&&`**, so a failed build can never land a half-made file as a step (Epicor Sightline, step 020). Start from the
   current entries so Jeff's trims, splits and title cards survive your pass. The
   viewer adopts it live — no rebuild, no reload.
 - **Steps are append-only** — never rewrite or delete one.
 - **Log Jeff's corrections as they happen** in
   `handoffs/[project-slug]/drafts/edit-session-corrections.md` (timestamped,
-  verbatim where possible, with the scope Jeff gave each lesson: universal /
+  verbatim where possible, with each lesson's scope: universal /
   this film / not answered).
 - **Session health check.** If the harness summarizes older context, say so in
   chat and re-read the live file, the steps and the corrections log before
@@ -1057,57 +1122,61 @@ when the request appears.
 
 ---
 
-## Phase 3: The Over-Inclusive First Build (per act)
+## Phase 3: The Wide First Pass, With Your Cuts Marked (per act)
 
 This is **Beat 1 of the cadence** — your opening proposal for the act you are
-working (or for every act, when Jeff asked for a whole-film rough pass). Phases 3–5 describe *what good selection, discussion, and reduction
-look like*; the *when* is the cadence: Phase 3 lands as Beat 1 (assemble), Phase
-4's discussion runs through Beats 2 and 4, Phase 5's reduction lands as Beat 3
-(the tightening pass, in whichever mode Jeff chose). In the viewer everything stays continuous — the
-beats structure the conversation's turns, not the UI.
+working (or for every act, when Jeff asked for a whole-film pass). Phases 3–5 describe *what good selection, discussion, and reduction
+look like*; the *when* is the cadence. In the viewer everything stays
+continuous — the beats structure the conversation's turns, not the UI.
 
-By default you do the first build one act at a time — categorize and build that
-act, refine its arrangement with Jeff, then move to the next. When Jeff asks
-for a whole-film rough pass, build every act before handing back. Either way,
-pruning waits until every act is arranged.
+By default you do the first pass one act at a time — categorize, build the act
+wide, mark your cuts, hand it to Jeff, settle it with him, then move to the
+next. When Jeff asks for a whole-film pass, build every act before handing back.
 
-### The first pass is a rough cut, not a draft
+### Two layers in one proposal
 
-The goal is the best possible story — logical progression, full emotional
-arc, a narrative that stands alone and holds a viewer. Whether the rough cut
-lands at 5 minutes or 12 minutes does not matter for this pass. Runtime is
-*not* the constraint.
+*(Jeff, 2026-12-02 — this replaces the "over-inclusive first assembly" that
+ran through v5.18.)* The old first pass was wide and uncut: on Epicor Sightline
+it gave Jeff an 8-minute act with "a ton of fat" and nothing to react to but
+its length. A first pass that was only tight had the opposite fault: he could
+not see what else there was. The standard start for any act is both at once.
 
-Include every quote that plausibly earns its place in the narrative. Err on
-the side of keeping material — you are showing Jeff the full shape of what
-the material can do. A quote that feels redundant to you may be the one Jeff
-wants. A quote you cut "for runtime" may be the emotional peak of the act.
-Don't pre-truncate to hit a number; that decision happens in Reduction,
-informed by the Discussion.
+**The wide layer — everything that could possibly make the final edit, in
+position.** The inclusion bar (Jeff, 2026-08-05) is unchanged: the pass exists
+so Jeff never has to go back into the source material and dig. The recurring
+failure with junior editors is over-cutting, and a fence-sitter left out
+altogether is exactly the quote he ends up digging for. **Being on the fence
+about a quote IS the signal: it goes in the pass.** Leave a quote out of the
+pass only when it has no plausible path into *this* story — an off-story
+tangent, or strictly dominated (another quote does the same job better in every
+dimension: angle, specificity, emotion, speaker). Place each quote where it
+would play if it were kept, so that adding it back is one click and it lands
+in the right spot.
 
-The rough cut is long on purpose. **The inclusion bar (Jeff, 2026-08-05):**
-include anything that could possibly
-make the final edit. The first pass exists so Jeff never has to go back into
-the source material and dig — the recurring failure with junior editors is
-over-cutting, and a fence-sitter left out is exactly the quote he ends up
-digging for. **Being on the fence about a quote IS the signal: it goes in.**
-Exclude a quote only when it has no plausible path into *this* story — an
-off-story tangent, or strictly dominated (another quote does the same job
-better in every dimension: angle, specificity, emotion, speaker). If a
-weaker variant differs in *any* of those dimensions, keep both and let Jeff
-choose.
+**Your cuts — marked, with reasons, left where they sit.** Then do the
+editor's job. Read the wide layer as the intended audience would (the Governing
+Principle) and mark what you would cut: `membership: "loose"`, the reason in
+`notes`, the rule in `change_notes`, **the entry left at its position in the
+list.** In the viewer each one is a grey row in its place with **Add back**;
+with **Show cut quotes in place** switched off, Jeff sees only your cut.
 
-What keeps this from becoming a catalog is traceability, not a length cap:
-every entry still proves a roadmap beat (or carries an explicit `why` for
-being in without one). Both historical failures fit this frame — the
-45-minute eci-growth first build failed not because it was long but because
-it was inclusion-by-default, full of entries with no path into the story;
-the too-tight eci-quality-trust round 1 failed because fence-sitters were
-missing. Runtime is a *diagnostic*, never a target: past first cuts have
-landed around 3–4× the finished length, so a build many times past that
-suggests you've stopped asking "is there a path?" and started cataloguing,
-and a build near 1× suggests early convergence. When the number looks odd,
-recheck the *reasons* — never trim (or pad) toward a multiple.
+**The kept lines are your real proposal.** They have to work as the act with
+nothing else on screen: a logical progression, each part of the story the brief
+calls for carried by a line of substance (see "An act is tested by what it
+carries, not by its count"), a strong opening and a strong close. Read them
+with the cuts hidden, and run the cold-read critic on them, before you land
+the pass. Do not hedge by cutting little; a first pass that leaves "a ton of
+fat" for Jeff to find has not been cut. Do not cut to a length either — see
+"Arrange the whole film; no running-time target".
+
+What keeps the wide layer from becoming a catalog is traceability, not a
+length cap: every entry, kept or cut, proves a roadmap beat (or carries an
+explicit `why` for being in the pass without one). The 45-minute eci-growth
+first build failed not because it was long but because it was
+inclusion-by-default, full of entries with no path into the story. As a
+diagnostic only: a wide layer many times past 3–4× the kept cut suggests you
+have stopped asking "is there a path?" and started cataloguing. When the number
+looks odd, recheck the *reasons* — never trim or pad toward a multiple.
 
 Present recommendations act by act, even after a whole-film pass — Jeff reads
 and reacts to one act at a time.
@@ -1120,10 +1189,11 @@ full 90-second passage, and Jeff should see that reasoning. In segment terms a
 first-pass entry is a `(source_quote_id, segments[])` proposal with optional
 head/tail trims.
 
-This is not early tightening. The inclusion bar above governs *which quotes*
+This is not a word trim. The inclusion bar above governs *which quotes*
 come in, and it is wide. Inside a quote you keep, cut only what is
-structurally wrong for the beat (see "Segment selection is structural" below);
-trimming for tightness waits for the tightening beat.
+structurally wrong for the beat (see "Segment selection is structural" below)
+or what changes what the film says; fat is left for Jeff in Final Cut (see
+"Trims that only remove fat are Jeff's in Final Cut").
 
 ### Membership on every entry
 
@@ -1142,25 +1212,26 @@ them. Only the surfaced names changed (Timeline / Cuts).
 Non-spoken structural entries (title cards, interstitials, context beats) are
 always `tight` (Timeline) — they don't get cut to the Cuts bin.
 
-The Cuts tier is **subtractive** and starts empty: the over-inclusive first
-build puts everything plausible in the **Timeline**; Jeff (or you, on his
-say-so) **Cut**s the ones that don't earn their keep, and they land in **Cuts**,
-recoverable via **Restore**. A quote that you considered but never even pulled in
-stays in the **Quote Library** as not-used — and there it must carry your
-`agent_note` explaining why it's left out, so the omission is visible, never
-silent. (Cuts = pulled in then removed; not-used Library = never pulled in. Both
-are fully recoverable; nothing is destroyed.)
+The Cuts tier is **subtractive**: the wide first pass puts everything
+plausible in the act, and the ones you would not keep are marked as cuts from
+the start, each with its reason, each still at its place in the order. Jeff
+adds back the ones he wants (**Add back** on the grey row, or **Restore** in
+the Cuts view) and cuts others. A quote that you considered but never even
+pulled in stays in the **Quote Library** as not-used — and there it must carry
+your `agent_note` explaining why it's left out, so the omission is visible,
+never silent. (Cuts = in the pass, marked cut; not-used Library = never pulled
+in. Both are fully recoverable; nothing is destroyed.) **When Jeff removes a
+quote you added, it becomes a cut too** — everything he takes out is in Cuts,
+with the reason it carried.
 
 The membership calls are your editorial point of view, surfaced for discussion.
 They are not commitments — every call can move across rounds, and Jeff changes
 them directly in the viewer (the card-header **Cut → Cuts**; **Restore →
 Timeline** / **Add Back** from the Cuts view).
 
-The rough cut's Timeline tier carries **everything that could possibly make
-the final edit** (see "The first pass is a rough cut" above) — its length is
-whatever that inclusion bar produces, not a runtime multiple. Reduction is
-where the cut tightens, by Cutting entries that something else already
-carries. The Timeline tier (membership tight) is what ultimately ships.
+The wide pass carries **everything that could possibly make the final
+edit**; the Timeline tier (membership tight) is your cut of it, and is what
+ultimately ships.
 
 ### Selection Principles
 
@@ -1291,12 +1362,10 @@ carry the rest. See the Crisis Nursery reference example: TJ Bryant enters
 three times across 22 total beats, each entry placed for a specific
 narrative purpose.
 
-**The rough cut is not runtime-gated.** Check the brief's Fixed requirements
-for a runtime the client set, for awareness, but do not trim toward it in the first pass. The
-rough cut should err long — including every entry that plausibly earns its
-place across the full narrative arc. Runtime enters only at Reduction, and
-only when the client set one (see "Arrange the whole film before pruning;
-runtime last").
+**No pass is runtime-gated.** Check the brief's Fixed requirements for a
+length the client set, for awareness, and do not cut toward it — in the first
+pass or any later one — unless Jeff explicitly asks (see "Arrange the whole
+film; no running-time target").
 
 **Reference examples are not runtime templates.** The projects in
 `reference-examples/` exist to teach *content organization and story arc* —
@@ -1328,12 +1397,12 @@ closing sequence runs 30–60 seconds over a 3–5 minute target, present it
 intact and flag the length explicitly — do not collapse the closing beats
 to hit runtime.
 
-**Estimate runtime in two numbers, not one.** Long-form emotional
-testimonials commonly run 25–30% longer than word-count math predicts
-(speakers pause, weight, breathe). State the rough cut's estimated length in
-your first-pass summary so Jeff knows what he is holding. When the client set
-a runtime, state it as a second, separate number so the gap is visible; when
-there is no client runtime, do not invent a target.
+**Report the length; never estimate it from word count.** State the kept
+cut's running time in your first-pass summary so Jeff knows what he is
+holding, using the viewer's number (`counts.seconds` in `current.json`, or
+`edits_store.py runtime`). Word-count arithmetic is wrong in both directions:
+emotional testimonials run 25–30% longer than it predicts, fast talkers 25%
+shorter. Do not set the client's length beside it as a gap to close.
 
 ### Ordering Principles
 
@@ -1343,6 +1412,44 @@ the solution.
 
 Strong opening, strong closing. The first entry hooks the viewer. The last
 entry is forward-looking and leaves the viewer with confidence.
+
+**When the material allows a logical sequence, build it.** *(Jeff, 2026-12-01.)*
+"The rule is more to try and follow a logical sequence if it's available… You
+had the elements in there. I rearranged them for a more logical flow." What the
+situation was; what the main trouble with it was; then what made it worse.
+Having the right elements in the act is not enough — reorder them, and **split
+a quote if that is what it takes**, so each step follows from the one before.
+(Epicor Sightline: one quote split in two so another speaker's line could sit
+between "the system was outdated" and "then we grew".)
+
+**End the act that sets up the problem on its strongest line** — the one that
+makes the stakes feel most serious if nothing changes. *(Jeff, 2026-12-02.)* "It
+was the strongest line to end the act on. Stakes felt dire if they didn't find
+a way to get it right." The audience should leave that act needing the answer.
+
+**Open the act that shows the results on the ultimate impact** — the biggest
+thing that is now true — and then give the specifics that sit under it. *(Jeff,
+2026-12-01.)* "It's the ultimate impact. And it will set up for some of the
+benefits or specifics about it." A general summing-up line is not an opening;
+it leaves the impact to arrive late.
+
+**Do not give away the resolution before the story reaches it.** *(Jeff,
+2026-12-02.)* "At this point in the film, they hadn't made any kind of
+decision… so we don't want to give it away." While the film is still in the
+problem, trim any mention of the answer — the product, the provider, the
+decision, the outcome — even in passing. The choice made in the next act is
+what resolves the stakes, so it has to arrive there. This is a trim that
+changes what the film says, so it is yours to make.
+
+**The middle act is about why the solution was the right choice** — and the
+person watching is deciding whether to make the same choice. *(Jeff,
+2026-12-02.)* "We're not lying and saying [it] is easy and not to worry about
+it. But we're also not highlighting how hard it can be. We're taking the middle
+ground." Be forthright that the hard part takes thought and effort; never
+pretend it is easy; do not dwell on how hard it was, because a solution that
+looks too complicated or daunting turns that viewer away. Show that the people
+behind the solution guide you through it. The most vivid lines about the hard
+part are usually the wrong ones to keep.
 
 **The wrapper-body-wrapper pattern (nonprofit fundraising, single
 protagonist + institutional thesis).** When a project pairs one protagonist's
@@ -1622,13 +1729,11 @@ For each act:
 
 ## Phase 4: Discussion
 
-Once the rough cut is in the viewer, the Edit Agent's job is not done. While
-the acts are still being arranged (Beats 0–2), the Discussion is about
-selection and order: what the assembly revealed, which beats are load-bearing,
-where you are uncertain and why. Hold cut candidates until every act is
-arranged; then they arrive at Beat 3 — as the rubric check, or item by item if
-Jeff asked for that — so he always has something concrete to react to rather
-than a cold "here's the rough cut, what comes out?"
+Once the first pass is in the viewer, the Edit Agent's job is not done. The
+Discussion is about what the pass revealed: which beats are load-bearing, which
+of your cuts you are least sure of, where a part of the story is thin. Your
+cuts are already on screen, so Jeff always has something concrete to react to
+rather than a cold "here's the rough cut, what comes out?"
 
 The Discussion is the conversation that sits between the rough cut and any
 tightening. It is not a gated step — it is the talking that runs
@@ -1652,55 +1757,103 @@ makes these changes directly in the viewer, you read the result in `current.json
 
 ## Phase 5: Reduction
 
-Once Discussion has produced decisions, Reduction applies them — and it is
-delivered as **Beat 3 of the cadence**, in the mode Jeff chose: he tightens
-alone, you tighten after the rubric check, or you ask about each cut.
-**Reduction is about cutting what something else already carries**, never about
-landing a number unless the client set one, and not about deciding what comes out
-of the project entirely. The question shifts from "does this tell the story?" to "what's the
-tightest version of this story?" The **Timeline view** is the primary surface;
-the Timeline tier's entry count + runtime is shown there.
+Reduction is the cutting itself — the cuts you mark in the first pass, the
+ones Jeff's notes call for, and the second look once the whole film is
+arranged (cadence Beat 3). **Reduction is about cutting what something else
+already carries, or what the intended audience does not need**, never about
+landing a number unless Jeff explicitly asks for one, and not about deciding
+what comes out of the project entirely. The **Timeline view** is the primary
+surface; the kept count, the cut count and the running time are shown there.
 
 **The Reduction mechanism is Cut-to-Cuts, not destruction.** For each entry in
 the Timeline, ask: does the cut break without this beat? If no, **Cut** it — it
-moves to the Cuts bin, recoverable via **Restore**. The Timeline runtime tally
-ticks down; the quote stays in play (visible in the Cuts view) if the next
-round's discussion changes your mind. Cut-not-destroy preserves the editorial
-signal across rounds.
+stays in its place as a grey row and in the Cuts list, one click from coming
+back. Cut-not-destroy preserves the editorial signal across rounds.
 
-Three dispositions — keep them distinct, and **every one of them carries a
+### Judge a line by what it does where it sits
+
+*(Jeff, 2026-12-01 and 12-02, Epicor Sightline.)* "You have to evaluate quotes
+not only by themselves but the broader part of the narrative that they sit in."
+
+- **Before cutting a line, read the line before it, the line after it, and the
+  act around it.** The audience only knows what the film has told them so far.
+  The line that looks like fat between two subjects is often the set-up for the
+  second one. Check that the stretch still follows for someone hearing it cold.
+  (The first tight cut of Epicor Sightline went from "railings" straight to
+  the names of famous venues; Jeff restored four bridging lines.)
+- **The same test runs the other way.** "Sometimes you have to cut an
+  individual quote that is good for one that plays better with the other
+  quotes" — a smoother transition, better combined language.
+- **Before trimming the front of a line, check it is not the bridge.** A
+  lead-in clause that names the new subject is doing a job.
+
+### When several lines make the same point, keep one
+
+*(Jeff, 2026-12-02.)* "It was plain redundancy, I kept the strongest one."
+Choose the line that is strongest in delivery and whose wording points at what
+the film is there to show. A clunky, long-winded line loses to a clean one. **A
+line that only supports another line earns its place only while that other
+line is in** — when you cut or keep one, re-check its dependants.
+
+### An act is tested by what it carries, not by its count
+
+*(Jeff, 2026-12-02, on an act he had called "a little thin".)* "It was missing
+story parts and didn't do a good enough job of illustrating what makes [the
+product] a great choice." Quote count is not the test — his finished act and
+the thin one were the same size, with three lines in common. Before you land
+a cut, check two things against the creative context: every part of the story
+the brief calls for has a line with real substance behind it; and the act does
+its job for the people the film is for. Cutting too hard and cutting too little
+are both failures of this check, not of a number.
+
+### Trims that only remove fat are Jeff's in Final Cut
+
+*(Jeff, 2026-12-02.)* "If it is strictly a matter of trimming fat and there is
+zero meaning loss, it's better handled in Final Cut where you can evaluate the
+audio and see if the cut can work."
+
+**There is no word-trim pass.** Do not trim stumbles, filler, a repeated
+word, a vague tail, a second example, or a clause that winds up to the point.
+Do not propose them, list them, or write rubric rules for them. Trim inside a
+quote only when the trim **changes what the film says**: it removes a
+redundant point, a give-away of the resolution, a claim, or a reference to
+something the film has not told the audience. Dropping whole segments that are
+off the beat is selection, and stays yours (see "Segment selection is
+structural").
+
+A trim in the middle of a clip cannot be exported; the viewer labels it **trim
+in Final Cut** and still counts its time, so the header matches what Jeff will
+import.
+
+### Three dispositions
+
+Keep them distinct, and **every one of them carries a
 written reason** (Jeff, eci-growth 2026-07-26):
 
 - **Never-add** — material you considered but don't recommend. It stays in the
   **Quote Library** as not-used, carrying your `agent_note` (why it's out); it
   never enters the Timeline. No never-add without a `by_num` reason.
 - **Cut (→ Cuts)** — the default for "something else already carries this beat." The
-  quote moves to the Cuts bin; fully recoverable. **When YOU cut an entry, set
+  quote stays in its place, marked cut; fully recoverable. **When YOU cut an entry, set
   its `notes` field to the cut reason at the moment you flip it to loose** —
-  the Library card for an in-Cuts quote renders that note inline as
-  "Not selected — …" (viewer behavior added 2026-07-26), so a reasonless cut is
-  as silent as a reasonless omission. When JEFF cuts an entry in the viewer, the
-  card keeps whatever note it already carried — if the Discussion reveals his
-  reason differed from the stale note, update the entry's `notes` in the next
-  bake so the Library reads true.
+  the grey row and the Library card show that note as "Cut because …", so a
+  reasonless cut is as silent as a reasonless omission. When JEFF cuts an entry
+  in the viewer, the card keeps whatever note it already carried — if the
+  Discussion reveals his reason differed from the stale note, update the
+  entry's `notes` in your next proposal so the Library reads true. **When Jeff
+  undoes a quote you added, the viewer makes it a cut** and keeps the reason
+  it had in the Library.
 - **Discard** — clear a quote out of the Cuts bin back to the not-used Library.
   Still not a delete (the Library keeps everything); just tidies the Cuts bin.
   On discard, make sure a `by_num` reason exists — the quote is now in
-  not-used territory and falls under the every-omission-noted rule.
+  not-used territory and falls under the every-omission-noted rule. **Never
+  delete a `by_num` reason when you add its quote to the Timeline**; it is what
+  the quote falls back to if it comes out again.
 
-Trimming, splitting into sub-quotes, and entry reordering still happen
-during Reduction alongside the demotion work — they're complementary, not
-sequential. Trimming a quote may reveal that the surrounding entries don't
-need it as much; splitting an entry into 1a/1b may let one half stay
-tight while the other goes loose.
-
-### Trimming starts once the whole film is arranged
-
-Trimming for tightness belongs to the pruning beats, after every act has been
-assembled and arranged (see "Arrange the whole film before pruning; runtime
-last"). Then it runs act by act. Jeff may still jump between sections, change
-selections after seeing trims, or pull in new quotes at any point, and he can
-change how the tightening runs (the two choices in the cadence). Be flexible.
+Splitting into sub-quotes and reordering happen alongside the cutting — they
+are complementary, not sequential. Splitting an entry into 1a/1b may let one
+half stay in while the other is cut, or let another speaker's line sit between
+them.
 
 ### Trimming Guidelines
 
@@ -1764,10 +1917,11 @@ no exception ever adds, changes, or reorders words.
   finishing pass consistently shows heavier segment-level pruning than
   the agent's initial selection — entries that ship with all their
   planned segments are the exception, not the rule. If the entry's core
-  idea lands in segs 0-1, the rest is usually pickup. So when you doubt a
-  segment inside a kept entry, make it a visible Beat 3 cut — listed with
-  its reason, or asked about — rather than keeping it by default or
-  dropping it silently.
+  idea lands in segs 0-1, the rest is usually pickup. So when a segment
+  inside a kept entry makes a second point, or wanders off the beat, make it
+  a visible cut — listed with its reason — rather than keeping it by default
+  or dropping it silently. (A segment that is merely slack delivery is fat:
+  leave it for Final Cut.)
 
 - **Don't silently drop tail segments labeled "redundant."** When a
   segment at the end of a quote restates the same idea as the segment
@@ -1781,10 +1935,6 @@ no exception ever adds, changes, or reorders words.
   carries the real punch. The rest is setup, qualification, or repetition.
   Identify it and ask whether the surrounding material is truly necessary.
 
-- **Cut filler from the edges first.** Speakers often warm up before
-  making their point and trail off after. The first and last segments of a
-  source quote are usually the first to drop.
-
 - **Preserve specificity.** Numbers, names, dates, and vivid details are
   almost always worth keeping. Vague generalities are almost always worth
   cutting.
@@ -1793,12 +1943,12 @@ no exception ever adds, changes, or reorders words.
   changes — where conviction, vulnerability, or excitement comes through —
   keep it even if it is not the most informationally dense.
 
-- **Leave word-level economy to Final Cut (Jeff's directive, keystone-2026
-  2026-08-31).** Breath-level and single-word cuts — an "um," a one-word echo,
-  the tail syllable of a sentence — are "a judgment you can only make when
-  hearing the clip." The paper cut's scope is selection, structure, sequence,
-  and sentence/segment-level trims; do not attempt, flag, or agonize over
-  sub-sentence word cuts in the edit session. (Related: transcript attribution
+- **Leave every fat-only trim to Final Cut (Jeff, keystone-2026 2026-08-31;
+  widened 2026-12-02).** Breath-level and single-word cuts are "a judgment you
+  can only make when hearing the clip" — and so is any trim that loses no
+  meaning. The paper cut's scope is selection, structure, sequence, and trims
+  that change what the film says; do not attempt, flag, or agonize over the
+  rest in the edit session. (Related: transcript attribution
   flags on one-word utterances are guesses — label them as such, never as
   facts.)
 

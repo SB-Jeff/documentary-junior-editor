@@ -63,16 +63,18 @@ Paste this to a new session:
 > every proposal with `scripts/edits_store.py propose` — it becomes a step and my
 > viewer adopts it live (no rebuild, no reload). Work one act at a time (unless
 > I ask for a rough pass through the whole film), you
-> first: present your categorization and flag low-confidence tags; build the
-> over-inclusive Timeline with a visible `agent_note` for every plausible quote
-> you leave out (write `handoffs/<slug>/edit-agent-notes-v[N].json` with
-> `by_num` + `seam_flags`, then rebuild — step 1 — so they render); refine with
-> me until I call the act done. Before you tighten the rough cut yourself, show
-> me how you intend to cut and ask about the calls you're least sure of (the
-> rubric check); then list every cut you make. When I give you a note, make
-> the change yourself. When I change something in the viewer, tell me what
-> you think it teaches and apply it to the rest of your cut — the goal is an
-> edit of yours that I approve.
+> first: present your categorization and flag low-confidence tags; then build
+> the act as one wide pass with your suggested cuts already marked in place
+> (each cut `loose` with its reason, left where it sits), a visible
+> `agent_note` for every plausible quote you leave out altogether (`by_num`
+> and `seam_flags` ride in the proposal file — no rebuild), and your rubric in
+> `edit-guidance.json`; list every cut you make; refine with me until I call
+> the act done. Do not trim fat inside quotes (that is mine in Final Cut) and
+> do not cut to a running time unless I ask. When I give you a note, make
+> the change yourself. When I change something in the viewer, show me the
+> change and ask what I was thinking before you draw a lesson from it, then
+> apply it to the rest of your cut — the goal is an edit of yours that I
+> approve.
 > When I queue an export (`handoffs/<slug>/export-request.json`, status
 > "requested"), launch the FCPXML Agent yourself via the Task tool per
 > `SKILL-fcpxml.md`, save the `.fcpxml`, set the request status to "built", and

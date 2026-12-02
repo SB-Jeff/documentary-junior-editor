@@ -205,9 +205,13 @@ sections — Phase 0 checks this project's lessons against them.
 
 ## Phase 0: Editorial Lessons
 
-During the edit, the Edit Agent stated the lesson it drew from each of
-Jeff's corrections and asked him how far it reaches; the corrections log
+During the edit, the Edit Agent recorded Jeff's corrections in his words,
+asked him what was behind the ones that looked like lessons, and reviewed its
+lessons with him one at a time at a pause; the corrections log
 records each lesson as **universal**, **this film** or **not answered**.
+Every lesson should be worded so it would hold on an unrelated film (Jeff's
+test: a cosmetic surgery testimonial, a nursing home); re-word any that is not
+before you put it to him.
 Only Jeff can make a lesson universal. Nothing is promoted by counting how
 often it came up.
 
@@ -217,10 +221,12 @@ often it came up.
    `NNN-claude-…` proposal with the `NNN-jeff-…` revision that follows it,
    and note any consistent divergence the corrections log does not already
    record. Do not over-read: a single trim, or a line cut on second
-   thought, is just editing. For each real divergence, state the lesson to
-   Jeff in one line and ask its scope.
-3. **Settle every "not answered" lesson.** Ask Jeff: "A rule for every
-   film, or just this one?" One question per message.
+   thought, is just editing. For each real divergence, do not guess the
+   reason: show Jeff the actual change and ask what was in his head.
+3. **Settle every "not answered" lesson** as a conversation, one lesson per
+   message: read it back in its general wording; he approves, corrects or
+   drops it. It is universal when he says so or approves the wording as a
+   rule.
 4. **Check recurrence.** Compare this project's lessons with the Editing
    sections of same-type past projects. When a lesson Jeff scoped to one
    film has come up again here, tell him and ask once: "You called this
