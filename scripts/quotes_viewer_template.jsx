@@ -413,9 +413,9 @@ function interiorCutSegments(entry, cutsOverride) {
 // otherwise a full explanatory notice (trim editor + revealed card).
 function InteriorCutNotice({ affected, compact }) {
   if (!affected || affected.length === 0) return null;
-  const title = "Interior cut — the FCPXML export plays slightly wider here; tighten the in/out in Final Cut Pro.";
+  const title = "Words cut from the middle of a clip cannot be exported. They arrive in Final Cut still in the clip, and their time is counted here. Trim them in Final Cut.";
   if (compact) {
-    return <span className="interior-cut-badge" title={title}>⚠ interior cut</span>;
+    return <span className="interior-cut-badge" title={title}>✂ trim in Final Cut</span>;
   }
   const words = affected.reduce((a, x) => a.concat(x.retained), []);
   const preview = words.slice(0, 6).join(" ");
@@ -423,14 +423,14 @@ function InteriorCutNotice({ affected, compact }) {
     <div className="interior-cut-notice">
       <div className="interior-cut-head">
         <span className="interior-cut-glyph" aria-hidden="true">⚠</span>
-        <span className="interior-cut-kind">Interior cut</span>
+        <span className="interior-cut-kind">Trim in Final Cut</span>
       </div>
       <div className="interior-cut-msg">
-        This trim removes words from the <strong>middle</strong> of a segment.
-        The FCPXML export can only keep one continuous span per segment, so it
-        approximates — the clip will <strong>play slightly wider</strong> here
-        {words.length > 0 && <> (it retains “{preview}{words.length > 6 ? "…" : ""}”)</>}.
-        Tighten the in/out in Final Cut Pro.
+        This trim removes words from the <strong>middle</strong> of a clip,
+        which the export cannot do. The clip arrives in Final Cut with those
+        words <strong>still in it</strong>
+        {words.length > 0 && <> (“{preview}{words.length > 6 ? "…" : ""}”)</>},
+        and the running time here counts them. Trim them in Final Cut.
       </div>
     </div>
   );
@@ -646,10 +646,10 @@ function changeGroup(c) {
 
 function undoLabel(c) {
   const k = c.kinds[0];
-  if (k === "cut" || k === "removed") return "Put it back";
+  if (k === "cut" || k === "removed") return "Add back";
   if (k === "trimmed" || k === "untrimmed") return "Undo this trim";
   if (k === "moved" || k === "act") return "Move it back";
-  if (k === "added") return "Take it out";
+  if (k === "added") return c.isCard ? "Take it out" : "Cut it";
   if (k === "restored") return "Send it back to Cuts";
   return "Undo this";
 }
@@ -672,20 +672,60 @@ function quotePartsWithStruck(original, cuts, struck) {
   return parts;
 }
 
-// Estimated runtime in seconds — proportional to kept tokens.
+// Running time in seconds, counted the way the Final Cut build cuts it
+// (scripts/runtime.py does the same sum — keep the two in step):
+//   - each kept segment is one clip, from its first kept word to its last;
+//     a word trimmed out of the MIDDLE cannot be exported, so it still plays
+//     and is still counted ("trim in Final Cut");
+//   - word start/end times come from the transcript's word timings, attached
+//     to each segment at build time as `wt` ([[start, end], …] per word);
+//   - the build widens every clip to whole caption lines plus two frames of
+//     padding each side: CLIP_ALLOWANCE is that widening, measured on a built
+//     timeline (Epicor Sightline, 41 clips: 0.64 s a clip).
+// A segment with no word timings falls back to its timecodes in proportion to
+// the words kept.
+const CLIP_ALLOWANCE = 0.64;
+const ACT_TITLE_SECONDS = 0.67;   // the build's title gap at the head of each act
+const FRAME_SECONDS = 1001 / 24000;
+const _secCache = new WeakMap();
 function entrySeconds(entry) {
   if (entry.type === "title_card" || entry.type === "interstitial" || entry.type === "context_beat") {
     return entry.estimated_seconds || 0;
   }
   const src = findSourceQuote(entry.source_quote_id);
-  if (!src) return 0;
-  const totalSec = src.segments.reduce(
-    (a, s) => a + Math.max(0, tcToSeconds(s.endTC) - tcToSeconds(s.startTC)),
-    0
-  );
-  const totalTokens = src.segments.reduce((a, s) => a + tokensOf(s.text).length, 0) || 1;
-  const keptTokens = tokensOf(trimmedQuoteText(entry)).length;
-  return totalSec * (keptTokens / totalTokens);
+  if (!src || !src.segments) return 0;
+  const sig = JSON.stringify(entry._editCuts || []);
+  const hit = _secCache.get(entry);
+  if (hit && hit.sig === sig && hit.src === src) return hit.val;
+  const full = src.segments.map((x) => x.text || "").join(" ");
+  const kept = keptRangesOf(entry._editCuts || [], full.length);
+  const overlapsKept = (a, b) => kept.some(([ks, ke]) => Math.max(ks, a) < Math.min(ke, b));
+  let total = 0, pos = 0;
+  src.segments.forEach((seg) => {
+    const text = seg.text || "";
+    const segStart = pos;
+    pos += text.length + 1;
+    const words = [];
+    const re = /\S+/g;
+    let m;
+    while ((m = re.exec(text)) !== null) words.push([segStart + m.index, segStart + m.index + m[0].length]);
+    let first = -1, last = -1;
+    words.forEach(([a, b], i) => { if (overlapsKept(a, b)) { if (first < 0) first = i; last = i; } });
+    if (first < 0) return;
+    const wt = seg.wt;
+    let dur;
+    if (Array.isArray(wt) && wt.length === words.length) {
+      const fa = Math.floor(wt[first][0] / FRAME_SECONDS + 1e-9);
+      const fb = Math.ceil(wt[last][1] / FRAME_SECONDS - 1e-9);
+      dur = Math.max(1, fb - fa) * FRAME_SECONDS;
+    } else {
+      const segDur = Math.max(0, tcToSeconds(seg.endTC) - tcToSeconds(seg.startTC));
+      dur = segDur * ((last - first + 1) / Math.max(1, words.length));
+    }
+    total += dur + CLIP_ALLOWANCE;
+  });
+  _secCache.set(entry, { sig, src, val: total });
+  return total;
 }
 
 function entryActOf(entry) {
@@ -1168,25 +1208,61 @@ export default function QuotesView() {
   // Reads only its arguments and refs — the poll timer calls it too.
   async function loadReview(editObj, steps, step, opts) {
     const readOnly = !!(opts && opts.readOnly);
-    const prev = (steps || []).filter((x) => typeof x.seq === "number" && x.seq < step.seq)
-      .reduce((m, x) => (!m || x.seq > m.seq ? x : m), null);
+    const sorted = (steps || []).filter((x) => typeof x.seq === "number").sort((x, y) => x.seq - y.seq);
+    const prevOf = (st) => sorted.filter((x) => x.seq < st.seq).pop() || null;
+    const prev = prevOf(step);
     if (!editObj || !prev) { setReview(null); return false; }
-    let afterJson = opts && opts.stepJson, baseJson = null;
-    try {
-      if (!afterJson) afterJson = await readJson(step.path);
-      baseJson = await readJson(prev.path);
-    } catch (_) { /* handled below */ }
-    if (!afterJson || !baseJson || !Array.isArray(afterJson.entries) || !Array.isArray(baseJson.entries)) {
-      setReview(null);
-      return false;
-    }
+    const cache = new Map();
+    const get = async (st) => {
+      if (!cache.has(st.seq)) {
+        let j = null;
+        try { j = await readJson(st.path); } catch (_) { j = null; }
+        cache.set(st.seq, j && Array.isArray(j.entries) ? j : null);
+      }
+      return cache.get(st.seq);
+    };
+    if (opts && opts.stepJson && Array.isArray(opts.stepJson.entries)) cache.set(step.seq, opts.stepJson);
+    const afterJson = await get(step), baseJson = await get(prev);
+    if (!afterJson || !baseJson) { setReview(null); return false; }
+    const keyOf = (st) => `odv-review-${PROJECT_META.slug}-${editObj.slug}-${st.stem || st.seq}`;
+    const readStatus = (k) => { try { return JSON.parse(localStorage.getItem(k) || "{}") || {}; } catch (_) { return {}; } };
     const changes = diffSteps(baseJson.entries, afterJson.entries, afterJson.change_notes);
+    const key = keyOf(step);
+    const keys = [key];
+    const status = readOnly ? {} : readStatus(key);
+    // Changes from EARLIER proposals that Jeff has not looked at yet stay
+    // marked when a new proposal lands (Jeff, 2026-12-02). Walk back through
+    // the agent's steps until one has nothing left unreviewed; a change is
+    // dropped once a newer step touched the same card, or it no longer shows.
+    let carried = 0;
+    if (!readOnly) {
+      const claimed = new Set(changes.map((c) => c.entry_id));
+      let st = prev, agentSteps = 0;
+      while (st && agentSteps < 6) {
+        const before = prevOf(st);
+        if (st.who === "claude" && before) {
+          agentSteps += 1;
+          const sj = await get(st), bj = await get(before);
+          if (!sj || !bj) break;
+          const k = keyOf(st);
+          const seen = readStatus(k);
+          const older = diffSteps(bj.entries, sj.entries, sj.change_notes)
+            .filter((c) => !seen[c.entry_id] && !claimed.has(c.entry_id) && changeApplies(c, afterJson.entries));
+          if (older.length === 0) break;
+          older.forEach((c) => {
+            c.from = { seq: st.seq, stem: st.stem || null, label: sj.label || st.label || "" };
+            claimed.add(c.entry_id);
+            changes.push(c);
+          });
+          keys.push(k);
+          carried += older.length;
+        }
+        st = before;
+      }
+    }
     if (changes.length === 0) { setReview(null); return false; }
-    const key = `odv-review-${PROJECT_META.slug}-${editObj.slug}-${step.stem || step.seq}`;
-    let status = {};
-    if (!readOnly) { try { status = JSON.parse(localStorage.getItem(key) || "{}") || {}; } catch (_) { status = {}; } }
     setReview({
-      key, edit: editObj.slug, seq: step.seq, stem: step.stem || null, who: step.who,
+      key, keys, carried, edit: editObj.slug, seq: step.seq, stem: step.stem || null, who: step.who,
       label: afterJson.label || step.label, note: afterJson.note || step.note || "",
       prevLabel: `${whoName(prev.who)}: ${prev.label}`, changes, status, readOnly,
     });
@@ -1207,7 +1283,9 @@ export default function QuotesView() {
       if (!r) return r;
       const status = value === null ? {} : { ...r.status };
       if (value !== null) ids.forEach((id) => { status[id] = value; });
-      if (!r.readOnly) { try { localStorage.setItem(r.key, JSON.stringify(status)); } catch (_) {} }
+      // One status map, saved under every step whose changes are on screen, so
+      // a carried change stays dealt with after a reload.
+      if (!r.readOnly) (r.keys || [r.key]).forEach((k) => { try { localStorage.setItem(k, JSON.stringify(status)); } catch (_) {} });
       return { ...r, status };
     });
   }
@@ -1497,7 +1575,7 @@ export default function QuotesView() {
       setReview((r) => {
         if (!r || !(last.entry_id in r.status)) return r;
         const status = { ...r.status }; delete status[last.entry_id];
-        try { localStorage.setItem(r.key, JSON.stringify(status)); } catch (_) {}
+        (r.keys || [r.key]).forEach((k) => { try { localStorage.setItem(k, JSON.stringify(status)); } catch (_) {} });
         return { ...r, status };
       });
     }
@@ -1998,6 +2076,16 @@ export default function QuotesView() {
       counts: {
         timeline: tl.filter((e) => membershipOf(e) === "tight").length,
         cuts: tl.filter((e) => membershipOf(e) === "loose").length,
+        // Running time of what plays, counted as the header shows it (word
+        // timings, mid-clip trims still present). Quote THIS, never a guess
+        // from word count.
+        seconds: Math.round(activeSec * 10) / 10,
+        acts: PROJECT_META.act_labels.filter((a) => a !== "Orphan").map((a) => {
+          const inAct = tl.filter((e) => entryActOf(e) === a);
+          const playing = inAct.filter((e) => membershipOf(e) === "tight");
+          return { act: a, timeline: playing.length, cuts: inAct.length - playing.length,
+            seconds: Math.round(playing.reduce((x, e) => x + entrySeconds(e), 0) * 10) / 10 };
+        }),
         pending_ops: ops.filter((o) => (o.ts || 0) > latestStepMs - 1500).length,
       },
       // Quotes Jeff tagged with "Point at this" for you to look at — speaker
@@ -2018,7 +2106,10 @@ export default function QuotesView() {
         changes: review.changes.length,
         seen: Object.keys(review.status).filter((k) => review.status[k] === "seen" && k !== "_dismissed"),
         undone: review.changes.filter((c) => review.status[c.entry_id] === "undone")
-          .map((c) => ({ entry_id: c.entry_id, kinds: c.kinds })),
+          .map((c) => ({ entry_id: c.entry_id, kinds: c.kinds, ...(c.from ? { step: c.from.stem } : {}) })),
+        // Changes from earlier proposals he has still not looked at; they
+        // stay marked in his viewer alongside the newest ones.
+        carried_from: [...new Set(review.changes.filter((c) => c.from).map((c) => c.from.stem))],
       } : null,
       // Your seam flags and left-out notes, carried through so a viewer save
       // never drops them; plus the flags Jeff dismissed (he judged them fixed
@@ -2119,12 +2210,14 @@ export default function QuotesView() {
   // by which export button the user clicks rather than windowMode. Internal
   // `win` values stay "tight"/"loose" so the filename suffix and the downstream
   // window detection are unchanged.
-  async function exportToFCPXML(full) {
+  async function exportToFCPXML() {
+    // One click, Timeline only (Jeff, 2026-12-02: "No, Timeline only"). The
+    // export of Timeline + Cuts together is gone.
     const tl = getTimeline();
-    const win = full ? "loose" : "tight";
-    const label = win === "tight" ? "Timeline" : "Full timeline";
-    const filtered = win === "tight" ? tl.filter((e) => membershipOf(e) === "tight") : tl;
-    const totalSec = filtered.reduce((a, e) => a + entrySeconds(e), 0);
+    const win = "tight";
+    const label = "Timeline";
+    const filtered = tl.filter((e) => membershipOf(e) === "tight");
+    const totalSec = activeSec;
     const cut = cuts[roundIndex] || { slug: "main", name: "Main edit", steps: [] };
     const stepCount = (cut.steps || []).length || 1;
     // Per-edit export files: trimmed-quotes-<edit>[-tight].json. Never matches
@@ -2168,7 +2261,7 @@ export default function QuotesView() {
       fidelity_warnings: fidelityWarnings,
     };
     const json = JSON.stringify(payload, null, 2);
-    const outFcpxml = `XML/imports/${PROJECT_META.slug}_${cut.slug}_${win}_cut.fcpxml`;
+    const outFcpxml = `${PROJECT_META.xml_dir || "XML"}/imports/${PROJECT_META.slug}_${cut.slug}_${win}_cut.fcpxml`;
     const res = await persistFile(relPath, json, { downloadName: filename });
     const wrote = res.method === "download" ? "download"
       : res.ok ? "disk" : "fail";
@@ -2704,7 +2797,9 @@ export default function QuotesView() {
   const looseSec = looseEntries.reduce((a, e) => a + entrySeconds(e), 0);
   // Timeline header metric = the working (tight) cut.
   const activeEntries = tightEntries.length;
-  const activeSec = tightSec;
+  const actsPlaying = new Set(tightEntries.map(entryActOf)).size;
+  const activeSec = tightSec + actsPlaying * ACT_TITLE_SECONDS;
+  const cutsShown = looseEntries.filter(passesTimelineFiltersIgnoringWindow).length;
 
   // ====== Proposal review — derived lists + actions ======
   // Changes whose effect is still on screen, and those Jeff has not dealt with.
@@ -2858,6 +2953,10 @@ export default function QuotesView() {
   // in pending_ops (and in proposal_review.undone) on its next turn.
   function undoChange(c) {
     const b = c.base ? JSON.parse(JSON.stringify(c.base)) : null;
+    // A quote Claude added and Jeff takes out becomes a CUT (everything he
+    // removes is in Cuts), carrying the reason it had while it was left out.
+    const addedSrc = c.kinds.includes("added") ? findSourceQuote((getTimeline().find((x) => x.entry_id === c.entry_id) || {}).source_quote_id) : null;
+    const addedWhy = addedSrc ? noteOf(addedSrc) : "";
     applyLocalEdit("undo_agent_change",
       (tl) => {
         const placeAfterPrev = (entry) => {
@@ -2870,7 +2969,14 @@ export default function QuotesView() {
         const i = tl.findIndex((x) => x.entry_id === c.entry_id);
         if (c.kinds.includes("removed")) { if (b && i < 0) placeAfterPrev(b); return; }
         if (i < 0) return;
-        if (c.kinds.includes("added")) { tl.splice(i, 1); return; }
+        if (c.kinds.includes("added")) {
+          const added = tl[i];
+          if (added.type === "spoken" || added.source_quote_id != null) {
+            added.membership = "loose";
+            if (!added.notes && addedWhy) added.notes = addedWhy;
+          } else tl.splice(i, 1);
+          return;
+        }
         const e = tl[i];
         if (c.kinds.includes("cut")) e.membership = "tight";
         if (c.kinds.includes("restored")) e.membership = "loose";
@@ -2881,7 +2987,7 @@ export default function QuotesView() {
       },
       `Undid ${reviewWho}'s change to ${c.entry_id} (${c.kinds.join(", ")})`,
       { change_type: "undo_agent_change", entry_id: c.entry_id,
-        before: { kinds: c.kinds, step: review ? review.stem : null }, after: null }
+        before: { kinds: c.kinds, step: (c.from && c.from.stem) || (review ? review.stem : null) }, after: null }
     );
     setReviewStatus([c.entry_id], "undone");
   }
@@ -2906,6 +3012,7 @@ export default function QuotesView() {
   const renderChangeMark = (c) => (
     <>
       <span className="chg-mark">{reviewWho} {changePhrases(c).join(", ")}</span>
+      {c.from && <span className="chg-from" title="From an earlier proposal you have not looked at yet">earlier: {c.from.label}</span>}
       {c.rule && <span className="chg-rule" title="The rubric rule that produced this change">{c.rule}</span>}
     </>
   );
@@ -2928,24 +3035,35 @@ export default function QuotesView() {
     </div>
   );
 
-  // A quote that no longer plays, shown where it was (a cut, or a removal).
+  // A quote that no longer plays, shown where it was. With a change `c` it is
+  // part of the proposal under review (marked, with OK / Add back); without
+  // one it is any other cut, whoever made it and whenever, with Add back.
   const renderGhost = (c, entry) => {
     const spoken = entry.type === "spoken" || entry.source_quote_id != null;
     const src = findSourceQuote(entry.source_quote_id);
     const speakerC = (src && speakerColors[src.speakerSlug]) || { bg: COLORS.surface2, fg: COLORS.textMuted };
     const typeLabel = { title_card: "Title card", interstitial: "Interstitial", context_beat: "Context beat" }[entry.type] || "Interstitial";
     const text = spoken ? `"${trimmedQuoteText(entry)}"` : (entry.type === "context_beat" ? `[${entry.intent || "context needed"}]` : (entry.text || ""));
+    const id = entry.entry_id;
     return (
-      <div className={`chg-ghost${c.rule && c.rule === litRule ? " chg-lit" : ""}`} id={`ghost-${c.entry_id}`} key={`ghost-${c.entry_id}`} data-chg="1">
+      <div className={`chg-ghost${c ? "" : " plain"}${c && c.rule && c.rule === litRule ? " chg-lit" : ""}`} id={`ghost-${id}`} key={`ghost-${id}`} {...(c ? { "data-chg": "1" } : {})}>
         <div className="rc-head">
           {spoken
             ? <span className="speaker-tag" style={{ background: speakerC.bg, color: speakerC.fg }}>{src?.speaker || entry.speaker || "?"}</span>
             : <span className="ins-type-badge">{typeLabel}</span>}
-          {renderChangeMark(c)}
+          {c ? renderChangeMark(c) : <span className="cut-mark">Cut</span>}
           <span className="tc">−{fmtSec(entrySeconds(entry))}</span>
         </div>
         <p className="chg-ghost-q">{text}</p>
-        {renderChangeFoot(c, false)}
+        {c ? renderChangeFoot(c, false) : (
+          <div className="chg-foot" onPointerDown={(e) => e.stopPropagation()}>
+            {entry.notes && <div className="chg-reason"><b>Cut because</b>{entry.notes}</div>}
+            <div className="chg-verdict">
+              <button className="chg-btn" onClick={() => restoreEntry(entry)}
+                title="Put this quote back in the Timeline, here">Add back</button>
+            </div>
+          </div>
+        )}
       </div>
     );
   };
@@ -2990,11 +3108,11 @@ export default function QuotesView() {
           <div className="chg-counts">
             {reviewCounts.map((t) => <span className="chg-count" key={t}>{t}</span>)}
           </div>
-          <label className="chg-switch">
-            <input type="checkbox" role="switch" checked={cutsInPlace} onChange={toggleCutsInPlace} />
-            <span className="chg-track" aria-hidden="true"></span>
-            Show cut quotes in place
-          </label>
+          {!review.readOnly && pendingChanges.some((c) => c.from) && (
+            <span className="chg-b-kept">
+              Includes {pendingChanges.filter((c) => c.from).length} from earlier proposals that you have not looked at yet.
+            </span>
+          )}
         </div>
         <div className="chg-b-actions">
           <button className="chg-btn" onClick={goToNextChange}>Next change ↓</button>
@@ -3388,28 +3506,13 @@ export default function QuotesView() {
           </div>
           <div className="topbar-actions tb-export-wrap" data-topbar="1">
             <button
-              className={`tb-btn tb-export${topMenu === "export" ? " active" : ""}`}
+              className="tb-btn tb-export"
               disabled={!!viewingStep}
-              title={viewingStep ? "You are looking at an old step. Go back to now (or restore the step) before exporting." : undefined}
-              onClick={() => toggleTopMenu("export")}
+              title={viewingStep
+                ? "You are looking at an old step. Go back to now (or restore the step) before exporting."
+                : `Send the Timeline (${activeEntries} quotes · ${fmtSec(activeSec)}) to be built for Final Cut. Cut quotes are not included.`}
+              onClick={() => { setTopMenu(null); exportToFCPXML(); }}
             >Export to Final Cut</button>
-            {topMenu === "export" && (
-              <div className="tb-panel" data-topbar="1">
-                <div className="tb-panel-title">Export to Final Cut</div>
-                <div className="tb-panel-sub">Hands the cut to the FCPXML Agent.</div>
-                <button
-                  className="btn tb-panel-btn"
-                  onClick={() => { setTopMenu(null); exportToFCPXML(false); }}
-                >Timeline cut ({activeEntries} · {fmtSec(activeSec)})</button>
-                {looseEntries.length > 0 && (
-                  <button
-                    className="btn tb-panel-btn tb-panel-btn-secondary"
-                    onClick={() => { setTopMenu(null); exportToFCPXML(true); }}
-                    title="Export the full timeline including cut quotes (Timeline + Cuts)"
-                  >Full timeline ({allEntries.length} · {fmtSec(fullSec)})</button>
-                )}
-              </div>
-            )}
           </div>
         </div>
        </div>
@@ -3555,6 +3658,13 @@ export default function QuotesView() {
                     <span className="tray-dot" aria-hidden="true">·</span>
                     <button className="tray-btn" onClick={() => revealAll(false)}>Collapse</button>
                   </div>
+                )}
+                {timelineMode === "edit" && (
+                  <label className="chg-switch in-tray" title="Cut quotes stay in their old place as grey rows, each with Add back">
+                    <input type="checkbox" role="switch" checked={cutsInPlace} onChange={toggleCutsInPlace} />
+                    <span className="chg-track" aria-hidden="true"></span>
+                    Show cut quotes in place{cutsShown > 0 ? ` (${cutsShown})` : ""}
+                  </label>
                 )}
               </div>
             </div>
@@ -4453,13 +4563,14 @@ export default function QuotesView() {
           if (actFilter !== "all" && act !== actFilter) return null;
           const actAll = grouped[act] || [];
           const entries = actAll.filter(passesTimelineFilters);
-          // Proposal review: quotes the step cut or removed stay visible where
-          // they were, as grey rows, while "Show cut quotes in place" is on.
-          const ghostsOn = cutsInPlace && pendingChanges.length > 0;
-          const isCutGhost = (e) => {
-            const c = pendingById.get(e.entry_id);
-            return ghostsOn && c && c.kinds.includes("cut") && passesTimelineFiltersIgnoringWindow(e);
-          };
+          // Every cut quote stays visible where it was, as a grey row with
+          // "Add back", while "Show cut quotes in place" is on — whoever cut
+          // it and whichever step did (Jeff, 2026-12-02). Cards a proposal
+          // removed outright show the same way while it is under review.
+          const ghostsOn = cutsInPlace;
+          const isCut = (e) => membershipOf(e) === "loose" && passesTimelineFiltersIgnoringWindow(e);
+          const cutCount = actAll.filter(isCut).length;
+          const isCutGhost = (e) => ghostsOn && isCut(e);
           const removedHere = ghostsOn
             ? pendingChanges.filter((c) => c.kinds.includes("removed") && entryActOf(c.base) === act
                 && passesTimelineFiltersIgnoringWindow(c.base))
@@ -4468,7 +4579,7 @@ export default function QuotesView() {
             const a = (c.prevIds || []).find((id) => actAll.some((x) => x.entry_id === id));
             return a == null ? null : a;
           };
-          if (entries.length === 0 && removedHere.length === 0 && !actAll.some(isCutGhost)) return null;
+          if (entries.length === 0 && removedHere.length === 0 && cutCount === 0) return null;
           const sec = entries.reduce((a, e) => a + entrySeconds(e), 0);
           const rows = [];
           const pushRemovedAfter = (id) => removedHere.forEach((c) => { if (anchorOf(c) === id) rows.push(renderGhost(c, c.base)); });
@@ -4480,7 +4591,7 @@ export default function QuotesView() {
                 ? (isSpoken ? renderTimelineCard(entry) : renderInterstitialCard(entry))
                 : renderCleanCard(entry));
             } else if (isCutGhost(entry)) {
-              rows.push(renderGhost(pendingById.get(entry.entry_id), entry));
+              rows.push(renderGhost(pendingById.get(entry.entry_id) || null, entry));
             }
             pushRemovedAfter(entry.entry_id);
           });
@@ -4491,6 +4602,12 @@ export default function QuotesView() {
                 <span className="act-sub">
                   {entries.length} entr{entries.length === 1 ? "y" : "ies"} · ~{fmtSec(sec)}
                 </span>
+                {cutCount > 0 && (
+                  <button className="act-cuts" onClick={toggleCutsInPlace}
+                    title={cutsInPlace ? "Hide the cut quotes" : "Show the cut quotes where they were"}>
+                    {cutCount} cut{cutsInPlace ? "" : " · hidden"}
+                  </button>
+                )}
                 <span className="act-header-actions">{renderActAddControl(act)}</span>
               </div>
               {rows}
@@ -4642,8 +4759,8 @@ export default function QuotesView() {
           )}
           {fidelity > 0 && (
             <p className="export-sub export-fidelity">
-              <span className="interior-cut-badge">⚠ {fidelity} interior cut{fidelity === 1 ? "" : "s"}</span>{" "}
-              {fidelity === 1 ? "One entry has a" : `${fidelity} entries have a`} mid-segment cut the FCPXML can only approximate — it plays slightly wider there. They're listed in the cut file's <code>fidelity_warnings</code>; tighten the in/out in Final Cut Pro.
+              <span className="interior-cut-badge">✂ {fidelity} to trim in Final Cut</span>{" "}
+              {fidelity === 1 ? "One quote has" : `${fidelity} quotes have`} words cut from the middle of a clip. The export cannot make that cut, so the words arrive still in the clip (the running time already counts them). Each is marked <b>trim in Final Cut</b> on its card.
             </p>
           )}
           <div className="export-actions">
@@ -5232,6 +5349,14 @@ export default function QuotesView() {
     .chg-verdict { display:flex; gap:8px; flex-wrap:wrap; }
     .chg-ghost { border-left:3px dashed #c4b5fd; border-bottom:1px solid var(--border); padding:8px 14px 10px 26px;
       background: var(--surface-2); }
+    .chg-ghost.plain { border-left-color: var(--border-strong); }
+    .cut-mark { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color: var(--text-muted);
+      border:1px solid var(--border-strong); border-radius:5px; padding:0 6px; }
+    .chg-from { font-size:12px; color: var(--text-muted); border:1px dashed var(--border-strong); border-radius:5px; padding:0 6px; }
+    .chg-switch.in-tray { margin:0 0 0 14px; }
+    .act-cuts { font:inherit; font-size:12px; font-weight:600; color: var(--text-muted); background: var(--surface-2);
+      border:1px solid var(--border-strong); border-radius:999px; padding:1px 9px; margin-left:8px; cursor:pointer; }
+    .act-cuts:hover { color: var(--text); border-color: var(--text-muted); }
     .chg-ghost-q { margin:2px 0 0; font-size:13.5px; line-height:1.55; color: var(--text-muted);
       text-decoration:line-through; text-decoration-color: var(--text-subtle); max-width:80ch; }
     .seam-count { display:inline-block; margin-left:6px; min-width:17px; padding:0 5px; border-radius:9px;

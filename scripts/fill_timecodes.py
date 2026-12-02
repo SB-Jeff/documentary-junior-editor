@@ -136,13 +136,19 @@ def tokens(text: str) -> list:
     return [n for n in (norm(w) for w in str(text).split()) if n]
 
 
+def _label(v) -> str:
+    """A diarization label as written anywhere: "B", "b", "Speaker B", "speaker_b"."""
+    t = re.sub(r"[\s_\-]+", " ", str(v)).strip().lower()
+    return t[len("speaker "):] if t.startswith("speaker ") else t
+
+
 class Words:
     """The transcript's words in order, with a first-token index."""
 
     def __init__(self, payload: dict, speaker_label=None):
         self.norm, self.start, self.end = [], [], []
         for u in payload.get("utterances") or []:
-            if speaker_label is not None and str(u.get("speaker")) != str(speaker_label):
+            if speaker_label is not None and _label(u.get("speaker")) != _label(speaker_label):
                 continue
             for w in u.get("words") or []:
                 # one transcript "word" can hold several tokens ("twenty-two") — keep

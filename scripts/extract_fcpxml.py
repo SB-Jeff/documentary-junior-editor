@@ -79,7 +79,7 @@ def extract_fcpxml(xml_folder: str) -> None:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
+    if len(sys.argv) != 2 or sys.argv[1] in ("-h", "--help"):
         print(f"Usage: {sys.argv[0]} <xml-files-folder>")
         sys.exit(1)
     extract_fcpxml(sys.argv[1])

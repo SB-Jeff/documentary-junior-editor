@@ -1035,6 +1035,20 @@ def load_project_data_from_handoffs(slug: str, ssd_root: Path,
             target_seconds = cur["target_runtime_seconds"]
         edits.append({**e, "_raw_entries": cur.get("entries", [])})
 
+    # Word start/end times on every segment (`wt`), so the viewer's running
+    # time is counted from the words kept — the same sum scripts/runtime.py
+    # does. Quotes it cannot place keep the timecode estimate.
+    try:
+        import runtime as _rt
+        _wf = _rt.load_word_files(ssd_root)
+        if _wf:
+            _rep = _rt.attach_word_times(combined_quotes, _wf)
+            print(f"word timings: {_rep['timed']}/{_rep['quotes']} quotes timed from transcripts/words/")
+        else:
+            print("word timings: no transcripts/words/ files — running time is estimated from timecodes")
+    except Exception as ex:  # never fail a build over the running-time figure
+        print(f"word timings: skipped ({ex})")
+
     return {
         "project_name": project_name,
         "client": client_name,
@@ -1224,6 +1238,10 @@ def assemble_data_block(data: dict) -> dict:
         "project": names.get("project") or data.get("project", "") or data["project_name"],
         "edit_display": (names.get("edits", {}) or {}).get(data["slug"]) or data["slug"],
         "target_seconds": data["target_seconds"],
+        # The project's XML folder as it is spelled on disk ("xml" or "XML").
+        "xml_dir": next((n for n in ("XML", "xml") if n in
+                         {p.name for p in Path(data["ssd_root"]).iterdir()}), "XML")
+                   if data.get("ssd_root") and Path(data["ssd_root"]).is_dir() else "XML",
         # Keep only real act labels (Orphan filtered out — orphans live as flag
         # on quotes, not as an act). Preserve order.
         "act_labels": [a for a in data["act_labels"] if a != "Orphan"],

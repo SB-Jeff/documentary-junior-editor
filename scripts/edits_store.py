@@ -328,6 +328,16 @@ def write_current(root: Path, slug: str, edit: str, entries, written_by: str,
         "entries": entries,
     })
     cur.update(fields)
+    if written_by != "viewer":
+        # The viewer recounts within a few seconds; until then keep the numbers
+        # true to these entries. Running time is the viewer's to count (word
+        # timings) — drop the old figure instead of leaving a wrong one.
+        counts = dict(cur.get("counts") or {})
+        counts["timeline"] = sum(1 for e in entries if _is_tight(e))
+        counts["cuts"] = len(entries) - counts["timeline"]
+        counts.pop("seconds", None)
+        counts.pop("acts", None)
+        cur["counts"] = counts
     return _write_json(edit_dir(root, slug, edit) / "current.json", cur)
 
 
@@ -394,9 +404,15 @@ def propose(root: Path, slug: str, edit: str, entries, label: str, who="claude",
     every time — a proposal with none clears them — so the flags Jeff sees
     always belong to the cut he is looking at. `by_num` ({quote num: why it
     was left out}) replaces the Library's left-out notes when given, and is
-    kept as it was when omitted. Both reach the viewer live, with the
-    proposal; no rebuild."""
+    kept as it was when omitted; a note you leave out of it is kept too (so a
+    quote you add to the Timeline still has its reason if it comes out again).
+    Both reach the viewer live, with the proposal; no rebuild."""
     cur = read_current(root, slug, edit) or {}
+    if by_num is not None:
+        # A reason is never lost: a quote added to the Timeline keeps the note
+        # it had while it was left out, so it has one to fall back on if Jeff
+        # takes it out again. New notes win over old ones.
+        by_num = {**(cur.get("by_num") or {}), **by_num}
     if snapshot_first and isinstance(cur.get("entries"), list) and cur["entries"]:
         steps = list_steps(root, slug, edit)
         last = (_read_json(Path(root) / steps[-1]["path"]) or {}) if steps else {}
@@ -612,6 +628,8 @@ def main(argv=None):
     p = sub.add_parser("read", help="write the open edit's current entries + a `base` fingerprint for propose"); common(p)
     p.add_argument("--edit", default=MAIN)
     p.add_argument("--out", default=None, help="file to write (default: print to stdout)")
+    p = sub.add_parser("runtime", help="running time of the open edit, counted as the viewer and the build count it"); common(p)
+    p.add_argument("--edit", default=MAIN)
     p = sub.add_parser("new", help="fork an alternative edit from another edit's current state"); common(p)
     p.add_argument("--name", required=True)
     p.add_argument("--from", dest="from_edit", default=MAIN)
@@ -686,6 +704,9 @@ def main(argv=None):
             print(f"read: {args.out} ({len(cur['entries'])} entries, base {out['base']})")
         else:
             print(text)
+    elif args.cmd == "runtime":
+        import runtime as _rt
+        sys.exit(_rt.main(["--root", str(root), "--slug", slug, "--edit", args.edit]))
     elif args.cmd == "new":
         cur = read_current(root, slug, args.from_edit)
         if not cur:
