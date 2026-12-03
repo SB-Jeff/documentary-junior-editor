@@ -3392,8 +3392,8 @@ export default function QuotesView() {
         <div className="hdr-right">
           <div className="mode-toggle">
             {[
-              { mode: "library", label: "Quote Library" },
               { mode: "timeline", label: "Timeline" },
+              { mode: "library", label: "Quote Library" },
             ].map((m) => (
               <button
                 key={m.mode}
