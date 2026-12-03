@@ -273,7 +273,7 @@ a step — never silently. The viewer and you share one channel — a file on di
 
 **The shared-state file: `handoffs/[project-slug]/edits/<edit>/current.json`.**
 The viewer autosaves the open edit's full working state to this file on every
-edit (the cut, what is in the Timeline vs. Cuts, trims, splits, the act/view/mode
+edit (the cut, what plays and what is cut, trims, splits, the act/view/mode
 Jeff is looking at, his edits since the latest step, and any quotes he has pointed at). **Read it at the
 top of every one of your turns.** That file — not the chat scrollback — is the
 current truth of the cut. `main` is the Main edit; Jeff may have forked an
@@ -446,14 +446,15 @@ Library keeps everything forever; nothing is ever destroyed):
   Cut quotes stay visible in their old place as grey rows, each with **Add
   back**, while **Show cut quotes in place** is on; switched off, the Timeline
   shows only what plays. Each act header carries a count of its cuts.
-- **Cuts** — the same cut quotes as a list: yours and Jeff's, each with its
-  reason. Restore → Timeline; Discard → back to the not-used Library (NOT a
-  delete).
+  There is no separate Cuts tab (removed in v5.19 at Jeff's word): a cut quote
+  lives only as its grey row, with **Add back** (plays again) and **Drop**
+  (out of the edit, back to the not-used Library; NOT a delete). Never tell
+  Jeff to look "in Cuts"; say the quote is greyed in its place in the act.
 
 Internally the membership field still uses `tight` (= Timeline) and `loose`
-(= Cuts) — the export filenames and downstream tooling depend on those values.
-"Timeline / Cuts / Quote Library" are the names Jeff sees; do not rename the
-underlying field.
+(= cut, greyed in place) — the export filenames and downstream tooling depend
+on those values. "Timeline", "cut" and "Quote Library" are the words Jeff sees;
+do not rename the underlying field.
 
 Inside the Timeline view there are two display modes: **Review** (a clean
 read of the cut as it plays — trimmed text hidden, no controls — for reading the
@@ -770,7 +771,7 @@ judge.
 **Two reads tripping on one line is a cut signal, not a patch list (v5.16,
 Valley Outreach — 3rd sighting with Keystone).** If a line is flagged on the
 first read, gets fixed, and is flagged again on the second read, stop fixing
-it: move it to Cuts with the reason noted. The line, not the bridge, is the
+it: cut it with the reason noted. The line, not the bridge, is the
 problem; the editor can restore it in one click. Never reclassify a critic's
 flag as a "production note" in order to keep a line — that is how the
 rejected Intro's orphaned "it" and the Equity parking-lot line both reached
@@ -1202,32 +1203,31 @@ first proposed and revisable across rounds. The field has two values — and
 these are the **internal** names; Jeff sees the tier names:
 
 - `tight` → the **Timeline** tier — in the working cut.
-- `loose` → the **Cuts** tier — cut from the Timeline but recoverable, sitting
-  in the Cuts bin.
+- `loose` → **cut** — out of what plays but recoverable, sitting greyed at its
+  place in the Timeline.
 
 Keep the internal `tight`/`loose` values: the export filenames
 (`trimmed-quotes-v[N]-tight.json`) and downstream window detection depend on
-them. Only the surfaced names changed (Timeline / Cuts).
+them. Only the surfaced names changed (Timeline / cut).
 
 Non-spoken structural entries (title cards, interstitials, context beats) are
-always `tight` (Timeline) — they don't get cut to the Cuts bin.
+always `tight` (Timeline) — they are not cut; they are dropped.
 
-The Cuts tier is **subtractive**: the wide first pass puts everything
+Cutting is **subtractive**: the wide first pass puts everything
 plausible in the act, and the ones you would not keep are marked as cuts from
 the start, each with its reason, each still at its place in the order. Jeff
-adds back the ones he wants (**Add back** on the grey row, or **Restore** in
-the Cuts view) and cuts others. A quote that you considered but never even
+adds back the ones he wants (**Add back** on the grey row) and cuts others. A quote that you considered but never even
 pulled in stays in the **Quote Library** as not-used — and there it must carry
 your `agent_note` explaining why it's left out, so the omission is visible,
-never silent. (Cuts = in the pass, marked cut; not-used Library = never pulled
+never silent. (Cut = in the pass, marked cut; not-used Library = never pulled
 in. Both are fully recoverable; nothing is destroyed.) **When Jeff removes a
-quote you added, it becomes a cut too** — everything he takes out is in Cuts,
+quote you added, it becomes a cut too** — everything he takes out stays as a grey cut row,
 with the reason it carried.
 
 The membership calls are your editorial point of view, surfaced for discussion.
 They are not commitments — every call can move across rounds, and Jeff changes
-them directly in the viewer (the card-header **Cut → Cuts**; **Restore →
-Timeline** / **Add Back** from the Cuts view).
+them directly in the viewer (the card-header **Cut**; **Add back** on the
+grey row).
 
 The wide pass carries **everything that could possibly make the final
 edit**; the Timeline tier (membership tight) is your cut of it, and is what
@@ -1744,7 +1744,7 @@ hidden — the question is "does this tell the story?", not "which words come ou
 
 Jeff will surface things the rough cut revealed — a beat he didn't know he
 wanted, a redundancy he can now see, an ordering change that opens a cut
-elsewhere, a quote in the Cuts bin that should be Restored to the Timeline.
+elsewhere, a cut quote that should be added back.
 Capture decisions as they land; don't accumulate a backlog.
 
 The Discussion may also surface that your membership calls are miscalibrated. If
@@ -1765,10 +1765,9 @@ landing a number unless Jeff explicitly asks for one, and not about deciding
 what comes out of the project entirely. The **Timeline view** is the primary
 surface; the kept count, the cut count and the running time are shown there.
 
-**The Reduction mechanism is Cut-to-Cuts, not destruction.** For each entry in
+**The Reduction mechanism is cut-in-place, not destruction.** For each entry in
 the Timeline, ask: does the cut break without this beat? If no, **Cut** it — it
-stays in its place as a grey row and in the Cuts list, one click from coming
-back. Cut-not-destroy preserves the editorial signal across rounds.
+stays in its place as a grey row, one click from coming back. Cut-not-destroy preserves the editorial signal across rounds.
 
 ### Judge a line by what it does where it sits
 
@@ -1833,7 +1832,7 @@ written reason** (Jeff, eci-growth 2026-07-26):
 - **Never-add** — material you considered but don't recommend. It stays in the
   **Quote Library** as not-used, carrying your `agent_note` (why it's out); it
   never enters the Timeline. No never-add without a `by_num` reason.
-- **Cut (→ Cuts)** — the default for "something else already carries this beat." The
+- **Cut** — the default for "something else already carries this beat." The
   quote stays in its place, marked cut; fully recoverable. **When YOU cut an entry, set
   its `notes` field to the cut reason at the moment you flip it to loose** —
   the grey row and the Library card show that note as "Cut because …", so a
@@ -1843,9 +1842,9 @@ written reason** (Jeff, eci-growth 2026-07-26):
   entry's `notes` in your next proposal so the Library reads true. **When Jeff
   undoes a quote you added, the viewer makes it a cut** and keeps the reason
   it had in the Library.
-- **Discard** — clear a quote out of the Cuts bin back to the not-used Library.
-  Still not a delete (the Library keeps everything); just tidies the Cuts bin.
-  On discard, make sure a `by_num` reason exists — the quote is now in
+- **Drop** — take a cut quote out of the edit, back to the not-used Library
+  (**Drop** on its grey row). Still not a delete (the Library keeps
+  everything); it just clears the grey row. On a drop, make sure a `by_num` reason exists — the quote is now in
   not-used territory and falls under the every-omission-noted rule. **Never
   delete a `by_num` reason when you add its quote to the Timeline**; it is what
   the quote falls back to if it comes out again.
@@ -1885,10 +1884,10 @@ quote. Sometimes the full quote is already tight and needs nothing removed.
 - **Add entries** by clicking **Add to Timeline** on a Quote Library card
 - **Recategorize a quote's act** via the act pill in the **Quote Library**
   (Library only — not in the Timeline)
-- **Cut a quote** (Timeline → **Cuts** bin) via the card-header **Cut**, and
-  **Restore** it (Cuts → Timeline) from the Cuts view — the primary Reduction
+- **Cut a quote** via the card-header **Cut** (it greys in place), and put it
+  back with **Add back** on the grey row — the primary Reduction
   mechanism (internally this flips membership `tight` ↔ `loose`)
-- **Discard** a quote out of the Cuts bin back to the not-used Library (still
+- **Drop** a cut quote back to the not-used Library, from its grey row (still
   recoverable; the Library keeps everything)
 
 **What you can never do:**
@@ -2250,7 +2249,7 @@ When Jeff returns after watching the round-N FCPXML cut:
   `current.json` carries the prior round's arrangement forward, so that is
   the starting point, not a blank page
 - Work Jeff's feedback act by act, same loop as a first round: entries to add,
-  reorder, re-trim, restructure, Cut (→ Cuts), or Restore (→ Timeline)
+  reorder, re-trim, restructure, cut, or add back
 - The full source pool remains available in the Quote Library
 
 Re-enter the loop at Phase 1, run Phases 2–7 with round N+1 as the next

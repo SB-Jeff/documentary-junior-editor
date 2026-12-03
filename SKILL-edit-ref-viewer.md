@@ -225,7 +225,7 @@ chat artifact.
 ### All quotes must be loaded
 
 Every quote from `tagged-quotes-v[N].json` must be loaded into the viewer with
-its full `segments[]`. Tier membership (Timeline / Cuts / not-used Library) is a
+its full `segments[]`. Tier membership (Timeline / cut / not-used Library) is a
 *placement*, never a data filter. Jeff must be able to see every catalogued
 quote at any time, in the Quote Library. Nothing gets left out.
 
@@ -293,7 +293,7 @@ and a sub-header showing the active act title inline with the act-scoped
 - **Timeline · Edit mode** — each entry is a card. Use these names when you
   tell Jeff where to click; they are what the screen says. Closed card: a
   **drag handle** and **↑ ↓** (reorder *within* an act only; to change a card's
-  act, open it and use its act pill), then **Cut** (→ Cuts) and **Drop** (→ back
+  act, open it and use its act pill), then **Cut** (greys in place) and **Drop** (→ back
   to the Library), the speaker (no quote number on a closed card), and on the
   right **✎ Trim** and **✂ Split** (a title card has **✎ Edit** instead).
   **✎ Trim** opens the card: select text + **Delete** to cut or restore it
@@ -309,10 +309,12 @@ and a sub-header showing the active act title inline with the act-scoped
 - **Timeline · Review mode** — a clean serif read of the cut (trimmed text
   hidden, no controls), grouped by titled act; your **seam-flags** appear inline.
   Change marks never show here; only the purple bar does.
-- **Cuts card** — **Restore** (→ Timeline) / **Discard** (→ not-used Library).
-  The entry's `notes` shows as **Cut because: …** here and on the quote's
+- **Grey cut row** (there is no Cuts tab since v5.19) — **Add back** (plays
+  again, same place) / **Drop** (→ not-used Library). A cut quote's Library
+  card says **Cut** and its button reads **Add #N back to timeline**.
+  The entry's `notes` shows as **Cut because …** on the row and on the quote's
   Library card; a cut with empty `notes` reads "no reason recorded", so write
-  the cut reason into `notes` on every entry you move to Cuts (replace any
+  the cut reason into `notes` on every entry you cut (replace any
   earlier general note). Opened Timeline cards show **Why here** (`why`) above
   **Notes**.
 - **All view** — the whole cut grouped by titled act headers; read it end-to-end

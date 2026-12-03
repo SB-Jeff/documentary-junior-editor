@@ -17,10 +17,11 @@ import { useState, useCallback, useRef, useEffect } from "react";
 // How it works (as of 2026-11-30):
 //   - The Edit Agent makes most changes; Jeff reads, reacts, and now and then
 //     shows what he means by editing a card. The viewer is the shared surface.
-//   - Three top-level views, in workflow order: Quote Library / Timeline / Cuts.
+//   - Two top-level views, in workflow order: Quote Library / Timeline.
+//     (The Cuts tab is gone, v5.19: cut quotes sit greyed in the Timeline.)
 //     Timeline has two modes: Edit (working cards) and Review (a clean read).
-//   - Every timeline entry is "tight" (plays — the Timeline) or "loose" (Cuts).
-//     Those are internal values; the UI only ever says Timeline / Cuts.
+//   - Every timeline entry is "tight" (plays) or "loose" (cut, shown greyed in
+//     place). Those are internal values; the UI only ever says Timeline / cut.
 //   - EDITS, not rounds: one Main edit that is always saved, plus "Save as"
 //     alternatives. Each edit has a working state (edits/<edit>/current.json,
 //     autosaved here and read by the agent every turn) and an append-only step
@@ -619,10 +620,10 @@ function changeApplies(c, tl) {
 
 function changePhrases(c) {
   return c.kinds.map((k) => {
-    if (k === "cut") return "cut this → Cuts";
+    if (k === "cut") return "cut this";
     if (k === "removed") return "removed this → Library";
     if (k === "added") return c.isCard ? "added this card" : "added this from the Library";
-    if (k === "restored") return "brought this back from Cuts";
+    if (k === "restored") return "brought this back from the cuts";
     if (k === "trimmed") return c.trimWhere ? `trimmed the ${c.trimWhere}` : "trimmed this";
     if (k === "untrimmed") return "restored trimmed words";
     if (k === "moved") return c.delta > 0 ? `moved this up ${c.delta}` : c.delta < 0 ? `moved this down ${-c.delta}` : "moved this";
@@ -650,7 +651,7 @@ function undoLabel(c) {
   if (k === "trimmed" || k === "untrimmed") return "Undo this trim";
   if (k === "moved" || k === "act") return "Move it back";
   if (k === "added") return c.isCard ? "Take it out" : "Cut it";
-  if (k === "restored") return "Send it back to Cuts";
+  if (k === "restored") return "Cut it again";
   return "Undo this";
 }
 
@@ -980,19 +981,18 @@ const SEARCH_STOPWORDS = new Set([
 export default function QuotesView() {
   // === Round + view state ===
   const [roundIndex, setRoundIndex] = useState(INITIAL_EDIT_INDEX);  // index into `cuts` (the edits)
-  // Three top-level views, in workflow order: Quote Library → Timeline → Cuts.
+  // Two top-level views, in workflow order: Quote Library → Timeline.
   //   library  — every source quote, grouped by act + orphans, with a status badge.
-  //   timeline — the working cut: entries where membershipOf(e) === "tight".
-  //   cuts     — entries where membershipOf(e) === "loose" (cut from the Timeline).
-  // This replaces the former two-view (timeline/library) switch AND the old
-  // Tight/Loose window toggle — the Timeline vs Cuts views now do that job.
-  // Internal membership values stay "tight"/"loose"; only the labels changed.
+  //   timeline — the working cut: entries where membershipOf(e) === "tight", with
+  //              the cut ones ("loose") greyed in place when the switch is on.
+  // There is no Cuts view (removed v5.19, Jeff): a cut quote stays where it was.
+  // Internal membership values stay "tight"/"loose".
   const [view, setView] = useState("timeline");
   // Timeline sub-mode (M3 T2 §A): "edit" = the working cards (trim/split/cut/
   // drag) — the existing surface, unchanged; "review" = a clean serif read of
   // the cut as it plays (kept post-trim text only, grouped by act, no controls,
   // trimmed text hidden). Default Edit. Only meaningful in the Timeline view;
-  // Library/Cuts ignore it.
+  // The Library ignores it.
   const [timelineMode, setTimelineMode] = useState("edit");
   const [revealedIds, setRevealedIds] = useState(() => new Set());
   // entry_id of a just-added title card, so its text field autofocuses on open.
@@ -2655,7 +2655,7 @@ export default function QuotesView() {
   }
 
   // The single membership-changing button in a card's action row. Timeline
-  // (tight) entries get Cut → Cuts; Cuts (loose) entries get Add Back → Timeline.
+  // (tight) entries get Cut; cut (loose) entries get Add Back → Timeline.
   // Internal membership values stay "tight"/"loose".
   function membershipVerb(entry) {
     return membershipOf(entry) === "tight"
@@ -2663,8 +2663,8 @@ export default function QuotesView() {
         <button
           className="btn btn-cut"
           onClick={() => setMembership(entry, "loose")}
-          title="Cut to Cuts — stays recoverable, not dropped"
-        >Cut <span className="verb-dest">→ Cuts</span></button>
+          title="Cut — it stays in place, greyed, with Add back"
+        >Cut</button>
       )
       : (
         <button
@@ -2760,8 +2760,8 @@ export default function QuotesView() {
   }
   // Single source of truth for "is this entry in the Timeline (working cut)" —
   // i.e. tight-membership only. The old Tight/Loose window toggle is gone; the
-  // Timeline view always shows the tight cut, and the Cuts view renders loose
-  // entries through its own path (renderCuts). Reused by the timeline filter,
+  // Timeline view plays the tight cut; loose entries are drawn greyed in place
+  // (renderGhost). Reused by the timeline filter,
   // runtime totals, and the Library hide-in-cut filter.
   function inActiveWindow(e) {
     return membershipOf(e) === "tight";
@@ -3066,6 +3066,8 @@ export default function QuotesView() {
             <div className="chg-verdict">
               <button className="chg-btn" onClick={() => restoreEntry(entry)}
                 title="Put this quote back in the Timeline, here">Add back</button>
+              <button className="chg-btn quiet" onClick={() => discardEntry(entry)}
+                title="Take it out of this edit. The quote stays in the Quote Library.">Drop</button>
             </div>
           </div>
         )}
@@ -3392,7 +3394,6 @@ export default function QuotesView() {
             {[
               { mode: "library", label: "Quote Library" },
               { mode: "timeline", label: "Timeline" },
-              { mode: "cuts", label: "Cuts" },
             ].map((m) => (
               <button
                 key={m.mode}
@@ -3720,13 +3721,13 @@ export default function QuotesView() {
       // Status badge: a tight entry means it's in the Timeline; otherwise a loose
       // entry means it's in Cuts; no entry means Not used.
       const status = tightCount > 0 ? "timeline" : looseCount > 0 ? "cuts" : "none";
-      const statusLabel = status === "timeline" ? "In timeline" : status === "cuts" ? "In cuts" : "Not used";
+      const statusLabel = status === "timeline" ? "In timeline" : status === "cuts" ? "Cut" : "Not used";
       // "Add to timeline" is disabled only when the quote is already in the
       // Timeline (a tight entry exists). A quote sitting only in Cuts can be
       // re-added here (it lands as a new tight entry).
       const inTimeline = tightCount > 0;
       // Gate the Library "Add" button on ANY existing entry (tight OR loose):
-      // a quote sitting in Cuts is re-added via the Cuts view's "Restore", not
+      // a cut quote is put back by restoring its own entry (see the button), not
       // here — re-adding here would push a duplicate entry_id (= source num).
       const hasEntry = tightCount > 0 || looseCount > 0;
       const useCount = tightCount;
@@ -3775,7 +3776,7 @@ export default function QuotesView() {
           )}
           {status === "cuts" && (() => {
             // Why-not-selected, visible in the Library (Jeff, 2026-07-26): a quote
-            // sitting in Cuts surfaces its cut reason here, not only on the Cuts card.
+            // that was cut shows its cut reason here, not only on its grey Timeline row.
             const noted = srcEntries.find((e) => membershipOf(e) === "loose" && e.notes);
             return (
               <div className="rc-why cut-because">
@@ -3792,8 +3793,15 @@ export default function QuotesView() {
           <div className="lib-actions">
             <button
               className="btn btn-primary"
-              disabled={hasEntry}
+              disabled={inTimeline}
               onClick={() => {
+                // A cut quote already has an entry: put that one back where it
+                // sits, instead of adding a second entry with the same id.
+                if (status === "cuts") {
+                  const cutEntry = srcEntries.find((e) => membershipOf(e) === "loose");
+                  if (cutEntry) restoreEntry(cutEntry);
+                  return;
+                }
                 if (hasEntry) return;
                 const newId = String(q.num);
                 const addedPart = q.part === "Orphan" ? (PROJECT_META.act_labels[0] || "Act 1") : q.part;
@@ -3825,7 +3833,7 @@ export default function QuotesView() {
                 // (below) is the explicit way to jump over.
               }}
             >
-              {status === "timeline" ? "✓ In timeline" : status === "cuts" ? "In Cuts" : `Add #${q.num} to timeline`}
+              {status === "timeline" ? "✓ In timeline" : status === "cuts" ? `Add #${q.num} back to timeline` : `Add #${q.num} to timeline`}
             </button>
             {inTimeline && (
               <button
@@ -4325,7 +4333,7 @@ export default function QuotesView() {
     const dragCls = `${dragId === entry.entry_id ? " dragging" : ""}${dragOverId === entry.entry_id && dragId !== entry.entry_id ? " drag-over" : ""}${chg ? " chg-card" : ""}${entry._subLabel ? " rc-part" : ""}${chg && chg.rule && chg.rule === litRule ? " chg-lit" : ""}`;
     // All three quick actions sit compact in the upper-right (Cut · Drop · Trim)
     // so the card stays short — no separate action row. Cut keeps the entry
-    // recoverable in Cuts; Drop removes the timeline entry (source stays in the
+    // recoverable (greyed in place); Drop removes the timeline entry (source stays in the
     // Library); ✎ Trim opens the trim editor in one click.
     // v5.16 (Jeff): the destructive pair (Cut · Drop) sits LEFT of the
     // header, the edit control (✎ Trim) stays RIGHT where the hand goes, with
@@ -4334,7 +4342,7 @@ export default function QuotesView() {
       <span className="rc-tools rc-tools-destructive">
         {mship === "tight" ? (
           <button className="rc-tool cut" onClick={() => setMembership(entry, "loose")}
-            title="Cut to Cuts — stays recoverable">Cut</button>
+            title="Cut — it stays in place, greyed, with Add back">Cut</button>
         ) : (
           <button className="rc-tool" onClick={() => setMembership(entry, "tight")}
             title="Add back to the Timeline">Add Back</button>
@@ -4624,9 +4632,9 @@ export default function QuotesView() {
   };
 
   // ============================================================================
-  // Cuts view — entries cut from the Timeline (membership "loose"), grouped by
-  // act, rendered as read cards. Restore → Timeline (back to tight); Discard →
-  // removes the entry (the source quote then shows as Not used in the Library).
+  // Cut quotes (membership "loose") are drawn greyed in the Timeline. Add back →
+  // tight again; Drop → removes the entry (the source quote then shows as Not
+  // used in the Library).
   // Discard is NOT destructive: the source quote stays in the Library and can be
   // re-added. Per spec, no confirm dialogs.
   // ============================================================================
@@ -4643,7 +4651,7 @@ export default function QuotesView() {
         const i = tl.findIndex((x) => x.entry_id === entry.entry_id);
         if (i >= 0) tl.splice(i, 1);
       },
-      `Discarded ${entry.entry_id} (#${entry.source_quote_id}) from Cuts`,
+      `Dropped cut quote ${entry.entry_id} (#${entry.source_quote_id}) back to the Library`,
       {
         change_type: "drop",
         entry_id: entry.entry_id,
@@ -4657,83 +4665,6 @@ export default function QuotesView() {
       }
     );
   }
-
-  const renderCutCard = (entry) => {
-    const isSpoken = entry.type === "spoken" || entry.source_quote_id != null;
-    const src = findSourceQuote(entry.source_quote_id);
-    const speakerC = (src && speakerColors[src.speakerSlug]) || { bg: COLORS.surface2, fg: COLORS.textMuted };
-    const speakerLabel = src?.speaker || entry.speaker || "?";
-    const typeLabel = { title_card: "Title card", interstitial: "Interstitial", context_beat: "Context beat" }[entry.type] || "Interstitial";
-    const insText = entry.type === "context_beat" ? `[${entry.intent || "context needed"}]` : (entry.text || "");
-    return (
-      <div className="read-card cut-card" id={entry.entry_id} key={entry.entry_id}>
-        <div className="rc-head">
-          {isSpoken ? (
-            <span className="speaker-tag" style={{ background: speakerC.bg, color: speakerC.fg }}>{speakerLabel}</span>
-          ) : (
-            <span className="ins-type-badge">{typeLabel}</span>
-          )}
-          <span className="tc">~{fmtSec(entrySeconds(entry))}</span>
-        </div>
-        <p className={`rc-quote${isSpoken ? "" : " rc-interstitial"}`}>
-          {isSpoken ? `"${trimmedQuoteText(entry)}"` : insText}
-        </p>
-        {/* One label for a cut reason everywhere (Cuts, Library, the review
-            rows): "Cut because". A cut with no reason says so, so a silent
-            cut is visible. */}
-        <div className="rc-why cut-because">
-          <span className="rc-why-label">Cut because:</span>{" "}
-          {entry.notes ? entry.notes : <span className="reason-missing">no reason recorded</span>}
-        </div>
-        <div className="cut-actions">
-          <button className="btn btn-add" onClick={() => restoreEntry(entry)}>Restore <span className="verb-dest">→ Timeline</span></button>
-          <button className="btn btn-discard" onClick={() => discardEntry(entry)} title="Remove from Cuts — the source quote stays in the Library">Discard</button>
-        </div>
-      </div>
-    );
-  };
-
-  const renderCuts = () => {
-    const tl = getTimeline();
-    const cutEntries = tl.filter((e) => membershipOf(e) === "loose");
-    if (cutEntries.length === 0) {
-      return (
-        <div className="cuts-view">
-          <div className="empty">
-            <p>Cuts is empty — quotes you cut from the Timeline land here, recoverable.</p>
-          </div>
-        </div>
-      );
-    }
-    const realActs = PROJECT_META.act_labels.filter((a) => a !== "Orphan");
-    const grouped = {};
-    for (const e of cutEntries) {
-      const act = entryActOf(e);
-      grouped[act] = grouped[act] || [];
-      grouped[act].push(e);
-    }
-    return (
-      <div className="cuts-view">
-        {realActs.map((act) => {
-          if (actFilter !== "all" && act !== actFilter) return null;
-          const entries = (grouped[act] || []).filter(passesTimelineFiltersIgnoringWindow);
-          if (entries.length === 0) return null;
-          const sec = entries.reduce((a, e) => a + entrySeconds(e), 0);
-          return (
-            <section key={act} className="act-section">
-              <div className="act-header">
-                <h2 className="act-title">{act}</h2>
-                <span className="act-sub">
-                  {entries.length} cut{entries.length === 1 ? "" : "s"} · ~{fmtSec(sec)}
-                </span>
-              </div>
-              {entries.map(renderCutCard)}
-            </section>
-          );
-        })}
-      </div>
-    );
-  };
 
   // ============================================================================
   // Send-to-agent panel
@@ -4960,10 +4891,6 @@ export default function QuotesView() {
     .agent-note { margin:6px 0 0; font-size:13px; color: var(--text-muted); font-style:italic;
       display:flex; gap:6px; align-items:flex-start; }
     .agent-note-glyph { font-style:normal; opacity:.8; }
-    .cut-card .cut-actions { display:flex; gap:8px; margin-top:10px; }
-    .btn-discard { background: transparent; color: var(--text-muted); border:1px solid var(--border); }
-    .btn-discard:hover { color: var(--text); border-color: var(--text-muted); }
-    .cuts-view .empty { text-align:center; color: var(--text-muted); padding:48px 16px; }
 
     /* === M4 persistence indicator === */
     /* Quiet autosave status, grouped beside Save/Open (no filled pill when all
@@ -5330,6 +5257,7 @@ export default function QuotesView() {
     .chg-btn { font-family:inherit; border:1px solid var(--border-strong); background:#fff; border-radius:7px;
       padding:5px 12px; font-size:12.5px; font-weight:600; color: var(--text); cursor:pointer; }
     .chg-btn:hover { background: var(--surface-2); }
+    .chg-btn.quiet { border-color: var(--border); color: var(--text-muted); }
     .chg-btn.primary { background:#6d28d9; border-color:#6d28d9; color:#fff; }
     .chg-btn.primary:hover { background:#5b21b6; }
     .chg-link { font-family:inherit; border:none; background:none; padding:0 4px; font-size:12.5px; font-weight:600;
@@ -5373,7 +5301,6 @@ export default function QuotesView() {
       background:none; border:none; text-decoration:underline; cursor:pointer; padding:0 2px; }
     .seam-flag-x:hover { color: var(--text); }
     .reason-missing { font-style:italic; color: var(--text-subtle); }
-    .cut-card .cut-because { margin-top:8px; }
     /* Narrow windows: the header drops its right-hand cluster to a second row
        instead of breaking button labels across two lines. */
     .hdr-row1-inner { flex-wrap:wrap; row-gap:8px; }
@@ -5446,7 +5373,6 @@ export default function QuotesView() {
         <main className={`main${viewingStep ? " readonly" : ""}`}>
           {view === "library" && renderLibrary()}
           {view === "timeline" && renderTimeline()}
-          {view === "cuts" && renderCuts()}
         </main>
         {ccPinned && (
           <aside className="cc-side cc-side-tabs">

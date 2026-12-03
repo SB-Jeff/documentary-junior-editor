@@ -56,7 +56,7 @@ in Final Cut). Jeff then reviewed every lesson and viewer problem one item at a 
 note; `EDIT-SESSION-KICKOFF.md` no longer contradicts it; the FCPXML Agent tells the editor
 before `.fcpxmld` packages are moved; `propose` is joined to its build step with `&&`.
 
-**Open:** whether to remove the Cuts tab (Jeff's call). Not done from the run notes: a notes
+**Cuts tab removed** (Jeff, 2026-12-03: "Remove it"). The viewer has two tabs, Quote Library and Timeline. A cut quote lives only as its grey row: **Add back** or **Drop** (back to the not-used Library, what Discard used to do). In the Library a cut quote is badged **Cut** and its button puts it back. Not done from the run notes: a notes
 field in the tagged-quote schema, a fixed orphan format for Synthesis, old model names in
 `SKILL-transcription.md`, the build's "spoken-quote entries" wording.
 
